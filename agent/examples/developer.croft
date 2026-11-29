@@ -1,0 +1,8 @@
+# Developer homepage example with all 5 core widgets
+title: Alice — Go dev, Lagos
+theme: ember
+widget: bio | Building tiny things on gno.land. Open-source contributor and systems nerd.
+widget: links | GitHub=https://github.com/alice ; Gno.land=https://gno.land ; Blog=https://alice.dev
+widget: feed
+widget: guestbook | max=200
+widget: tipjar | amounts=1,5

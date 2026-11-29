@@ -1,0 +1,6 @@
+# Example including a third-party community widget (nym-croft002.roll)
+title: Riley — Tabletop & Gno
+theme: moss
+widget: bio | Rolling dice on-chain with Croft's sandboxed third-party widgets.
+widget: nym-croft002.roll | d20
+widget: guestbook | max=200

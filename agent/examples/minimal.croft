@@ -1,0 +1,5 @@
+# Minimal 2-widget starter Croftfile
+title: Sam — Builder
+theme: oak
+widget: bio | Minimal on-chain homepage powered by Croft.
+widget: links | GitHub=https://github.com/sam

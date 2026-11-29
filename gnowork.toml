@@ -5,5 +5,7 @@ members = [
   "gno/r/tipjar/v0",
   "gno/r/feed/v0",
   "gno/r/croft/v0",
+  "gno/r/home/v0",
+  "gno/thirdparty/dice/v0",
   "gno/thirdparty/evil/v0",
 ]

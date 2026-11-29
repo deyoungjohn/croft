@@ -43,6 +43,8 @@ gnodev local \
   "$ROOT_DIR/gno/r/tipjar/v0" \
   "$ROOT_DIR/gno/r/feed/v0" \
   "$ROOT_DIR/gno/r/croft/v0" \
+  "$ROOT_DIR/gno/r/home/v0" \
+  "$ROOT_DIR/gno/thirdparty/dice/v0" \
   >"$LOG_FILE" 2>&1 &
 GNO_PID=$!
 
@@ -62,7 +64,9 @@ call_tx() {
     "$@" "$key" >/dev/null
 }
 
-echo "=== 3. Creating 3 pages (Alice, Bob, Carol) ==="
+echo "=== 3. Registering third-party dice widget & creating 3 pages (Alice, Bob, Carol) ==="
+call_tx carol -pkgpath "gno.land/r/nym-croft002/dice/v0" -func "Register"
+
 CF_ALICE=$'title: Alice — Go dev, Lagos\ntheme: ember\nwidget: bio | Building Croft.\nwidget: links | GitHub=https://github.com/alice\nwidget: feed\nwidget: guestbook | max=200\nwidget: tipjar | amounts=1,5'
 call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "ApplyCroftfile" -args "$CF_ALICE"
 
@@ -71,7 +75,7 @@ call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "SetTitle" -args "
 call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "SetTheme" -args "oak"
 call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AddSlot" -args "bio" -args "Browser-built page"
 
-call_tx carol -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "ApplyCroftfile" -args $'title: Carol\ntheme: moss\nwidget: bio | Hello from Carol'
+call_tx carol -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "ApplyCroftfile" -args "$(cat "$ROOT_DIR/agent/examples/community_dice.croft")"
 
 echo "=== 4. Feed post, Guestbook signs (hide + retract), and 1 GNOT Tip ==="
 call_tx alice -pkgpath "gno.land/r/nym-croft001/feed/v0" -func "Post" -args "Shipping Croft e2e!"
@@ -80,8 +84,9 @@ call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "Sign" -args
 call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "Retract" -args "$ALICE" -args "2"
 call_tx bob   -pkgpath "gno.land/r/nym-croft001/tipjar/v0" -func "Tip" -args "$ALICE" -args "Cheers" -send 1000000ugnot
 
-echo "=== 5. Asserting rendered routes ==="
+echo "=== 5. Asserting rendered routes, Mode B home/v0, and third-party dice ==="
 ALICE_H="${ALICE:0:10}"
+CAROL_H="${CAROL:0:10}"
 PAGE_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$ALICE_H")
 echo "$PAGE_OUT" | grep -q "Alice — Go dev, Lagos"
 echo "$PAGE_OUT" | grep -q "Shipping Croft e2e"
@@ -92,6 +97,13 @@ if echo "$PAGE_OUT" | grep -q "Will retract this"; then
   exit 1
 fi
 
+CAROL_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$CAROL_H")
+echo "$CAROL_OUT" | grep -q "Community widget · gno.land/r/nym-croft002/dice/v0"
+echo "$CAROL_OUT" | grep -q "roll (d20)"
+
+HOME_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/home/v0:")
+echo "$HOME_OUT" | grep -q "Mode B Graduated Realm"
+
 BUILD_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:build")
 echo "$BUILD_OUT" | grep -q "Build your Croft"
 
@@ -99,10 +111,11 @@ EDIT_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001
 echo "$EDIT_OUT" | grep -q "MoveSlot"
 
 CAT_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:catalog")
-echo "$CAT_OUT" | grep -q "Croft Widget Catalog"
+echo "$CAT_OUT" | grep -q "nym-croft002.roll"
 
 MET_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:metrics")
 echo "$MET_OUT" | grep -q "Visible pages (external) | 3"
 echo "$MET_OUT" | grep -q "Tips forwarded (non-owner) | 1"
+echo "$MET_OUT" | grep -q "Third-party widget kinds registered | 1"
 
 echo "PASS: Croft local gnodev e2e integration test succeeded!"
