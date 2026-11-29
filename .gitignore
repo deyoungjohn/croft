@@ -1,0 +1,19 @@
+# OS / Editor
+.DS_Store
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Local keys, mnemonics, env files (NEVER commit secrets)
+*.key
+*.pem
+*.mnemonic
+.env
+.env.*
+gnokey-home/
+
+# Build & test artifacts
+*.out
+*.log
+tmp/
