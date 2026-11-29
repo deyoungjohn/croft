@@ -1,0 +1,185 @@
+package croftkit
+
+import (
+	"errors"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// Croftfile limits (Blueprint §6.2).
+const (
+	MaxFileBytes    = 4096 // 4 KB whole file
+	MaxTitleChars   = 80   // 80 Unicode characters
+	MaxSlots        = 12   // max widgets per page
+	MaxSlotCfgBytes = 512  // max bytes per slot config
+	MaxKindBytes    = 64   // max bytes for widget kind name
+)
+
+// Spec is the parsed representation of a Croftfile.
+type Spec struct {
+	Title string
+	Theme string
+	Slots []Slot
+}
+
+// Slot represents one widget instance on a page.
+type Slot struct {
+	Kind string
+	Cfg  string
+}
+
+// Parse validates and parses a line-based Croftfile into a Spec.
+// Grammar:
+//
+//	# comments start with '#'
+//	title: Alice — Go dev, Lagos
+//	theme: ember
+//	widget: bio | Building tiny things on gno.land.
+//	widget: feed
+func Parse(src string) (Spec, error) {
+	if len(src) > MaxFileBytes {
+		return Spec{}, errors.New("croftfile exceeds max size of " + strconv.Itoa(MaxFileBytes) + " bytes")
+	}
+	// Normalize CRLF -> LF before control-char check so Windows pastes work cleanly.
+	normalized := strings.ReplaceAll(src, "\r\n", "\n")
+	if err := CheckPrintableMultiline(normalized); err != nil {
+		return Spec{}, errors.New("croftfile: " + err.Error())
+	}
+
+	var spec Spec
+	seenTitle := false
+	seenTheme := false
+
+	lines := strings.Split(normalized, "\n")
+	for idx, rawLine := range lines {
+		lineNum := idx + 1
+		line := strings.TrimSpace(rawLine)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+
+		colon := strings.IndexByte(line, ':')
+		if colon <= 0 {
+			return Spec{}, lineErr(lineNum, "expected 'key: value'")
+		}
+		key := strings.TrimSpace(line[:colon])
+		val := strings.TrimSpace(line[colon+1:])
+
+		switch key {
+		case "title":
+			if seenTitle {
+				return Spec{}, lineErr(lineNum, "duplicate 'title' key")
+			}
+			seenTitle = true
+			if val == "" {
+				return Spec{}, lineErr(lineNum, "title cannot be empty")
+			}
+			if utf8.RuneCountInString(val) > MaxTitleChars {
+				return Spec{}, lineErr(lineNum, "title exceeds max length of "+strconv.Itoa(MaxTitleChars)+" characters")
+			}
+			spec.Title = val
+
+		case "theme":
+			if seenTheme {
+				return Spec{}, lineErr(lineNum, "duplicate 'theme' key")
+			}
+			seenTheme = true
+			if !IsValidTheme(val) {
+				return Spec{}, lineErr(lineNum, "unknown theme '"+val+"' (allowed: ember, oak, moss)")
+			}
+			spec.Theme = val
+
+		case "widget":
+			if len(spec.Slots) >= MaxSlots {
+				return Spec{}, lineErr(lineNum, "too many widgets (max "+strconv.Itoa(MaxSlots)+")")
+			}
+			slot, err := parseWidgetValue(val)
+			if err != nil {
+				return Spec{}, lineErr(lineNum, err.Error())
+			}
+			spec.Slots = append(spec.Slots, slot)
+
+		default:
+			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, theme, widget)")
+		}
+	}
+
+	if spec.Theme == "" {
+		spec.Theme = DefaultTheme
+	}
+	return spec, nil
+}
+
+// Format emits the canonical Croftfile representation of s.
+// For any valid Spec, Parse(Format(s)) round-trips back to an equal Spec.
+func Format(s Spec) string {
+	var b strings.Builder
+	if s.Title != "" {
+		b.WriteString("title: ")
+		b.WriteString(s.Title)
+		b.WriteByte('\n')
+	}
+	theme := s.Theme
+	if theme == "" {
+		theme = DefaultTheme
+	}
+	b.WriteString("theme: ")
+	b.WriteString(theme)
+	b.WriteByte('\n')
+	for _, slot := range s.Slots {
+		b.WriteString("widget: ")
+		b.WriteString(slot.Kind)
+		if slot.Cfg != "" {
+			b.WriteString(" | ")
+			b.WriteString(slot.Cfg)
+		}
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+// IsValidKindName reports whether kind is a syntactically valid widget kind
+// identifier (lowercase ASCII letters, digits, '.', '-', '_').
+func IsValidKindName(kind string) bool {
+	if kind == "" || len(kind) > MaxKindBytes {
+		return false
+	}
+	for i := 0; i < len(kind); i++ {
+		c := kind[i]
+		isLower := c >= 'a' && c <= 'z'
+		isDigit := c >= '0' && c <= '9'
+		isPunct := c == '.' || c == '-' || c == '_'
+		if !isLower && !isDigit && !isPunct {
+			return false
+		}
+	}
+	if kind[0] == '.' || kind[len(kind)-1] == '.' {
+		return false
+	}
+	return true
+}
+
+func parseWidgetValue(val string) (Slot, error) {
+	if val == "" {
+		return Slot{}, errors.New("widget kind is required")
+	}
+	var kind, cfg string
+	if pipe := strings.IndexByte(val, '|'); pipe >= 0 {
+		kind = strings.TrimSpace(val[:pipe])
+		cfg = strings.TrimSpace(val[pipe+1:])
+	} else {
+		kind = strings.TrimSpace(val)
+	}
+	if !IsValidKindName(kind) {
+		return Slot{}, errors.New("invalid widget kind '" + kind + "'")
+	}
+	if len(cfg) > MaxSlotCfgBytes {
+		return Slot{}, errors.New("widget config exceeds max size of " + strconv.Itoa(MaxSlotCfgBytes) + " bytes")
+	}
+	return Slot{Kind: kind, Cfg: cfg}, nil
+}
+
+func lineErr(line int, msg string) error {
+	return errors.New("line " + strconv.Itoa(line) + ": " + msg)
+}

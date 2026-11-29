@@ -1,0 +1,60 @@
+// Package croft is the host realm for Croft personal homepages.
+// It manages page ownership, Croftfile validation and application,
+// widget kind registration and trust tiers, and gnoweb rendering.
+package croft
+
+import (
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nym-croft001/croftkit/v0"
+)
+
+const (
+	realmPath       = "gno.land/r/nym-croft001/croft/v0"
+	croftkitPkgPath = "gno.land/p/nym-croft001/croftkit/v0"
+	deployerAddr    = address("g12q0hsqt0pkmdmzrqjmmesqt0j4a6c6n2752gun")
+)
+
+// Page is a Croft homepage owned by a single address.
+type Page struct {
+	Handle  string
+	Owner   address
+	Title   string
+	Theme   string
+	Slots   []croftkit.Slot
+	Created int64 // block height
+	Updated int64 // block height
+	Hidden  bool  // true when unpublished by owner
+}
+
+// KindEntry describes a registered widget kind and its trust tier.
+type KindEntry struct {
+	Kind     string
+	Tier     string // core | verified | community
+	Source   string // package path that provides/registered it
+	W        croftkit.Widget
+	Disabled bool // maintainer kill switch
+}
+
+var (
+	pages     avl.Tree // handle -> *Page
+	byOwner   avl.Tree // owner address string -> handle
+	kinds     avl.Tree // kind -> *KindEntry
+	admins    avl.Tree // admin address string -> bool
+	pageOrder []string // handles in creation order
+)
+
+func init() {
+	admins.Set(deployerAddr.String(), true)
+
+	registerCoreWidget(croftkit.BioWidget{}, croftkitPkgPath)
+	registerCoreWidget(croftkit.LinksWidget{}, croftkitPkgPath)
+}
+
+func registerCoreWidget(w croftkit.Widget, source string) {
+	kinds.Set(w.Kind(), &KindEntry{
+		Kind:   w.Kind(),
+		Tier:   croftkit.TierCore,
+		Source: source,
+		W:      w,
+	})
+}

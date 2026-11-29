@@ -1,0 +1,237 @@
+package croft
+
+import (
+	"strings"
+	"testing"
+
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/testutils/v0"
+	"gno.land/p/nym-croft001/croftkit/v0"
+)
+
+func resetState() {
+	pages = avl.Tree{}
+	byOwner = avl.Tree{}
+	pageOrder = nil
+}
+
+func assertPanics(t *testing.T, label string, fn func()) {
+	t.Helper()
+	if r := revive(fn); r == nil {
+		t.Errorf("%s: expected abort/panic, got none", label)
+	}
+}
+
+func TestApplyCroftfileAndRenderHappyPath(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice")
+	testing.SetRealm(testing.NewUserRealm(alice))
+
+	src := `title: Alice — Go dev, Lagos
+theme: oak
+widget: bio | Building tiny things on gno.land.
+widget: links | GitHub=https://github.com/alice ; Blog=https://alice.dev
+`
+	if got := Validate(src); got != "ok" {
+		t.Fatalf("Validate expected ok, got:\n%s", got)
+	}
+
+	ApplyCroftfile(cross(cur), src)
+
+	handle := PageOf(alice.String())
+	if handle == "" {
+		t.Fatalf("expected handle for alice after ApplyCroftfile")
+	}
+
+	// Render page
+	pageOut := Render(handle)
+	for _, want := range []string{
+		"# 🌳 Alice — Go dev, Lagos",
+		"Building tiny things on gno.land.",
+		"[GitHub](https://github.com/alice)",
+		"github.com",
+		"Built with Croft",
+		":source:" + handle,
+	} {
+		if !strings.Contains(pageOut, want) {
+			t.Errorf("page render missing %q:\n%s", want, pageOut)
+		}
+	}
+
+	// Render landing
+	landing := Render("")
+	if !strings.Contains(landing, "**Live pages:** 1") || !strings.Contains(landing, handle) {
+		t.Errorf("landing missing alice's page:\n%s", landing)
+	}
+
+	// Render source + Croftfile export
+	exported := Croftfile(handle)
+	if !strings.Contains(exported, "title: Alice — Go dev, Lagos") || !strings.Contains(exported, "theme: oak") {
+		t.Errorf("unexpected Croftfile export:\n%s", exported)
+	}
+	srcOut := Render("source:" + handle)
+	if !strings.Contains(srcOut, "Fork this page") || !strings.Contains(srcOut, "ApplyCroftfile") {
+		t.Errorf("source route missing fork button:\n%s", srcOut)
+	}
+}
+
+func TestGranularEditsAndHide(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-edits")
+	testing.SetRealm(testing.NewUserRealm(alice))
+
+	Claim(cross(cur), "")
+	handle := PageOf(alice.String())
+
+	SetTitle(cross(cur), "First Title")
+	SetTheme(cross(cur), "moss")
+	AddSlot(cross(cur), "bio", "Hello from moss")
+	AddSlot(cross(cur), "links", "Docs=https://docs.gno.land")
+
+	// Move slot 1 (links) up to index 0
+	MoveSlot(cross(cur), 1, -1)
+	p := getPage(handle)
+	if len(p.Slots) != 2 || p.Slots[0].Kind != "links" || p.Slots[1].Kind != "bio" {
+		t.Fatalf("unexpected slot order after MoveSlot: %+v", p.Slots)
+	}
+
+	// Remove slot 0 (links)
+	RemoveSlot(cross(cur), 0)
+	if len(p.Slots) != 1 || p.Slots[0].Kind != "bio" {
+		t.Fatalf("unexpected slots after RemoveSlot: %+v", p.Slots)
+	}
+
+	// Hide page
+	SetHidden(cross(cur), true)
+	if !strings.Contains(Render(handle), "Page not found") {
+		t.Fatalf("expected hidden page to render as not found")
+	}
+	if Croftfile(handle) != "" {
+		t.Fatalf("expected hidden page Croftfile export to be empty")
+	}
+	if !strings.Contains(Render(""), "**Live pages:** 0") {
+		t.Fatalf("expected hidden page excluded from live pages count")
+	}
+
+	// Unhide page
+	SetHidden(cross(cur), false)
+	if !strings.Contains(Render(handle), "First Title") {
+		t.Fatalf("expected unhidden page to render again")
+	}
+}
+
+func TestValidateAndCatalog(t *testing.T) {
+	cat := Catalog()
+	if !strings.Contains(cat, "bio [core]") || !strings.Contains(cat, "links [core]") {
+		t.Fatalf("Catalog missing core widgets:\n%s", cat)
+	}
+
+	// Unknown kind fails Validate
+	bad := "title: Test\nwidget: nonexistent | foo\n"
+	if got := Validate(bad); got == "ok" || !strings.Contains(got, "nonexistent") {
+		t.Fatalf("expected unknown kind error, got: %q", got)
+	}
+
+	// Invalid links scheme fails Validate (T4 via Validate)
+	badLink := "title: Test\nwidget: links | Evil=javascript:alert(1)\n"
+	if got := Validate(badLink); got == "ok" || !strings.Contains(got, "https://") {
+		t.Fatalf("expected https:// scheme error, got: %q", got)
+	}
+}
+
+// TestEditByStrangerPanics covers Blueprint §8.1 T1.
+func TestEditByStrangerPanics(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-owner")
+	stranger := testutils.TestAddress("bob-stranger")
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	Claim(cross(cur), "")
+	SetTitle(cross(cur), "Alice's Real Page")
+	AddSlot(cross(cur), "bio", "Original bio")
+	aliceHandle := PageOf(alice.String())
+
+	// Switch caller to stranger (no page of their own) -> every edit must panic.
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	assertPanics(t, "stranger SetTitle", func() { SetTitle(cross(cur), "Hacked") })
+	assertPanics(t, "stranger SetTheme", func() { SetTheme(cross(cur), "oak") })
+	assertPanics(t, "stranger AddSlot", func() { AddSlot(cross(cur), "bio", "spam") })
+	assertPanics(t, "stranger RemoveSlot", func() { RemoveSlot(cross(cur), 0) })
+	assertPanics(t, "stranger MoveSlot", func() { MoveSlot(cross(cur), 0, 1) })
+	assertPanics(t, "stranger SetHidden", func() { SetHidden(cross(cur), true) })
+
+	// Alice's page must remain completely untouched.
+	p := getPage(aliceHandle)
+	if p.Title != "Alice's Real Page" || p.Hidden || len(p.Slots) != 1 || p.Slots[0].Cfg != "Original bio" {
+		t.Fatalf("alice's page was modified by stranger: %+v", p)
+	}
+}
+
+// TestRealmCallerRejected covers Blueprint §8.1 T2.
+func TestRealmCallerRejected(cur realm, t *testing.T) {
+	resetState()
+	evilRealm := testing.NewCodeRealm("gno.land/r/evil/attacker")
+	testing.SetRealm(evilRealm)
+
+	assertPanics(t, "realm Claim", func() { Claim(cross(cur), "") })
+	assertPanics(t, "realm ApplyCroftfile", func() { ApplyCroftfile(cross(cur), "title: Hack") })
+	assertPanics(t, "realm SetTitle", func() { SetTitle(cross(cur), "Hack") })
+	assertPanics(t, "realm SetTheme", func() { SetTheme(cross(cur), "oak") })
+	assertPanics(t, "realm AddSlot", func() { AddSlot(cross(cur), "bio", "hi") })
+	assertPanics(t, "realm RemoveSlot", func() { RemoveSlot(cross(cur), 0) })
+	assertPanics(t, "realm MoveSlot", func() { MoveSlot(cross(cur), 0, 1) })
+	assertPanics(t, "realm SetHidden", func() { SetHidden(cross(cur), true) })
+}
+
+// TestClaimRequiresNamespace covers Blueprint §8.1 T11.
+func TestClaimRequiresNamespace(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-ns")
+	testing.SetRealm(testing.NewUserRealm(alice))
+
+	// Claiming an unowned named handle must panic.
+	assertPanics(t, "claim unowned handle", func() {
+		Claim(cross(cur), "nym-someone999")
+	})
+
+	// Claiming reserved route names must panic.
+	assertPanics(t, "claim reserved handle", func() {
+		Claim(cross(cur), "build")
+	})
+
+	// Claiming empty handle (address alias) succeeds.
+	Claim(cross(cur), "")
+	if got := PageOf(alice.String()); got != alice.String()[:10] {
+		t.Fatalf("expected 10-char address alias %q, got %q", alice.String()[:10], got)
+	}
+
+	// Claiming a second page for the same owner must panic.
+	assertPanics(t, "double claim", func() {
+		Claim(cross(cur), "")
+	})
+}
+
+func TestTitleAndBioForgeryEscaped(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-xss")
+	testing.SetRealm(testing.NewUserRealm(alice))
+
+	src := `title: Alice <gno-button href="/r/x$help" label="Pwn" />
+theme: ember
+widget: bio | Sign here <gno-button href="/r/x$help&func=Steal" label="Tip" />
+`
+	ApplyCroftfile(cross(cur), src)
+	out := Render(PageOf(alice.String()))
+	// Strip the legitimate footer before checking for forged buttons/txlinks.
+	body := strings.Split(out, "\n---\n")[0]
+	if strings.Contains(body, "<gno-button") || strings.Contains(body, "$help") {
+		t.Fatalf("page body failed to neutralize forged button/txlink:\n%s", body)
+	}
+}
+
+// Sanity check that croftkit constants are wired cleanly.
+func TestDefaultThemeIsEmber(t *testing.T) {
+	if croftkit.DefaultTheme != "ember" {
+		t.Fatalf("unexpected default theme: %q", croftkit.DefaultTheme)
+	}
+}

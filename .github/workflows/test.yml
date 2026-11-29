@@ -1,0 +1,30 @@
+name: Gno Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Croft
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+
+      - name: Checkout gnolang/gno v1.8.0
+        run: |
+          git clone --depth 1 --branch v1.8.0 https://github.com/gnolang/gno.git /tmp/gno-src
+
+      - name: Install gno CLI
+        working-directory: /tmp/gno-src/gnovm
+        run: go install ./cmd/gno
+
+      - name: Run gno test
+        run: gno test -v -root-dir /tmp/gno-src ./gno/p/croftkit/v0 ./gno/r/croft/v0
