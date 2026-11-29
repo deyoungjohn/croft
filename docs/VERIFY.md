@@ -1,29 +1,40 @@
 # VERIFY.md — Verified Gno & Onyx APIs
 
-Every Gno API, standard library path, interrealm behavior, and `gnomcp` capability used by Croft is verified against the actual Gno release running on Onyx (`onyx-1`) before writing code.
+Every Gno API, standard library path, interrealm behavior, and `gnomcp` capability used by Croft is verified against `gnolang/gno` `v1.8.0` and live Onyx (`onyx-1`) before writing production code.
 
 ---
 
 ## Verified Environment Snapshot
 
 - **Date:** 2026-11-29
-- **Network:** `onyx-1` (RPC: `https://rpc.onyx.testnets.gno.land:443`)
+- **Network:** `onyx-1`
+  - RPC: `https://rpc.onyx.testnets.gno.land:443`
+  - Gnoweb: `https://onyx.testnets.gno.land`
+  - Indexer: `https://indexer.onyx.testnets.gno.land/graphql/query`
+  - Agent Faucet: `https://faucet-agent.onyx.testnets.gno.land`
 - **Onyx Node Info:** `version: v1.0.0-rc.0`, observed block height `1506870+`
-- **Local Toolchain Checked Against:** `gnolang/gno` `v1.8.0` (published 2026-11-17)
+- **Onyx VM Params (live-queried):**
+  - `vm:p:storage_price` = `"100ugnot"` / byte
+  - `vm:p:default_deposit` = `"100000000ugnot"` (100 GNOT)
+  - `vm:p:code_submission_policy` = `"inert"` (`gpao` active; 7 addresses in `vm:p:pkg_approvers`)
+  - `vm:p:sysnames_pkgpath` = `"gno.land/r/sys/names"` (`IsEnabled() == true`)
+  - `bank:p:restricted_denoms` = `[]` (storage deposit refunds go to the deleting tx sender)
+- **Local Toolchain:** `gnolang/gno` `v1.8.0` (published 2026-11-17)
+- **gnomcp Release:** `gnoverse/gno-mcp` `v0.13.1` (published 2026-11-19)
 
 ---
 
-## M0 Verification Checklist
+## M0 Verification Matrix
 
-| ID | Item | Status | Verified Finding / Notes |
+| ID | Item | Status | Verified Finding |
 |---|---|---|---|
-| V1 | Namespace registration (`r/sys/names` / `r/sys/namereg`) & realm-callable ownership check | PENDING | Check exact package path, registration function, naming rules, and read-only ownership query. |
-| V2 | Sanitize package (`p/nt/markdown/sanitize/v0` or equivalent) | PENDING | Verify exact import path, exported functions (e.g. `Block*`), and `<gno-button>` escaping behavior. |
-| V3 | Core stdlib / helper paths (`avl`, `txlink`, `ufmt`, `testing` helpers) | PENDING | Verify exact import paths and testing caller/coin helpers. |
-| V4 | `txlink`, `$help` prefilled + free-text args, `-send` coin attachment, `<gno-button>` | PENDING | Check whether `-send` works in txlink/`$help`, and compare `<gno-button>` vs txlink links. |
-| V5 | Interrealm v2 crossing syntax (`cur realm`, caller checks) & third-party `Widget` interface storage (§11.3) | PENDING | Confirm whether host can safely store & call third-party `Widget` values, or if `<gno-frame>` fallback is needed. |
-| V6 | Banker API (`OriginSend`, `NewBanker(BankerTypeRealmSend)`) for non-custodial tipjar | PENDING | Verify exact package path and function signatures. |
-| V7 | Block height / time source for guestbook rate limits | PENDING | Verify `chain/runtime` or `std` height/time APIs. |
-| V8 | Storage-deposit payer semantics (user tx writing to realm state) | PENDING | Confirm which account pays deposits and receives refunds on delete. |
-| V9 | `gnomcp` tools & session scoping (`render`, `eval`, `call`, path allowlist, spend cap, expiry) | PENDING | Check current `gnoverse/gno-mcp` release and test scoped session on Onyx. |
-| V10 | `gpao` package approval latency on Onyx & `/v1` re-approval behavior | PENDING | Measure with a trivial test package on Onyx. |
+| **V1** | Namespace registration & realm-callable ownership check | **VERIFIED** | **Live on Onyx:** `gno.land/r/sys/namereg/v0` (`Register`, price `0ugnot`, format `^nym-[a-z]{5,13}\d{3}$`, reserved stem prefixes `gl/g1/gno/atom/atone/photon/cosmos`). **Ownership check for realms:** `gno.land/r/sys/names.IsAuthorizedAddressForNamespace(addr address, namespace string) bool` (checks both PA `g1...` and current `r/sys/users` registered name). `gno.land/r/sys/users` also exposes `IsNameTaken(name)` and `ResolveName(name) (data, isCurrent bool)`. Both `nym-croft001` and `nym-croft002` are currently available on Onyx. |
+| **V2** | Sanitize & foreign sandbox packages | **VERIFIED** | **Both live on Onyx:** `gno.land/p/nt/markdown/sanitize/v0` (`InlineText`, `Block`, `BlockRich`, `Blockquote`, `URL`, `HTMLEscape`, `UserName`, `StripBidiAndZeroWidth`) and `gno.land/p/nt/markdown/foreign/v0` (`Foreign`, `ForeignWithLabel(label, body)`, `MaxBlocksPerRender()`). **Wrap-once rule:** `InlineText`, `HTMLEscape`, `Blockquote` are NOT idempotent; `Block` and `BlockRich` are idempotent. Community widgets should use `sanitize.Block` wrapped in `foreign.ForeignWithLabel("Community widget · " + source, ...)` for defense-in-depth (`<gno-foreign>` renders inside an isolated goldmark sub-instance). |
+| **V3** | Core stdlib & helper paths | **VERIFIED** | **Live on Onyx:** `gno.land/p/nt/avl/v0`, `gno.land/p/nt/ufmt/v0`, `gno.land/p/moul/txlink/v0`. **Stdlib:** `chain`, `chain/banker`, `chain/runtime`, `chain/runtime/unsafe`, `chain/markdown`. **Testing helpers (`testing`):** `func TestX(cur realm, t *testing.T)`, `testing.SetRealm(testing.NewUserRealm(addr))`, `testing.SetRealm(testing.NewCodeRealm(pkgPath))`, `testing.SetOriginCaller(addr)`, `testing.SetOriginSend(coins)`, `testing.IssueCoins(addr, coins)`, `testing.SetHeight(h)`, `testing.SkipHeights(n)`. |
+| **V4** | `txlink`, `$help`, `-send`, `<gno-button>` | **VERIFIED** | `gno.land/p/moul/txlink/v0` supports `txlink.NewLink("Fn").AddArgs("k1", "v1", ...).SetSend("1000000ugnot").URL()`, generating `$help&func=Fn&k1=v1&.send=1000000ugnot` (empty free-text args are simply omitted or left blank for `$help` form input). **gnoweb `<gno-button>`** (`ext_buttons.go`) is self-closing only: `<gno-button href="…" label="…" variant="…" />` (variants: `outline`, `caution`, `warning`, `info`, `note`, `tip`, `success`). |
+| **V5** | Interrealm v2 crossing syntax & third-party `Widget` storage | **VERIFIED** | **Crossing syntax:** `func Fn(cur realm, ...)` and cross-call `other.Fn(cross(cur), ...)` where `cur` MUST be a bare `realm`-typed identifier (not an expression). Caller check: `caller := cur.Previous()`; user-only EOA check: `caller.IsUserCall()` (paired with `runtime.AssertOriginCall()` for payment/EOA-strict ops); realm-only check: `caller.IsCode() && !caller.IsEphemeral()`. **Empirical spike (`gno test` passed):** Host realm CAN store a third-party `Widget` interface value from another realm and call `w.Render(ctx)`. Because `Render(ctx)` receives no `cur realm` and no pointers to host state, Interrealm v2 Borrow Rule #1 + `cross(cur)` prevents the widget from mutating host state or calling crossing functions. **Note:** `<gno-frame>` (`ext_frame.go`) is only a bordered markdown card with NO attributes — it does NOT embed external realms; `<gno-foreign>` (`p/nt/markdown/foreign/v0`) is the real foreign-markdown sandbox. |
+| **V6** | Banker API for non-custodial tipjar | **VERIFIED** | **`OriginSend()` is in `chain/runtime/unsafe`, NOT `chain/banker`.** Payment verification MUST use the two-guard pattern: `runtime.AssertOriginCall()` + `cur.Previous().IsUserCall()` before reading `unsafe.OriginSend()`. Forwarding uses `banker.NewBanker(banker.BankerTypeOriginSend, cur).SendCoins(cur.Address(), owner, sent)`. `BankerTypeOriginSend` is message-pinned (unpersistable) and bounded to the tx send-envelope. For read-only balance checks (e.g. asserting 0 balance), use `banker.NewReadonlyBanker().GetCoin(addr, "ugnot")` (calling `NewBanker(BankerTypeReadonly, cur)` panics). |
+| **V7** | Block height / time source | **VERIFIED** | `chain/runtime.ChainHeight() int64` is available in stdlib for deterministic block-height rate limiting and purge delays. |
+| **V8** | Storage-deposit payer & refund semantics | **VERIFIED** | Confirmed via `docs/resources/storage-deposit.md` and live Onyx params (`storage_price = 100ugnot`, `restricted_denoms = []`). The tx sender pays the storage deposit for net storage growth and receives the refund on net deletion. Retract/Hide/Purge design is 100% aligned with Onyx economics. |
+| **V9** | `gnomcp` tools & scoped sessions (`v0.13.1`) | **VERIFIED** | Actual tool names carry the `gno_` prefix: `gno_render`, `gno_eval`, `gno_read`, `gno_packages`, `gno_account`, `gno_status`, `gno_call`, `gno_addpkg`, `gno_session_propose`, `gno_session_revoke`, `gno_auth_status`. **Path-scoped sessions ARE supported:** `gno_session_propose` accepts `profile`, `allow_paths[]`, `spend_limit`, `expires_in`, `master_address`, and returns a paste-ready `gnokey maketx session create` command; `gno_call` accepts `identity="session"`. Read tools wrap output in `<untrusted_content>`. |
+| **V10** | `gpao` approval latency on Onyx & `/v1` behavior | **PENDING (live tx)** | Verified `code_submission_policy = "inert"` on Onyx and `gpao` is an automated off-chain typechecking oracle (`contribs/gpao`) that broadcasts `MsgEnablePackage` automatically. Live end-to-end timing + `<ns>` registration pending deployer key/namespace confirmation. |
