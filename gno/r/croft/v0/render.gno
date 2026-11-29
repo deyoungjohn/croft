@@ -7,18 +7,32 @@ import (
 	"gno.land/p/moul/txlink/v0"
 	"gno.land/p/nt/markdown/sanitize/v0"
 	"gno.land/p/nym-croft001/croftkit/v0"
+	"gno.land/r/nym-croft001/guestbook/v0"
+	"gno.land/r/nym-croft001/tipjar/v0"
 )
 
 const relativeRealmPath = "/r/nym-croft001/croft/v0"
 
 // Render serves Croft's gnoweb routes:
-//   - ""               landing page + latest 10 visible pages
+//   - ""                landing page + live metrics + latest 10 visible pages
+//   - "build"           browser builder UI (no agent/CLI needed)
+//   - "edit:<handle>"   owner controls (reorder, remove, hide)
+//   - "catalog"         all registered widget kinds & trust tiers
+//   - "metrics"         detailed retention metrics table
 //   - "source:<handle>" canonical Croftfile + fork button
-//   - "<handle>"       rendered personal homepage
+//   - "<handle>"        rendered personal homepage
 func Render(path string) string {
 	switch {
 	case path == "":
 		return renderLanding()
+	case path == "build":
+		return renderBuild()
+	case path == "catalog":
+		return renderCatalog()
+	case path == "metrics":
+		return renderMetrics()
+	case strings.HasPrefix(path, "edit:"):
+		return renderEdit(strings.TrimPrefix(path, "edit:"))
 	case strings.HasPrefix(path, "source:"):
 		return renderSource(strings.TrimPrefix(path, "source:"))
 	default:
@@ -31,19 +45,28 @@ func renderLanding() string {
 	b.WriteString("# 🔥 Croft\n\n")
 	b.WriteString("Personal homepages that live completely on-chain — no frontend to host, source one click away, and third-party widgets sandboxed by tier.\n\n")
 
-	claimURL := txlink.NewLink("Claim").URL()
-	applyURL := txlink.NewLink("ApplyCroftfile").URL()
-	b.WriteString(`<gno-button href="`)
-	b.WriteString(claimURL)
-	b.WriteString(`" label="Claim your page" variant="tip" /> `)
-	b.WriteString(`<gno-button href="`)
-	b.WriteString(applyURL)
-	b.WriteString(`" label="Apply Croftfile" variant="outline" />`)
+	b.WriteString(gnoButton(relativeRealmPath+":build", "Build yours", "tip"))
+	b.WriteByte(' ')
+	b.WriteString(gnoButton(relativeRealmPath+":catalog", "Widget catalog", "outline"))
+	b.WriteByte(' ')
+	b.WriteString(gnoButton(relativeRealmPath+":metrics", "Live metrics", "outline"))
 	b.WriteString("\n\n")
 
-	visible := countVisiblePages()
+	_, visible, externalVisible := countPageBreakdown()
+	gbSigns, gbSigners := guestbook.Stats()
+	tipCount, tippers, _ := tipjar.Stats()
 	b.WriteString("**Live pages:** ")
 	b.WriteString(strconv.Itoa(visible))
+	b.WriteString(" (external: ")
+	b.WriteString(strconv.Itoa(externalVisible))
+	b.WriteString(") · **Unique actors:** ")
+	b.WriteString(strconv.Itoa(metrics.UniqueActors.Size()))
+	b.WriteString(" · **Visitor actions:** ")
+	b.WriteString(strconv.Itoa(gbSigns + tipCount))
+	b.WriteString(" (")
+	b.WriteString(strconv.Itoa(gbSigners + tippers))
+	b.WriteString(" signers/tippers) · **3rd-party widgets:** ")
+	b.WriteString(strconv.Itoa(len(metrics.ImportsKnown)))
 	b.WriteString("\n\n")
 
 	b.WriteString("## Latest pages\n\n")

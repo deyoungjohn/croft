@@ -44,7 +44,16 @@ type book struct {
 	lastSign avl.Tree // signer address string -> int64 height
 }
 
-var books avl.Tree // owner address string -> *book
+var (
+	books         avl.Tree // owner address string -> *book
+	totalSigns    int
+	uniqueSigners avl.Tree // signer address string -> bool
+)
+
+// Stats returns aggregate non-owner guestbook interaction counts.
+func Stats() (signs int, signers int) {
+	return totalSigns, uniqueSigners.Size()
+}
 
 // Sign appends a message to owner's guestbook.
 // Caller must be a user EOA, cannot be the owner, and is rate-limited to
@@ -86,6 +95,8 @@ func Sign(cur realm, owner address, msg string) {
 		Height: now,
 	})
 	b.lastSign.Set(signer.String(), now)
+	totalSigns++
+	uniqueSigners.Set(signer.String(), true)
 }
 
 // Retract deletes the caller's own entry from owner's guestbook.

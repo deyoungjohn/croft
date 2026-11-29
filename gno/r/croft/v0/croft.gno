@@ -36,6 +36,7 @@ func Claim(cur realm, handle string) {
 	}
 
 	createPage(caller, h)
+	recordAction(caller, "Claim")
 }
 
 // ApplyCroftfile parses, validates, and applies a Croftfile to the caller's page.
@@ -53,6 +54,7 @@ func ApplyCroftfile(cur realm, src string) {
 	page.Theme = spec.Theme
 	page.Slots = spec.Slots
 	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "ApplyCroftfile")
 }
 
 // SetTitle updates the title of the caller's page.
@@ -73,6 +75,7 @@ func SetTitle(cur realm, title string) {
 
 	page.Title = t
 	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "SetTitle")
 }
 
 // SetTheme updates the theme of the caller's page (ember | oak | moss).
@@ -87,6 +90,7 @@ func SetTheme(cur realm, theme string) {
 
 	page.Theme = t
 	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "SetTheme")
 }
 
 // AddSlot appends a validated widget slot to the caller's page.
@@ -112,6 +116,7 @@ func AddSlot(cur realm, kind, cfg string) {
 
 	page.Slots = append(page.Slots, croftkit.Slot{Kind: k, Cfg: c})
 	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "AddSlot")
 }
 
 // RemoveSlot removes the slot at index from the caller's page.
@@ -124,6 +129,7 @@ func RemoveSlot(cur realm, index int) {
 	}
 	page.Slots = append(page.Slots[:index], page.Slots[index+1:]...)
 	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "RemoveSlot")
 }
 
 // MoveSlot moves the slot at index up (dir < 0) or down (dir > 0) by one position.
@@ -147,6 +153,7 @@ func MoveSlot(cur realm, index, dir int) {
 	}
 	page.Slots[index], page.Slots[target] = page.Slots[target], page.Slots[index]
 	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "MoveSlot")
 }
 
 // SetHidden unpublishes (hidden=true) or republishes (hidden=false) the caller's page.
@@ -156,6 +163,7 @@ func SetHidden(cur realm, hidden bool) {
 
 	page.Hidden = hidden
 	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "SetHidden")
 }
 
 // --- Read-only functions (safe for qeval) ---

@@ -27,4 +27,4 @@ jobs:
         run: go install ./cmd/gno
 
       - name: Run gno test
-        run: gno test -v -root-dir /tmp/gno-src ./gno/p/croftkit/v0 ./gno/r/guestbook/v0 ./gno/r/tipjar/v0 ./gno/r/feed/v0 ./gno/r/croft/v0
+        run: gno test -v -root-dir /tmp/gno-src ./gno/p/croftkit/v0 ./gno/r/guestbook/v0 ./gno/r/tipjar/v0 ./gno/r/feed/v0 ./gno/r/croft/v0 ./gno/thirdparty/evil/v0

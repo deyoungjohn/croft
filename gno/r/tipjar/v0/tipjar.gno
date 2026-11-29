@@ -45,7 +45,17 @@ type jar struct {
 	recent     []TipRecord
 }
 
-var jars avl.Tree // owner address string -> *jar
+var (
+	jars             avl.Tree // owner address string -> *jar
+	totalTips        int
+	totalVolumeUgnot int64
+	uniqueTippers    avl.Tree // tipper address string -> bool
+)
+
+// Stats returns aggregate non-owner tipjar interaction counts.
+func Stats() (tips int, tippers int, volumeUgnot int64) {
+	return totalTips, uniqueTippers.Size(), totalVolumeUgnot
+}
 
 // Tip forwards the attached ugnot coins directly to owner in the same
 // transaction and records the tip metadata.
@@ -109,6 +119,9 @@ func Tip(cur realm, owner address, note string) {
 	if len(j.recent) > MaxRecentStored {
 		j.recent = j.recent[len(j.recent)-MaxRecentStored:]
 	}
+	totalTips++
+	totalVolumeUgnot += amt
+	uniqueTippers.Set(tipper.String(), true)
 }
 
 // TotalReceived returns the total ugnot forwarded to owner through this tipjar.

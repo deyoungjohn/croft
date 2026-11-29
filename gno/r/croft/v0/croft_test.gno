@@ -250,3 +250,52 @@ func TestDefaultThemeIsEmber(t *testing.T) {
 		t.Fatalf("unexpected default theme: %q", croftkit.DefaultTheme)
 	}
 }
+
+func TestM3RoutesAndAdminGates(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-m3")
+	testing.SetRealm(testing.NewUserRealm(alice))
+
+	ApplyCroftfile(cross(cur), "title: M3 Page\ntheme: ember\nwidget: bio | Hi\nwidget: feed\n")
+	h := PageOf(alice.String())
+
+	// :build route has all 4 steps and txlink buttons
+	buildOut := Render("build")
+	for _, want := range []string{"Step 1", "Step 2", "Step 3", "Step 4", "Claim", "SetTitle", "SetTheme", "AddSlot", "ApplyCroftfile"} {
+		if !strings.Contains(buildOut, want) {
+			t.Errorf("build route missing %q:\n%s", want, buildOut)
+		}
+	}
+
+	// :edit:<handle> route has MoveSlot and RemoveSlot controls
+	editOut := Render("edit:" + h)
+	for _, want := range []string{"Edit: " + h, "MoveSlot", "RemoveSlot", "Unpublish page"} {
+		if !strings.Contains(editOut, want) {
+			t.Errorf("edit route missing %q:\n%s", want, editOut)
+		}
+	}
+
+	// :catalog route lists all 5 core widgets and tiers
+	catOut := Render("catalog")
+	for _, want := range []string{"Widget Catalog", "`bio`", "`links`", "`guestbook`", "`tipjar`", "`feed`", "`core`"} {
+		if !strings.Contains(catOut, want) {
+			t.Errorf("catalog route missing %q:\n%s", want, catOut)
+		}
+	}
+
+	// :metrics route reports external pages and unique actors
+	metOut := Render("metrics")
+	for _, want := range []string{"Croft Metrics", "Visible pages (external) | 1", "ApplyCroftfile"} {
+		if !strings.Contains(metOut, want) {
+			t.Errorf("metrics route missing %q:\n%s", want, metOut)
+		}
+	}
+
+	// Non-admin cannot call Disable or SetTier
+	assertPanics(t, "stranger Disable", func() { Disable(cross(cur), "bio", true) })
+	assertPanics(t, "stranger SetTier", func() { SetTier(cross(cur), "bio", croftkit.TierCommunity) })
+
+	// Admin cannot change tier of a core widget
+	testing.SetRealm(testing.NewUserRealm(deployerAddr))
+	assertPanics(t, "admin SetTier on core", func() { SetTier(cross(cur), "bio", croftkit.TierCommunity) })
+}

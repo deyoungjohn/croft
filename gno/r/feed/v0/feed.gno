@@ -33,7 +33,15 @@ type userFeed struct {
 	posts   avl.Tree // zero-padded seq -> *PostItem
 }
 
-var feeds avl.Tree // owner address string -> *userFeed
+var (
+	feeds      avl.Tree // owner address string -> *userFeed
+	totalPosts int
+)
+
+// Stats returns the aggregate number of feed posts published.
+func Stats() int {
+	return totalPosts
+}
 
 // Post publishes a short status update to the caller's own feed.
 // Keeps the latest MaxPostsPerOwner posts; older posts are pruned so their
@@ -63,6 +71,7 @@ func Post(cur realm, text string) {
 		Text:   t,
 		Height: runtime.ChainHeight(),
 	})
+	totalPosts++
 
 	// Prune oldest posts beyond MaxPostsPerOwner (refund goes to poster).
 	for f.posts.Size() > MaxPostsPerOwner {

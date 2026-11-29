@@ -51,6 +51,7 @@ var (
 
 func init() {
 	admins.Set(deployerAddr.String(), true)
+	teamWallets.Set(deployerAddr.String(), true)
 
 	registerCoreWidget(croftkit.BioWidget{}, croftkitPkgPath)
 	registerCoreWidget(croftkit.LinksWidget{}, croftkitPkgPath)
