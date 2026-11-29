@@ -1,5 +1,8 @@
 [workspace]
 members = [
   "gno/p/croftkit/v0",
+  "gno/r/guestbook/v0",
+  "gno/r/tipjar/v0",
+  "gno/r/feed/v0",
   "gno/r/croft/v0",
 ]

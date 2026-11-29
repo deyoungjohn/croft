@@ -1,0 +1,348 @@
+// Package tipjar is a non-custodial Croft widget realm for tipping GNOT.
+// Every tip is forwarded 100% to the page owner in the same transaction;
+// the realm retains zero balance after any call.
+//
+// Tipjar never imports the host realm (zero import cycles).
+package tipjar
+
+import (
+	"chain/banker"
+	"chain/runtime"
+	"chain/runtime/unsafe"
+	"errors"
+	"strconv"
+	"strings"
+
+	"gno.land/p/moul/txlink/v0"
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nym-croft001/croftkit/v0"
+)
+
+const (
+	realmPath        = "gno.land/r/nym-croft001/tipjar/v0"
+	ugnotPerGnot     = int64(1_000_000)
+	MinTipUgnot      = int64(100_000)     // 0.1 GNOT
+	MaxPresetUgnot   = int64(100_000_000) // 100 GNOT
+	MaxPresets       = 3
+	MaxNoteBytes     = 80
+	MaxRecentStored  = 20
+	MaxRecentRender  = 5
+	MaxTopRender     = 5
+)
+
+// TipRecord records one forwarded tip.
+type TipRecord struct {
+	Tipper address
+	Amount int64
+	Note   string
+	Height int64
+}
+
+type jar struct {
+	totalUgnot int64
+	count      int
+	byTipper   avl.Tree // tipper address string -> int64 total ugnot
+	recent     []TipRecord
+}
+
+var jars avl.Tree // owner address string -> *jar
+
+// Tip forwards the attached ugnot coins directly to owner in the same
+// transaction and records the tip metadata.
+//
+// Security (V6 / FL-003): pairs runtime.AssertOriginCall() with
+// cur.Previous().IsUserCall() before reading unsafe.OriginSend(), and
+// forwards with BankerTypeOriginSend (message-pinned, unpersistable).
+func Tip(cur realm, owner address, note string) {
+	runtime.AssertOriginCall()
+	if !cur.Previous().IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	tipper := cur.Previous().Address()
+
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	if tipper == owner {
+		panic("owner cannot tip themselves")
+	}
+
+	n := strings.TrimSpace(note)
+	if len(n) > MaxNoteBytes {
+		panic("note exceeds max size of " + strconv.Itoa(MaxNoteBytes) + " bytes")
+	}
+	if n != "" {
+		if err := croftkit.CheckPrintableSingleLine(n); err != nil {
+			panic("invalid note: " + err.Error())
+		}
+	}
+
+	sent := unsafe.OriginSend()
+	if len(sent) != 1 || sent[0].Denom != "ugnot" {
+		panic("only ugnot coins are accepted")
+	}
+	amt := sent[0].Amount
+	if amt < MinTipUgnot {
+		panic("minimum tip is 0.1 GNOT (100000ugnot)")
+	}
+
+	// Non-custodial immediate forward: realm keeps 0 balance.
+	b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+	b.SendCoins(cur.Address(), owner, sent)
+
+	j := getOrCreateJar(owner)
+	j.totalUgnot += amt
+	j.count++
+	prev := int64(0)
+	if v := j.byTipper.Get(tipper.String()); v != nil {
+		prev = v.(int64)
+	}
+	j.byTipper.Set(tipper.String(), prev+amt)
+
+	rec := TipRecord{
+		Tipper: tipper,
+		Amount: amt,
+		Note:   n,
+		Height: runtime.ChainHeight(),
+	}
+	j.recent = append(j.recent, rec)
+	if len(j.recent) > MaxRecentStored {
+		j.recent = j.recent[len(j.recent)-MaxRecentStored:]
+	}
+}
+
+// TotalReceived returns the total ugnot forwarded to owner through this tipjar.
+func TotalReceived(owner address) int64 {
+	j := getJar(owner)
+	if j == nil {
+		return 0
+	}
+	return j.totalUgnot
+}
+
+// Render renders a standalone view of owner's tip jar at /r/.../tipjar/v0:<owner>.
+func Render(path string) string {
+	p := strings.TrimSpace(path)
+	if p == "" {
+		return "# Croft Tip Jar\n\nNon-custodial GNOT tip jar — every tip is forwarded directly to the page owner in the same transaction."
+	}
+	owner := address(p)
+	if !owner.IsValid() {
+		return "# Invalid address\n\n`" + croftkit.SanitizeInline(p) + "` is not a valid Gno address."
+	}
+	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner})
+}
+
+// Widget returns the croftkit.Widget adapter for registration in the host realm
+// or in Mode B standalone realms.
+func Widget() croftkit.Widget {
+	return adapter{}
+}
+
+type adapter struct{}
+
+func (adapter) Kind() string { return "tipjar" }
+
+func (adapter) Describe() string {
+	return "Non-custodial GNOT tip jar (optional cfg: amounts=1,5)"
+}
+
+func (adapter) ValidateCfg(cfg string) error {
+	_, err := parsePresets(cfg)
+	return err
+}
+
+func (adapter) Render(ctx croftkit.RenderCtx) string {
+	presets, err := parsePresets(ctx.Cfg)
+	if err != nil {
+		presets = defaultPresets()
+	}
+
+	var sb strings.Builder
+	sb.WriteString("### Tip Jar\n\n")
+
+	// Preset tip buttons with .send attached via txlink.SetSend.
+	for i, amt := range presets {
+		if i > 0 {
+			sb.WriteByte(' ')
+		}
+		url := txlink.Realm(realmPath).NewLink("Tip").
+			AddArgs("owner", ctx.Owner.String()).
+			SetSend(strconv.FormatInt(amt, 10) + "ugnot").
+			URL()
+		sb.WriteString(`<gno-button href="`)
+		sb.WriteString(url)
+		sb.WriteString(`" label="⚡ Tip `)
+		sb.WriteString(formatGnot(amt))
+		sb.WriteString(` GNOT" variant="tip" />`)
+	}
+	sb.WriteString("\n\n")
+
+	j := getJar(ctx.Owner)
+	if j == nil || j.count == 0 {
+		sb.WriteString("_No tips yet. Tips are forwarded 100% directly to the page owner (non-custodial)._\n")
+		return sb.String()
+	}
+
+	sb.WriteString("**Total received:** ")
+	sb.WriteString(formatGnot(j.totalUgnot))
+	sb.WriteString(" GNOT (")
+	sb.WriteString(strconv.Itoa(j.count))
+	sb.WriteString(" tips)\n\n")
+
+	// Top 5 tippers
+	type tipperSum struct {
+		addr string
+		amt  int64
+	}
+	var top []tipperSum
+	j.byTipper.Iterate("", "", func(key string, val any) bool {
+		top = append(top, tipperSum{addr: key, amt: val.(int64)})
+		return false
+	})
+	// Insertion sort descending by amount, tie-break ascending by address.
+	for i := 1; i < len(top); i++ {
+		curItem := top[i]
+		j := i - 1
+		for j >= 0 && (top[j].amt < curItem.amt || (top[j].amt == curItem.amt && top[j].addr > curItem.addr)) {
+			top[j+1] = top[j]
+			j--
+		}
+		top[j+1] = curItem
+	}
+	if len(top) > MaxTopRender {
+		top = top[:MaxTopRender]
+	}
+	if len(top) > 0 {
+		sb.WriteString("**Top tippers:**\n")
+		for _, t := range top {
+			sb.WriteString("- `")
+			sb.WriteString(shortAddr(t.addr))
+			sb.WriteString("` — ")
+			sb.WriteString(formatGnot(t.amt))
+			sb.WriteString(" GNOT\n")
+		}
+		sb.WriteByte('\n')
+	}
+
+	// Latest 5 notes (newest first)
+	sb.WriteString("**Recent tips:**\n")
+	shown := 0
+	for i := len(j.recent) - 1; i >= 0 && shown < MaxRecentRender; i-- {
+		rec := j.recent[i]
+		shown++
+		sb.WriteString("- `")
+		sb.WriteString(shortAddr(rec.Tipper.String()))
+		sb.WriteString("` tipped **")
+		sb.WriteString(formatGnot(rec.Amount))
+		sb.WriteString(" GNOT**")
+		if rec.Note != "" {
+			sb.WriteString(": ")
+			sb.WriteString(croftkit.SanitizeInline(rec.Note))
+		}
+		sb.WriteByte('\n')
+	}
+
+	return sb.String()
+}
+
+// --- Internal helpers ---
+
+func getJar(owner address) *jar {
+	v := jars.Get(owner.String())
+	if v == nil {
+		return nil
+	}
+	return v.(*jar)
+}
+
+func getOrCreateJar(owner address) *jar {
+	if j := getJar(owner); j != nil {
+		return j
+	}
+	j := &jar{}
+	jars.Set(owner.String(), j)
+	return j
+}
+
+func defaultPresets() []int64 {
+	return []int64{1 * ugnotPerGnot, 5 * ugnotPerGnot}
+}
+
+func parsePresets(cfg string) ([]int64, error) {
+	trimmed := strings.TrimSpace(cfg)
+	if trimmed == "" {
+		return defaultPresets(), nil
+	}
+	if !strings.HasPrefix(trimmed, "amounts=") {
+		return nil, errors.New("tipjar config must be empty or 'amounts=1,5'")
+	}
+	rawList := strings.TrimPrefix(trimmed, "amounts=")
+	parts := strings.Split(rawList, ",")
+	if len(parts) == 0 || len(parts) > MaxPresets {
+		return nil, errors.New("tipjar supports 1 to 3 preset amounts")
+	}
+	res := make([]int64, 0, len(parts))
+	for _, p := range parts {
+		amt, err := parseGnotDecimal(strings.TrimSpace(p))
+		if err != nil {
+			return nil, err
+		}
+		if amt < MinTipUgnot || amt > MaxPresetUgnot {
+			return nil, errors.New("each preset amount must be between 0.1 and 100 GNOT")
+		}
+		res = append(res, amt)
+	}
+	return res, nil
+}
+
+// parseGnotDecimal parses a positive GNOT amount (up to 6 decimal places, e.g. "0.5", "1", "2.25") into ugnot.
+func parseGnotDecimal(s string) (int64, error) {
+	if s == "" {
+		return 0, errors.New("empty amount")
+	}
+	dot := strings.IndexByte(s, '.')
+	if dot < 0 {
+		whole, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || whole < 0 {
+			return 0, errors.New("invalid GNOT amount: " + s)
+		}
+		return whole * ugnotPerGnot, nil
+	}
+	wholeStr := s[:dot]
+	fracStr := s[dot+1:]
+	if wholeStr == "" || fracStr == "" || len(fracStr) > 6 || strings.Contains(fracStr, ".") {
+		return 0, errors.New("invalid GNOT decimal: " + s)
+	}
+	whole, err := strconv.ParseInt(wholeStr, 10, 64)
+	if err != nil || whole < 0 {
+		return 0, errors.New("invalid GNOT amount: " + s)
+	}
+	padded := fracStr + strings.Repeat("0", 6-len(fracStr))
+	frac, err := strconv.ParseInt(padded, 10, 64)
+	if err != nil || frac < 0 {
+		return 0, errors.New("invalid GNOT fractional part: " + s)
+	}
+	return whole*ugnotPerGnot + frac, nil
+}
+
+func formatGnot(ugnot int64) string {
+	whole := ugnot / ugnotPerGnot
+	frac := ugnot % ugnotPerGnot
+	if frac == 0 {
+		return strconv.FormatInt(whole, 10)
+	}
+	fracStr := strconv.FormatInt(frac, 10)
+	if len(fracStr) < 6 {
+		fracStr = strings.Repeat("0", 6-len(fracStr)) + fracStr
+	}
+	fracStr = strings.TrimRight(fracStr, "0")
+	return strconv.FormatInt(whole, 10) + "." + fracStr
+}
+
+func shortAddr(s string) string {
+	if len(s) <= 12 {
+		return s
+	}
+	return s[:8] + "…" + s[len(s)-4:]
+}

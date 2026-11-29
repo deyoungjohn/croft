@@ -122,8 +122,23 @@ func TestGranularEditsAndHide(cur realm, t *testing.T) {
 
 func TestValidateAndCatalog(t *testing.T) {
 	cat := Catalog()
-	if !strings.Contains(cat, "bio [core]") || !strings.Contains(cat, "links [core]") {
-		t.Fatalf("Catalog missing core widgets:\n%s", cat)
+	for _, want := range []string{"bio [core]", "links [core]", "guestbook [core]", "tipjar [core]", "feed [core]"} {
+		if !strings.Contains(cat, want) {
+			t.Fatalf("Catalog missing %q:\n%s", want, cat)
+		}
+	}
+
+	// Full 5-widget Croftfile validates cleanly
+	full := `title: Full Page
+theme: ember
+widget: bio | Hello Gno
+widget: links | Gno=https://gno.land
+widget: feed
+widget: guestbook | max=200
+widget: tipjar | amounts=1,5
+`
+	if got := Validate(full); got != "ok" {
+		t.Fatalf("expected full 5-widget Croftfile to validate ok, got:\n%s", got)
 	}
 
 	// Unknown kind fails Validate

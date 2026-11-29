@@ -1,0 +1,305 @@
+// Package guestbook is a stateful Croft widget realm implementing a visitor
+// guestbook with storage-deposit-fair moderation:
+//   - Signers retract their own entries and receive the storage-deposit refund.
+//   - Owners hide unwanted entries without deleting them (no refund taken).
+//   - Owners may purge hidden entries only after PurgeDelayBlocks.
+//
+// Guestbook never imports the host realm (zero import cycles); state is keyed
+// directly by page owner address.
+package guestbook
+
+import (
+	"chain/runtime"
+	"errors"
+	"strconv"
+	"strings"
+
+	"gno.land/p/moul/txlink/v0"
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nym-croft001/croftkit/v0"
+)
+
+const (
+	realmPath        = "gno.land/r/nym-croft001/guestbook/v0"
+	MaxMsgBytes      = 280
+	MinCfgMaxBytes   = 50
+	RateLimitBlocks  = 17280     // ~1 day at ~5s/block
+	PurgeDelayBlocks = 17280 * 7 // ~7 days after hiding
+	MaxRenderEntries = 10
+)
+
+// Entry is a single guestbook signature.
+type Entry struct {
+	Seq      uint64
+	Signer   address
+	Msg      string
+	Height   int64
+	Hidden   bool
+	HiddenAt int64
+}
+
+type book struct {
+	nextSeq  uint64
+	entries  avl.Tree // zero-padded seq -> *Entry
+	lastSign avl.Tree // signer address string -> int64 height
+}
+
+var books avl.Tree // owner address string -> *book
+
+// Sign appends a message to owner's guestbook.
+// Caller must be a user EOA, cannot be the owner, and is rate-limited to
+// one signature per owner per RateLimitBlocks.
+func Sign(cur realm, owner address, msg string) {
+	signer := requireUserCaller(cur)
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	if signer == owner {
+		panic("owner cannot sign their own guestbook")
+	}
+
+	m := strings.TrimSpace(msg)
+	if m == "" {
+		panic("message cannot be empty")
+	}
+	if len(m) > MaxMsgBytes {
+		panic("message exceeds max size of " + strconv.Itoa(MaxMsgBytes) + " bytes")
+	}
+	if err := croftkit.CheckPrintableMultiline(strings.ReplaceAll(m, "\r\n", "\n")); err != nil {
+		panic("invalid message: " + err.Error())
+	}
+
+	b := getOrCreateBook(owner)
+	now := runtime.ChainHeight()
+	if prev := b.lastSign.Get(signer.String()); prev != nil {
+		if now-prev.(int64) < RateLimitBlocks {
+			panic("rate limited: wait before signing this guestbook again")
+		}
+	}
+
+	b.nextSeq++
+	seq := b.nextSeq
+	b.entries.Set(seqKey(seq), &Entry{
+		Seq:    seq,
+		Signer: signer,
+		Msg:    m,
+		Height: now,
+	})
+	b.lastSign.Set(signer.String(), now)
+}
+
+// Retract deletes the caller's own entry from owner's guestbook.
+// Deleting frees storage so the signer receives the storage-deposit refund.
+func Retract(cur realm, owner address, seq uint64) {
+	caller := requireUserCaller(cur)
+	b := getBook(owner)
+	if b == nil {
+		panic("guestbook not found")
+	}
+	key := seqKey(seq)
+	raw := b.entries.Get(key)
+	if raw == nil {
+		panic("entry not found")
+	}
+	entry := raw.(*Entry)
+	if entry.Signer != caller {
+		panic("only the original signer can retract an entry")
+	}
+	b.entries.Remove(key)
+}
+
+// Hide flags or unflags an entry on the caller's own guestbook without
+// deleting it (preserving the signer's storage deposit).
+func Hide(cur realm, seq uint64, hidden bool) {
+	owner := requireUserCaller(cur)
+	b := getBook(owner)
+	if b == nil {
+		panic("guestbook not found")
+	}
+	raw := b.entries.Get(seqKey(seq))
+	if raw == nil {
+		panic("entry not found")
+	}
+	entry := raw.(*Entry)
+	entry.Hidden = hidden
+	if hidden {
+		if entry.HiddenAt == 0 {
+			entry.HiddenAt = runtime.ChainHeight()
+		}
+	} else {
+		entry.HiddenAt = 0
+	}
+}
+
+// Purge deletes a hidden entry on the caller's own guestbook once at least
+// PurgeDelayBlocks have elapsed since it was hidden.
+func Purge(cur realm, seq uint64) {
+	owner := requireUserCaller(cur)
+	b := getBook(owner)
+	if b == nil {
+		panic("guestbook not found")
+	}
+	key := seqKey(seq)
+	raw := b.entries.Get(key)
+	if raw == nil {
+		panic("entry not found")
+	}
+	entry := raw.(*Entry)
+	if !entry.Hidden {
+		panic("entry must be hidden before it can be purged")
+	}
+	if runtime.ChainHeight()-entry.HiddenAt < PurgeDelayBlocks {
+		panic("purge delay has not elapsed yet")
+	}
+	b.entries.Remove(key)
+}
+
+// EntryCount returns the total number of stored entries (visible + hidden)
+// for owner.
+func EntryCount(owner address) int {
+	b := getBook(owner)
+	if b == nil {
+		return 0
+	}
+	return b.entries.Size()
+}
+
+// Render renders a standalone view of owner's guestbook at /r/.../guestbook/v0:<owner>.
+func Render(path string) string {
+	p := strings.TrimSpace(path)
+	if p == "" {
+		return "# Croft Guestbook\n\nVisit a Croft page or pass `:<owner_address>` to view a guestbook."
+	}
+	owner := address(p)
+	if !owner.IsValid() {
+		return "# Invalid address\n\n`" + croftkit.SanitizeInline(p) + "` is not a valid Gno address."
+	}
+	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner})
+}
+
+// Widget returns the croftkit.Widget adapter for registration in the host realm
+// or in Mode B standalone realms.
+func Widget() croftkit.Widget {
+	return adapter{}
+}
+
+type adapter struct{}
+
+func (adapter) Kind() string { return "guestbook" }
+
+func (adapter) Describe() string {
+	return "Visitor guestbook with Retract/Hide/Purge (optional cfg: max=50..280)"
+}
+
+func (adapter) ValidateCfg(cfg string) error {
+	_, err := parseMaxCfg(cfg)
+	return err
+}
+
+func (adapter) Render(ctx croftkit.RenderCtx) string {
+	maxLen, err := parseMaxCfg(ctx.Cfg)
+	if err != nil {
+		maxLen = MaxMsgBytes
+	}
+
+	var sb strings.Builder
+	sb.WriteString("### Guestbook\n\n")
+
+	signURL := txlink.Realm(realmPath).NewLink("Sign").
+		AddArgs("owner", ctx.Owner.String()).
+		URL()
+	sb.WriteString(`<gno-button href="`)
+	sb.WriteString(signURL)
+	sb.WriteString(`" label="✍️ Sign the guestbook" variant="outline" />`)
+	sb.WriteString("\n\n")
+
+	b := getBook(ctx.Owner)
+	if b == nil || b.entries.Size() == 0 {
+		sb.WriteString("_No signatures yet — be the first to sign!_\n")
+		return sb.String()
+	}
+
+	shown := 0
+	b.entries.ReverseIterate("", "", func(_ string, val any) bool {
+		if shown >= MaxRenderEntries {
+			return true
+		}
+		e := val.(*Entry)
+		if e.Hidden {
+			return false
+		}
+		shown++
+		msg := croftkit.EnforceBudget(e.Msg, maxLen)
+		sb.WriteString("- **")
+		sb.WriteString(shortAddr(e.Signer))
+		sb.WriteString("** _(block ")
+		sb.WriteString(strconv.FormatInt(e.Height, 10))
+		sb.WriteString(")_: ")
+		sb.WriteString(croftkit.SanitizeBlock(msg))
+		sb.WriteByte('\n')
+		return false
+	})
+
+	if shown == 0 {
+		sb.WriteString("_No visible signatures yet._\n")
+	}
+	return sb.String()
+}
+
+// --- Internal helpers ---
+
+func requireUserCaller(cur realm) address {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	return caller.Address()
+}
+
+func getBook(owner address) *book {
+	v := books.Get(owner.String())
+	if v == nil {
+		return nil
+	}
+	return v.(*book)
+}
+
+func getOrCreateBook(owner address) *book {
+	if b := getBook(owner); b != nil {
+		return b
+	}
+	b := &book{}
+	books.Set(owner.String(), b)
+	return b
+}
+
+func seqKey(seq uint64) string {
+	s := strconv.FormatUint(seq, 10)
+	if len(s) >= 16 {
+		return s
+	}
+	return strings.Repeat("0", 16-len(s)) + s
+}
+
+func shortAddr(a address) string {
+	s := a.String()
+	if len(s) <= 12 {
+		return s
+	}
+	return s[:8] + "…" + s[len(s)-4:]
+}
+
+func parseMaxCfg(cfg string) (int, error) {
+	trimmed := strings.TrimSpace(cfg)
+	if trimmed == "" {
+		return MaxMsgBytes, nil
+	}
+	if !strings.HasPrefix(trimmed, "max=") {
+		return 0, errors.New("guestbook config must be empty or 'max=<50..280>'")
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(trimmed, "max="))
+	if err != nil || n < MinCfgMaxBytes || n > MaxMsgBytes {
+		return 0, errors.New("guestbook max must be between " + strconv.Itoa(MinCfgMaxBytes) + " and " + strconv.Itoa(MaxMsgBytes))
+	}
+	return n, nil
+}

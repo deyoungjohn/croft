@@ -1,0 +1,169 @@
+// Package feed is a stateful Croft widget realm for short "now" status updates.
+// Each owner keeps up to 50 posts (older posts are deleted automatically on
+// Post so the storage-deposit refund goes back to the poster).
+//
+// Feed never imports the host realm (zero import cycles).
+package feed
+
+import (
+	"chain/runtime"
+	"errors"
+	"strconv"
+	"strings"
+
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nym-croft001/croftkit/v0"
+)
+
+const (
+	MaxPostBytes     = 280
+	MaxPostsPerOwner = 50
+	MaxRenderPosts   = 5
+)
+
+// PostItem is a single status post on an owner's feed.
+type PostItem struct {
+	Seq    uint64
+	Text   string
+	Height int64
+}
+
+type userFeed struct {
+	nextSeq uint64
+	posts   avl.Tree // zero-padded seq -> *PostItem
+}
+
+var feeds avl.Tree // owner address string -> *userFeed
+
+// Post publishes a short status update to the caller's own feed.
+// Keeps the latest MaxPostsPerOwner posts; older posts are pruned so their
+// storage deposit is refunded to the poster.
+func Post(cur realm, text string) {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	owner := caller.Address()
+
+	t := strings.TrimSpace(text)
+	if t == "" {
+		panic("post cannot be empty")
+	}
+	if len(t) > MaxPostBytes {
+		panic("post exceeds max size of " + strconv.Itoa(MaxPostBytes) + " bytes")
+	}
+	if err := croftkit.CheckPrintableMultiline(strings.ReplaceAll(t, "\r\n", "\n")); err != nil {
+		panic("invalid post: " + err.Error())
+	}
+
+	f := getOrCreateFeed(owner)
+	f.nextSeq++
+	f.posts.Set(seqKey(f.nextSeq), &PostItem{
+		Seq:    f.nextSeq,
+		Text:   t,
+		Height: runtime.ChainHeight(),
+	})
+
+	// Prune oldest posts beyond MaxPostsPerOwner (refund goes to poster).
+	for f.posts.Size() > MaxPostsPerOwner {
+		oldestKey, _ := f.posts.GetByIndex(0)
+		f.posts.Remove(oldestKey)
+	}
+}
+
+// PostCount returns the number of stored posts for owner.
+func PostCount(owner address) int {
+	f := getFeed(owner)
+	if f == nil {
+		return 0
+	}
+	return f.posts.Size()
+}
+
+// Render renders a standalone view of owner's feed at /r/.../feed/v0:<owner>.
+func Render(path string) string {
+	p := strings.TrimSpace(path)
+	if p == "" {
+		return "# Croft Feed\n\nShort on-chain 'now' updates. Pass `:<owner_address>` to view a feed."
+	}
+	owner := address(p)
+	if !owner.IsValid() {
+		return "# Invalid address\n\n`" + croftkit.SanitizeInline(p) + "` is not a valid Gno address."
+	}
+	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner})
+}
+
+// Widget returns the croftkit.Widget adapter for registration in the host realm
+// or in Mode B standalone realms.
+func Widget() croftkit.Widget {
+	return adapter{}
+}
+
+type adapter struct{}
+
+func (adapter) Kind() string { return "feed" }
+
+func (adapter) Describe() string {
+	return "Short 'now' status feed (latest 5 posts, max 280 bytes each)"
+}
+
+func (adapter) ValidateCfg(cfg string) error {
+	if strings.TrimSpace(cfg) != "" {
+		return errors.New("feed widget takes no configuration")
+	}
+	return nil
+}
+
+func (adapter) Render(ctx croftkit.RenderCtx) string {
+	var sb strings.Builder
+	sb.WriteString("### Now\n\n")
+
+	f := getFeed(ctx.Owner)
+	if f == nil || f.posts.Size() == 0 {
+		sb.WriteString("_No updates yet._\n")
+		return sb.String()
+	}
+
+	shown := 0
+	f.posts.ReverseIterate("", "", func(_ string, val any) bool {
+		if shown >= MaxRenderPosts {
+			return true
+		}
+		p := val.(*PostItem)
+		shown++
+		sb.WriteString("- _(block ")
+		sb.WriteString(strconv.FormatInt(p.Height, 10))
+		sb.WriteString(")_ ")
+		sb.WriteString(croftkit.SanitizeBlock(p.Text))
+		sb.WriteByte('\n')
+		return false
+	})
+	return sb.String()
+}
+
+// --- Internal helpers ---
+
+func getFeed(owner address) *userFeed {
+	v := feeds.Get(owner.String())
+	if v == nil {
+		return nil
+	}
+	return v.(*userFeed)
+}
+
+func getOrCreateFeed(owner address) *userFeed {
+	if f := getFeed(owner); f != nil {
+		return f
+	}
+	f := &userFeed{}
+	feeds.Set(owner.String(), f)
+	return f
+}
+
+func seqKey(seq uint64) string {
+	s := strconv.FormatUint(seq, 10)
+	if len(s) >= 16 {
+		return s
+	}
+	return strings.Repeat("0", 16-len(s)) + s
+}

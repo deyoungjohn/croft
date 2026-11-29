@@ -6,12 +6,18 @@ package croft
 import (
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nym-croft001/croftkit/v0"
+	"gno.land/r/nym-croft001/feed/v0"
+	"gno.land/r/nym-croft001/guestbook/v0"
+	"gno.land/r/nym-croft001/tipjar/v0"
 )
 
 const (
-	realmPath       = "gno.land/r/nym-croft001/croft/v0"
-	croftkitPkgPath = "gno.land/p/nym-croft001/croftkit/v0"
-	deployerAddr    = address("g12q0hsqt0pkmdmzrqjmmesqt0j4a6c6n2752gun")
+	realmPath        = "gno.land/r/nym-croft001/croft/v0"
+	croftkitPkgPath  = "gno.land/p/nym-croft001/croftkit/v0"
+	guestbookPkgPath = "gno.land/r/nym-croft001/guestbook/v0"
+	tipjarPkgPath    = "gno.land/r/nym-croft001/tipjar/v0"
+	feedPkgPath      = "gno.land/r/nym-croft001/feed/v0"
+	deployerAddr     = address("g12q0hsqt0pkmdmzrqjmmesqt0j4a6c6n2752gun")
 )
 
 // Page is a Croft homepage owned by a single address.
@@ -48,6 +54,9 @@ func init() {
 
 	registerCoreWidget(croftkit.BioWidget{}, croftkitPkgPath)
 	registerCoreWidget(croftkit.LinksWidget{}, croftkitPkgPath)
+	registerCoreWidget(guestbook.Widget(), guestbookPkgPath)
+	registerCoreWidget(tipjar.Widget(), tipjarPkgPath)
+	registerCoreWidget(feed.Widget(), feedPkgPath)
 }
 
 func registerCoreWidget(w croftkit.Widget, source string) {

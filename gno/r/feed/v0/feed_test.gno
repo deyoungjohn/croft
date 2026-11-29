@@ -1,0 +1,72 @@
+package feed
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/testutils/v0"
+	"gno.land/p/nym-croft001/croftkit/v0"
+)
+
+func resetFeeds() {
+	feeds = avl.Tree{}
+}
+
+func assertAborts(t *testing.T, label string, fn func()) {
+	t.Helper()
+	if r := revive(fn); r == nil {
+		t.Errorf("%s: expected abort/panic, got none", label)
+	}
+}
+
+func TestPostRenderNewestFirstAndPruning(cur realm, t *testing.T) {
+	resetFeeds()
+	alice := testutils.TestAddress("feed-alice")
+	testing.SetRealm(testing.NewUserRealm(alice))
+
+	// Post 55 updates -> must cap at 50 and render latest 5 newest-first.
+	for i := 1; i <= 55; i++ {
+		testing.SetHeight(int64(100 + i))
+		testing.SetRealm(testing.NewUserRealm(alice))
+		Post(cross(cur), "Update #"+strconv.Itoa(i))
+	}
+
+	if PostCount(alice) != MaxPostsPerOwner {
+		t.Fatalf("expected %d posts after pruning, got %d", MaxPostsPerOwner, PostCount(alice))
+	}
+
+	out := Widget().Render(croftkit.RenderCtx{Owner: alice})
+	idx55 := strings.Index(out, "Update #55")
+	idx51 := strings.Index(out, "Update #51")
+	if idx55 < 0 || idx51 < 0 || idx55 >= idx51 {
+		t.Fatalf("expected Update #55 before Update #51:\n%s", out)
+	}
+	if strings.Contains(out, "Update #50") {
+		t.Fatalf("expected only latest 5 posts, found Update #50:\n%s", out)
+	}
+}
+
+func TestFeedSecurityAndLimits(cur realm, t *testing.T) {
+	resetFeeds()
+	alice := testutils.TestAddress("feed-sec")
+
+	// Realm caller rejected (T2)
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/evil/v0"))
+	assertAborts(t, "realm Post", func() {
+		Post(cross(cur), "bot post")
+	})
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	// Empty and >280 byte posts rejected
+	assertAborts(t, "empty post", func() { Post(cross(cur), "   ") })
+	assertAborts(t, "too long post", func() { Post(cross(cur), strings.Repeat("a", MaxPostBytes+1)) })
+
+	// Forged button escaped (T3)
+	Post(cross(cur), `Hello <gno-button href="/r/evil$help" label="Pwn" />`)
+	out := Widget().Render(croftkit.RenderCtx{Owner: alice})
+	if strings.Contains(out, "<gno-button") || strings.Contains(out, "$help") {
+		t.Fatalf("forged button survived in feed render:\n%s", out)
+	}
+}
