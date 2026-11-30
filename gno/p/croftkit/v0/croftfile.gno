@@ -19,6 +19,8 @@ const (
 // Spec is the parsed representation of a Croftfile.
 type Spec struct {
 	Title string
+	Type  string   // personal | project | event | community | campaign
+	Tags  []string // optional discovery tags (<= MaxTags)
 	Theme string
 	Slots []Slot
 }
@@ -49,6 +51,8 @@ func Parse(src string) (Spec, error) {
 
 	var spec Spec
 	seenTitle := false
+	seenType := false
+	seenTags := false
 	seenTheme := false
 
 	lines := strings.Split(normalized, "\n")
@@ -80,6 +84,28 @@ func Parse(src string) (Spec, error) {
 			}
 			spec.Title = val
 
+		case "type":
+			if seenType {
+				return Spec{}, lineErr(lineNum, "duplicate 'type' key")
+			}
+			seenType = true
+			t := strings.ToLower(val)
+			if !IsValidPageType(t) {
+				return Spec{}, lineErr(lineNum, "unknown type '"+val+"' (allowed: personal, project, event, community, campaign)")
+			}
+			spec.Type = t
+
+		case "tags":
+			if seenTags {
+				return Spec{}, lineErr(lineNum, "duplicate 'tags' key")
+			}
+			seenTags = true
+			tags, err := ParseTags(val)
+			if err != nil {
+				return Spec{}, lineErr(lineNum, err.Error())
+			}
+			spec.Tags = tags
+
 		case "theme":
 			if seenTheme {
 				return Spec{}, lineErr(lineNum, "duplicate 'theme' key")
@@ -101,10 +127,13 @@ func Parse(src string) (Spec, error) {
 			spec.Slots = append(spec.Slots, slot)
 
 		default:
-			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, theme, widget)")
+			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, widget)")
 		}
 	}
 
+	if spec.Type == "" {
+		spec.Type = DefaultPageType
+	}
 	if spec.Theme == "" {
 		spec.Theme = DefaultTheme
 	}
@@ -118,6 +147,16 @@ func Format(s Spec) string {
 	if s.Title != "" {
 		b.WriteString("title: ")
 		b.WriteString(s.Title)
+		b.WriteByte('\n')
+	}
+	if s.Type != "" && s.Type != DefaultPageType {
+		b.WriteString("type: ")
+		b.WriteString(s.Type)
+		b.WriteByte('\n')
+	}
+	if len(s.Tags) > 0 {
+		b.WriteString("tags: ")
+		b.WriteString(strings.Join(s.Tags, ", "))
 		b.WriteByte('\n')
 	}
 	theme := s.Theme

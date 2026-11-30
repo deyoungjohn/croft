@@ -18,7 +18,7 @@ const (
 	tipjarPkgPath     = "gno.land/r/nym-croft001/tipjar/v0"
 	feedPkgPath       = "gno.land/r/nym-croft001/feed/v0"
 	deployerAddr      = address("g12q0hsqt0pkmdmzrqjmmesqt0j4a6c6n2752gun")
-	MaxPagesPerOwner  = 5
+	MaxPagesPerOwner  = 10
 	MaxEditorsPerPage = 10
 )
 
@@ -28,6 +28,8 @@ type Page struct {
 	Owner        address
 	PendingOwner address  // set by OfferTransfer, cleared on AcceptTransfer
 	Editors      avl.Tree // editor address string -> bool
+	Type         string   // personal | project | event | community | campaign
+	Tags         []string // discovery tags (<= croftkit.MaxTags)
 	Title        string
 	Theme        string
 	Slots        []croftkit.Slot
@@ -60,6 +62,12 @@ func init() {
 
 	registerCoreWidget(croftkit.BioWidget{}, croftkitPkgPath)
 	registerCoreWidget(croftkit.LinksWidget{}, croftkitPkgPath)
+	registerCoreWidget(croftkit.HeroWidget{}, croftkitPkgPath)
+	registerCoreWidget(croftkit.ShowcaseWidget{}, croftkitPkgPath)
+	registerCoreWidget(croftkit.RoadmapWidget{}, croftkitPkgPath)
+	registerCoreWidget(croftkit.FAQWidget{}, croftkitPkgPath)
+	registerCoreWidget(croftkit.CalloutWidget{}, croftkitPkgPath)
+	registerCoreWidget(croftkit.CodeWidget{}, croftkitPkgPath)
 	registerCoreWidget(guestbook.Widget(), guestbookPkgPath)
 	registerCoreWidget(tipjar.Widget(), tipjarPkgPath)
 	registerCoreWidget(feed.Widget(), feedPkgPath)

@@ -13,7 +13,18 @@ import (
 func renderBuild() string {
 	var b strings.Builder
 	b.WriteString("# 🔥 Build your Croft\n\n")
-	b.WriteString("Create your on-chain homepage in under 90 seconds using Adena — no CLI or AI agent needed.\n\n")
+	b.WriteString("Publish any on-chain page in under 90 seconds using Adena — no CLI or AI agent needed.\n\n")
+
+	// Quick-start 1-click starter templates
+	b.WriteString("### Quick Start — Pick a starter template (1 transaction)\n\n")
+	for i, pt := range croftkit.AllPageTypes() {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		u := txlink.NewLink("ApplyCroftfile").AddArgs("src", croftkit.StarterTemplate(pt)).URL()
+		b.WriteString(gnoButton(u, croftkit.PageTypeLabel(pt), "tip"))
+	}
+	b.WriteString("\n\n")
 
 	// Step 1
 	b.WriteString("### Step 1 — Claim your primary page (or create a sub-page)\n\n")
@@ -38,8 +49,14 @@ func renderBuild() string {
 	coreButtons := []struct {
 		kind, label, cfg string
 	}{
+		{"hero", "+ Hero", "My Page :: Built on Gno.land"},
 		{"bio", "+ Bio", ""},
 		{"links", "+ Links", ""},
+		{"showcase", "+ Showcase", "My Realm=/r/nym-croft001/croft/v0 | live | On-chain package"},
+		{"roadmap", "+ Roadmap", "[done] MVP ; [active] Testnet ; [planned] Mainnet"},
+		{"faq", "+ FAQ", "What is this? :: An on-chain Croft page."},
+		{"callout", "+ Callout", "tip :: Welcome!"},
+		{"code", "+ Code", "sh :: gno test ./..."},
 		{"guestbook", "+ Guestbook", "max=200"},
 		{"tipjar", "+ Tip jar", "amounts=1,5"},
 		{"feed", "+ Feed", ""},

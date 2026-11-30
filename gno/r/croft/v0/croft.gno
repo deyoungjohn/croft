@@ -94,9 +94,38 @@ func ApplyCroftfileFor(cur realm, handle, src string) {
 
 func applySpecToPage(page *Page, spec croftkit.Spec) {
 	page.Title = spec.Title
+	page.Type = spec.Type
+	page.Tags = spec.Tags
 	page.Theme = spec.Theme
 	page.Slots = spec.Slots
 	page.Updated = runtime.ChainHeight()
+}
+
+// SetTypeFor updates the page type (personal | project | event | community | campaign)
+// for a specific page (owner or editor).
+func SetTypeFor(cur realm, handle, pageType string) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	t := strings.ToLower(strings.TrimSpace(pageType))
+	if !croftkit.IsValidPageType(t) {
+		panic("unknown page type: " + t)
+	}
+	page.Type = t
+	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "SetTypeFor")
+}
+
+// SetTagsFor updates the comma-separated discovery tags for a specific page (owner or editor).
+func SetTagsFor(cur realm, handle, tagsCSV string) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	tags, err := croftkit.ParseTags(tagsCSV)
+	if err != nil {
+		panic("invalid tags: " + err.Error())
+	}
+	page.Tags = tags
+	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "SetTagsFor")
 }
 
 // SetTitle updates the title of the caller's primary page.
@@ -439,6 +468,8 @@ func Croftfile(handle string) string {
 	}
 	return croftkit.Format(croftkit.Spec{
 		Title: page.Title,
+		Type:  page.Type,
+		Tags:  page.Tags,
 		Theme: page.Theme,
 		Slots: page.Slots,
 	})
@@ -510,6 +541,7 @@ func createPage(owner address, handle string, setPrimary bool) *Page {
 	page := &Page{
 		Handle:  handle,
 		Owner:   owner,
+		Type:    croftkit.DefaultPageType,
 		Theme:   croftkit.DefaultTheme,
 		Created: now,
 		Updated: now,

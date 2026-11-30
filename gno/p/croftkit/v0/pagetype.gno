@@ -1,0 +1,168 @@
+package croftkit
+
+import (
+	"errors"
+	"strconv"
+	"strings"
+)
+
+// Page types supported by Croft (DEC-006).
+const (
+	PageTypePersonal  = "personal"
+	PageTypeProject   = "project"
+	PageTypeEvent     = "event"
+	PageTypeCommunity = "community"
+	PageTypeCampaign  = "campaign"
+	DefaultPageType   = PageTypePersonal
+
+	MaxTags     = 5
+	MaxTagChars = 24
+)
+
+// AllPageTypes returns the supported page types in canonical display order.
+func AllPageTypes() []string {
+	return []string{
+		PageTypePersonal,
+		PageTypeProject,
+		PageTypeEvent,
+		PageTypeCommunity,
+		PageTypeCampaign,
+	}
+}
+
+// IsValidPageType reports whether t is a recognized Croft page type.
+func IsValidPageType(t string) bool {
+	switch t {
+	case PageTypePersonal, PageTypeProject, PageTypeEvent, PageTypeCommunity, PageTypeCampaign:
+		return true
+	default:
+		return false
+	}
+}
+
+// PageTypeLabel returns the icon + human label for a page type.
+func PageTypeLabel(t string) string {
+	switch t {
+	case PageTypeProject:
+		return "🚀 Project"
+	case PageTypeEvent:
+		return "📅 Event"
+	case PageTypeCommunity:
+		return "🏛️ Community"
+	case PageTypeCampaign:
+		return "🎯 Campaign"
+	default:
+		return "👤 Personal"
+	}
+}
+
+// ParseTags validates and normalizes a comma-separated tag list (<= MaxTags).
+func ParseTags(raw string) ([]string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	parts := strings.Split(trimmed, ",")
+	seen := make(map[string]bool, len(parts))
+	tags := make([]string, 0, len(parts))
+	for _, p := range parts {
+		tag := strings.ToLower(strings.TrimSpace(p))
+		if tag == "" {
+			continue
+		}
+		if err := ValidateTag(tag); err != nil {
+			return nil, err
+		}
+		if seen[tag] {
+			continue
+		}
+		if len(tags) >= MaxTags {
+			return nil, errors.New("at most " + strconv.Itoa(MaxTags) + " tags are allowed")
+		}
+		seen[tag] = true
+		tags = append(tags, tag)
+	}
+	return tags, nil
+}
+
+// ValidateTag checks that a single tag is 2..MaxTagChars lowercase ASCII/digits/'-'.
+func ValidateTag(tag string) error {
+	if len(tag) < 2 || len(tag) > MaxTagChars {
+		return errors.New("tag '" + tag + "' must be 2.." + strconv.Itoa(MaxTagChars) + " characters")
+	}
+	for i := 0; i < len(tag); i++ {
+		c := tag[i]
+		isLower := c >= 'a' && c <= 'z'
+		isDigit := c >= '0' && c <= '9'
+		if !isLower && !isDigit && c != '-' {
+			return errors.New("tag '" + tag + "' may contain only lowercase letters, digits, '-'")
+		}
+	}
+	if tag[0] == '-' || tag[len(tag)-1] == '-' {
+		return errors.New("tag '" + tag + "' cannot start or end with '-'")
+	}
+	return nil
+}
+
+// StarterTemplate returns a valid, ready-to-apply starter Croftfile for pageType.
+func StarterTemplate(pageType string) string {
+	switch pageType {
+	case PageTypeProject:
+		return `title: My Gno Project
+type: project
+tags: gno, opensource
+theme: ember
+widget: hero | Build on Gno.land :: Zero-hosting smart contracts rendered straight to the web :: GitHub=https://github.com/gnolang/gno
+widget: showcase | Core Realm=/r/nym-croft001/croft/v0 | live | Main on-chain package ; Docs=https://docs.gno.land | docs | Architecture & guides
+widget: roadmap | [done] Architecture & security tests ; [active] Onyx testnet launch ; [planned] Mainnet gpao submission
+widget: feed
+widget: tipjar | amounts=1,5
+widget: guestbook | max=200
+`
+	case PageTypeEvent:
+		return `title: Gno Builders Meetup
+type: event
+tags: meetup, gno, community
+theme: oak
+widget: hero | Gno Builders Meetup :: Friday 18:00 UTC — Demos, lightning talks, and Q&A :: Venue Info=https://gno.land
+widget: callout | tip :: Bring your Adena wallet to sign the Q&A wall and interact live on Onyx.
+widget: roadmap | [done] Doors & welcome ; [active] Live realm demos ; [planned] Open Q&A & networking
+widget: faq | Do I need GNOT? :: Grab free testnet GNOT from the Onyx faucet. ; Can I demo my realm? :: Drop your realm path in the Q&A wall below!
+widget: guestbook | max=240
+`
+	case PageTypeCommunity:
+		return `title: Builders Guild Hub
+type: community
+tags: dao, guild, builders
+theme: moss
+widget: hero | Builders Guild :: Open community coordinating packages, reviews, and grants on Gno.land
+widget: links | Docs=https://docs.gno.land ; GitHub=https://github.com/gnolang/gno
+widget: feed
+widget: faq | How do I join? :: Introduce yourself in the guestbook below. ; How are decisions made? :: Proposals are discussed openly and voted on-chain.
+widget: guestbook | max=240
+`
+	case PageTypeCampaign:
+		return `title: Fund Open Gno Docs
+type: campaign
+tags: grant, funding, docs
+theme: ember
+widget: hero | Fund Open Gno Docs :: Community-backed translation and tutorial sprint — 100% non-custodial GNOT forwarding
+widget: callout | info :: Every contribution is forwarded immediately to the maintainer in the same transaction (zero escrow custody).
+widget: roadmap | [done] Outline & glossary ; [active] First 10 tutorials ; [planned] Full video walkthroughs
+widget: tipjar | amounts=1,5,25
+widget: feed
+widget: guestbook | max=200
+`
+	default:
+		return `title: My Croft Page
+type: personal
+tags: gno, builder
+theme: ember
+widget: bio | Building verifiable, zero-hosting apps on Gno.land.
+widget: links | GitHub=https://github.com/gnolang ; Gno.land=https://gno.land
+widget: feed
+widget: guestbook | max=200
+widget: tipjar | amounts=1,5
+`
+	}
+}

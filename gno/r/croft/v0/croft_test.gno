@@ -314,8 +314,8 @@ func TestMultiPageCreationAndLimit(cur realm, t *testing.T) {
 	Claim(cross(cur), "")
 	primary := PageOf(alice.String())
 
-	// Create 4 sub-pages (total 5 = MaxPagesPerOwner).
-	slugs := []string{"project", "meetup", "dao", "grant"}
+	// Create 9 sub-pages (total 10 = MaxPagesPerOwner).
+	slugs := []string{"project", "meetup", "dao", "grant", "blog", "docs", "demo", "bounty", "guild"}
 	for _, s := range slugs {
 		got := CreatePage(cross(cur), s)
 		if got != primary+"/"+s {
@@ -323,17 +323,64 @@ func TestMultiPageCreationAndLimit(cur realm, t *testing.T) {
 		}
 	}
 
-	// Duplicate slug panics, and 6th page exceeds MaxPagesPerOwner.
+	// Duplicate slug panics, and 11th page exceeds MaxPagesPerOwner.
 	assertPanics(t, "duplicate sub-page", func() {
 		CreatePage(cross(cur), "project")
 	})
 	assertPanics(t, "exceed MaxPagesPerOwner", func() {
-		CreatePage(cross(cur), "sixth")
+		CreatePage(cross(cur), "eleventh")
 	})
 
 	all := PagesOf(alice.String())
-	if !strings.Contains(all, primary+"/meetup") || !strings.Contains(all, primary+"/grant") {
+	if !strings.Contains(all, primary+"/meetup") || !strings.Contains(all, primary+"/guild") {
 		t.Fatalf("PagesOf missing sub-pages:\n%s", all)
+	}
+}
+
+func TestE2PageTypesTagsTemplatesAndPureWidgets(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-e2")
+	testing.SetRealm(testing.NewUserRealm(alice))
+
+	// Every starter template must pass on-chain Validate() with all core kinds registered.
+	for _, pt := range croftkit.AllPageTypes() {
+		if got := Validate(croftkit.StarterTemplate(pt)); got != "ok" {
+			t.Fatalf("Validate(StarterTemplate(%q)) failed:\n%s", pt, got)
+		}
+	}
+
+	// Apply the project starter template and verify rendered type, tags, and pure widgets.
+	ApplyCroftfile(cross(cur), croftkit.StarterTemplate(croftkit.PageTypeProject))
+	h := PageOf(alice.String())
+	out := Render(h)
+	for _, want := range []string{"🚀 Project", "`#gno`", "`#opensource`", "<gno-frame>", "### Showcase", "### Roadmap", "✅", "🚧"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("project page render missing %q:\n%s", want, out)
+		}
+	}
+
+	// SetTypeFor and SetTagsFor work and round-trip through Croftfile().
+	SetTypeFor(cross(cur), h, croftkit.PageTypeEvent)
+	SetTagsFor(cross(cur), h, "meetup, lagos")
+	cf := Croftfile(h)
+	if !strings.Contains(cf, "type: event") || !strings.Contains(cf, "tags: meetup, lagos") {
+		t.Fatalf("Croftfile export missing updated type/tags:\n%s", cf)
+	}
+
+	// Catalog lists all 6 new pure widgets.
+	catOut := Render("catalog")
+	for _, kind := range []string{"`hero`", "`showcase`", "`roadmap`", "`faq`", "`callout`", "`code`"} {
+		if !strings.Contains(catOut, kind) {
+			t.Errorf("catalog missing E2 widget %s:\n%s", kind, catOut)
+		}
+	}
+
+	// :build route includes Quick Start starter templates.
+	buildOut := Render("build")
+	for _, label := range []string{"Quick Start", "🚀 Project", "📅 Event", "🏛️ Community", "🎯 Campaign"} {
+		if !strings.Contains(buildOut, label) {
+			t.Errorf("build route missing starter template %q:\n%s", label, buildOut)
+		}
 	}
 }
 

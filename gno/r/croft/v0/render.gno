@@ -89,7 +89,9 @@ func renderLanding() string {
 		b.WriteString(relativeRealmPath)
 		b.WriteString(":")
 		b.WriteString(p.Handle)
-		b.WriteString(") (`")
+		b.WriteString(") · ")
+		b.WriteString(croftkit.PageTypeLabel(p.Type))
+		b.WriteString(" (`")
 		b.WriteString(p.Handle)
 		b.WriteString("`)\n")
 	}
@@ -116,6 +118,15 @@ func renderPage(handle string) string {
 	b.WriteString(" ")
 	b.WriteString(heading)
 	b.WriteString("\n\n")
+	if page.Type != "" && page.Type != croftkit.DefaultPageType || len(page.Tags) > 0 {
+		b.WriteString(croftkit.PageTypeLabel(page.Type))
+		for _, tag := range page.Tags {
+			b.WriteString(" · `#")
+			b.WriteString(tag)
+			b.WriteByte('`')
+		}
+		b.WriteString("\n\n")
+	}
 
 	pagePath := realmPath + ":" + page.Handle
 	for _, slot := range page.Slots {
