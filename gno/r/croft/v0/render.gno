@@ -8,6 +8,8 @@ import (
 	"gno.land/p/nt/markdown/sanitize/v0"
 	"gno.land/p/nym-croft001/croftkit/v0"
 	"gno.land/r/nym-croft001/guestbook/v0"
+	"gno.land/r/nym-croft001/poll/v0"
+	"gno.land/r/nym-croft001/rsvp/v0"
 	"gno.land/r/nym-croft001/tipjar/v0"
 )
 
@@ -53,8 +55,10 @@ func renderLanding() string {
 	b.WriteString("\n\n")
 
 	_, visible, externalVisible := countPageBreakdown()
-	gbSigns, gbSigners := guestbook.Stats()
-	tipCount, tippers, _ := tipjar.Stats()
+	gbSigns, _ := guestbook.Stats()
+	tipCount, _, _ := tipjar.Stats()
+	pollVotes, _ := poll.Stats()
+	rsvpCount, _ := rsvp.Stats()
 	b.WriteString("**Live pages:** ")
 	b.WriteString(strconv.Itoa(visible))
 	b.WriteString(" (external: ")
@@ -62,10 +66,8 @@ func renderLanding() string {
 	b.WriteString(") · **Unique actors:** ")
 	b.WriteString(strconv.Itoa(metrics.UniqueActors.Size()))
 	b.WriteString(" · **Visitor actions:** ")
-	b.WriteString(strconv.Itoa(gbSigns + tipCount))
-	b.WriteString(" (")
-	b.WriteString(strconv.Itoa(gbSigners + tippers))
-	b.WriteString(" signers/tippers) · **3rd-party widgets:** ")
+	b.WriteString(strconv.Itoa(gbSigns + tipCount + pollVotes + rsvpCount))
+	b.WriteString(" · **3rd-party widgets:** ")
 	b.WriteString(strconv.Itoa(len(metrics.ImportsKnown)))
 	b.WriteString("\n\n")
 

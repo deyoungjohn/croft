@@ -8,6 +8,8 @@ import (
 	"gno.land/p/nym-croft001/croftkit/v0"
 	"gno.land/r/nym-croft001/feed/v0"
 	"gno.land/r/nym-croft001/guestbook/v0"
+	"gno.land/r/nym-croft001/poll/v0"
+	"gno.land/r/nym-croft001/rsvp/v0"
 	"gno.land/r/nym-croft001/tipjar/v0"
 )
 
@@ -17,6 +19,8 @@ const (
 	guestbookPkgPath  = "gno.land/r/nym-croft001/guestbook/v0"
 	tipjarPkgPath     = "gno.land/r/nym-croft001/tipjar/v0"
 	feedPkgPath       = "gno.land/r/nym-croft001/feed/v0"
+	pollPkgPath       = "gno.land/r/nym-croft001/poll/v0"
+	rsvpPkgPath       = "gno.land/r/nym-croft001/rsvp/v0"
 	deployerAddr      = address("g12q0hsqt0pkmdmzrqjmmesqt0j4a6c6n2752gun")
 	MaxPagesPerOwner  = 10
 	MaxEditorsPerPage = 10
@@ -71,6 +75,8 @@ func init() {
 	registerCoreWidget(guestbook.Widget(), guestbookPkgPath)
 	registerCoreWidget(tipjar.Widget(), tipjarPkgPath)
 	registerCoreWidget(feed.Widget(), feedPkgPath)
+	registerCoreWidget(poll.Widget(), pollPkgPath)
+	registerCoreWidget(rsvp.Widget(), rsvpPkgPath)
 }
 
 func registerCoreWidget(w croftkit.Widget, source string) {

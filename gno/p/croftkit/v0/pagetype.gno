@@ -125,7 +125,8 @@ type: event
 tags: meetup, gno, community
 theme: oak
 widget: hero | Gno Builders Meetup :: Friday 18:00 UTC — Demos, lightning talks, and Q&A :: Venue Info=https://gno.land
-widget: callout | tip :: Bring your Adena wallet to sign the Q&A wall and interact live on Onyx.
+widget: rsvp
+widget: callout | tip :: Bring your Adena wallet to RSVP, sign the Q&A wall, and interact live on Onyx.
 widget: roadmap | [done] Doors & welcome ; [active] Live realm demos ; [planned] Open Q&A & networking
 widget: faq | Do I need GNOT? :: Grab free testnet GNOT from the Onyx faucet. ; Can I demo my realm? :: Drop your realm path in the Q&A wall below!
 widget: guestbook | max=240
@@ -137,6 +138,7 @@ tags: dao, guild, builders
 theme: moss
 widget: hero | Builders Guild :: Open community coordinating packages, reviews, and grants on Gno.land
 widget: links | Docs=https://docs.gno.land ; GitHub=https://github.com/gnolang/gno
+widget: poll
 widget: feed
 widget: faq | How do I join? :: Introduce yourself in the guestbook below. ; How are decisions made? :: Proposals are discussed openly and voted on-chain.
 widget: guestbook | max=240
@@ -147,9 +149,9 @@ type: campaign
 tags: grant, funding, docs
 theme: ember
 widget: hero | Fund Open Gno Docs :: Community-backed translation and tutorial sprint — 100% non-custodial GNOT forwarding
+widget: tipjar | amounts=1,5,25 ; goal=100 ; label=Fund Open Gno Docs
 widget: callout | info :: Every contribution is forwarded immediately to the maintainer in the same transaction (zero escrow custody).
 widget: roadmap | [done] Outline & glossary ; [active] First 10 tutorials ; [planned] Full video walkthroughs
-widget: tipjar | amounts=1,5,25
 widget: feed
 widget: guestbook | max=200
 `

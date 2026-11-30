@@ -31,6 +31,8 @@ PACKAGES=(
   "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/guestbook/v0|$ROOT_DIR/gno/r/guestbook/v0"
   "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/tipjar/v0|$ROOT_DIR/gno/r/tipjar/v0"
   "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/feed/v0|$ROOT_DIR/gno/r/feed/v0"
+  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/poll/v0|$ROOT_DIR/gno/r/poll/v0"
+  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/rsvp/v0|$ROOT_DIR/gno/r/rsvp/v0"
   "tier3|$PRIMARY_KEY|gno.land/r/nym-croft001/croft/v0|$ROOT_DIR/gno/r/croft/v0"
   "tier3|$PRIMARY_KEY|gno.land/r/nym-croft001/home/v0|$ROOT_DIR/gno/r/home/v0"
   "tier4|$THIRDPARTY_KEY|gno.land/r/nym-croft002/dice/v0|$ROOT_DIR/gno/thirdparty/dice/v0"

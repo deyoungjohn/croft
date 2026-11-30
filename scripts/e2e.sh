@@ -50,6 +50,8 @@ gnodev local \
   "$ROOT_DIR/gno/r/guestbook/v0" \
   "$ROOT_DIR/gno/r/tipjar/v0" \
   "$ROOT_DIR/gno/r/feed/v0" \
+  "$ROOT_DIR/gno/r/poll/v0" \
+  "$ROOT_DIR/gno/r/rsvp/v0" \
   "$ROOT_DIR/gno/r/croft/v0" \
   "$ROOT_DIR/gno/r/home/v0" \
   "$ROOT_DIR/gno/thirdparty/dice/v0" \
@@ -66,7 +68,7 @@ done
 call_tx() {
   local key="$1"; shift
   printf "\n" | gnokey maketx call \
-    -gas-fee 1000000ugnot -gas-wanted 25000000 \
+    -gas-fee 1000000ugnot -gas-wanted 40000000 \
     -chainid dev -remote "$RPC" -broadcast \
     --home "$TMP_KEYS" --insecure-password-stdin \
     "$@" "$key" >/dev/null
@@ -101,12 +103,24 @@ call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "SignPage" -
 call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "RetractPage" -args "$ALICE" -args "$ALICE_H" -args "2"
 call_tx bob   -pkgpath "gno.land/r/nym-croft001/tipjar/v0" -func "TipPage" -args "$ALICE" -args "$ALICE_H" -args "Cheers" -send 1000000ugnot
 
+# E3: Poll + RSVP live interactions
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AddSlot" -args "poll" -args ""
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AddSlot" -args "rsvp" -args ""
+call_tx alice -pkgpath "gno.land/r/nym-croft001/poll/v0" -func "Create" -args "$ALICE_H" -args "Next feature?" -args "Polls ; RSVPs ; Directory" -args "0"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/poll/v0" -func "Vote" -args "$ALICE" -args "$ALICE_H" -args "0"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/rsvp/v0" -func "Configure" -args "$ALICE_H" -args "Croft Launch Party" -args "20"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/rsvp/v0" -func "Join" -args "$ALICE" -args "$ALICE_H" -args "Count me in"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/rsvp/v0" -func "CheckIn" -args "$ALICE_H" -args "$BOB"
+
 echo "=== 5. Asserting rendered routes, Mode B home/v0, and third-party dice ==="
 PAGE_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$ALICE_H")
 echo "$PAGE_OUT" | grep -q "Alice — Go dev, Lagos"
 echo "$PAGE_OUT" | grep -q "Shipping Croft e2e"
 echo "$PAGE_OUT" | grep -q "Great page Alice"
 echo "$PAGE_OUT" | grep -q "Total received:\*\* 1 GNOT"
+echo "$PAGE_OUT" | grep -q "Next feature?"
+echo "$PAGE_OUT" | grep -q "Croft Launch Party"
+echo "$PAGE_OUT" | grep -q "1 / 20 seats"
 if echo "$PAGE_OUT" | grep -q "Will retract this"; then
   echo "FAIL: retracted guestbook entry still rendered" >&2
   exit 1
@@ -133,7 +147,9 @@ echo "$CAT_OUT" | grep -q "nym-croft002.roll"
 
 MET_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:metrics")
 echo "$MET_OUT" | grep -q "Visible pages (external) | 4"
-echo "$MET_OUT" | grep -q "Tips forwarded (non-owner) | 1"
+echo "$MET_OUT" | grep -q "Tips & campaign funds forwarded (non-owner) | 1"
+echo "$MET_OUT" | grep -q "Poll votes (non-owner) | 1"
+echo "$MET_OUT" | grep -q "Event RSVPs (non-owner) | 1"
 echo "$MET_OUT" | grep -q "Third-party widget kinds registered | 1"
 
 echo "PASS: Croft local gnodev e2e integration test succeeded!"

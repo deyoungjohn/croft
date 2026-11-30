@@ -7,6 +7,8 @@ import (
 	"gno.land/p/nt/avl/v0"
 	"gno.land/r/nym-croft001/feed/v0"
 	"gno.land/r/nym-croft001/guestbook/v0"
+	"gno.land/r/nym-croft001/poll/v0"
+	"gno.land/r/nym-croft001/rsvp/v0"
 	"gno.land/r/nym-croft001/tipjar/v0"
 )
 
@@ -64,6 +66,8 @@ func renderMetrics() string {
 	gbSigns, gbSigners := guestbook.Stats()
 	tipCount, tippers, tipVolume := tipjar.Stats()
 	feedPosts := feed.Stats()
+	pollVotes, pollVoters := poll.Stats()
+	rsvpCount, rsvpAttendees := rsvp.Stats()
 
 	var b strings.Builder
 	b.WriteString("# 📊 Croft Metrics\n\n")
@@ -76,7 +80,9 @@ func renderMetrics() string {
 	b.WriteString("| Visible pages (total incl. team) | " + strconv.Itoa(visiblePages) + " (created: " + strconv.Itoa(totalPages) + ") |\n")
 	b.WriteString("| Unique external page actors | " + strconv.Itoa(metrics.UniqueActors.Size()) + " |\n")
 	b.WriteString("| Guestbook signatures (non-owner) | " + strconv.Itoa(gbSigns) + " (unique signers: " + strconv.Itoa(gbSigners) + ") |\n")
-	b.WriteString("| Tips forwarded (non-owner) | " + strconv.Itoa(tipCount) + " (unique tippers: " + strconv.Itoa(tippers) + ", volume: " + formatUgnot(tipVolume) + " GNOT) |\n")
+	b.WriteString("| Tips & campaign funds forwarded (non-owner) | " + strconv.Itoa(tipCount) + " (unique tippers: " + strconv.Itoa(tippers) + ", volume: " + formatUgnot(tipVolume) + " GNOT) |\n")
+	b.WriteString("| Poll votes (non-owner) | " + strconv.Itoa(pollVotes) + " (unique voters: " + strconv.Itoa(pollVoters) + ") |\n")
+	b.WriteString("| Event RSVPs (non-owner) | " + strconv.Itoa(rsvpCount) + " (unique attendees: " + strconv.Itoa(rsvpAttendees) + ") |\n")
 	b.WriteString("| Feed updates published | " + strconv.Itoa(feedPosts) + " |\n")
 	b.WriteString("| Third-party widget kinds registered | " + strconv.Itoa(len(metrics.ImportsKnown)) + " |\n\n")
 

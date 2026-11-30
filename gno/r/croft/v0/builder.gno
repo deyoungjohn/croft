@@ -60,6 +60,8 @@ func renderBuild() string {
 		{"guestbook", "+ Guestbook", "max=200"},
 		{"tipjar", "+ Tip jar", "amounts=1,5"},
 		{"feed", "+ Feed", ""},
+		{"poll", "+ Poll", ""},
+		{"rsvp", "+ RSVP", ""},
 	}
 	for i, cb := range coreButtons {
 		if i > 0 {

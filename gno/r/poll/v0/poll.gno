@@ -1,0 +1,313 @@
+// Package poll is a stateful Croft widget realm for on-chain signaling polls.
+// Each poll is scoped to (owner, pageID) with 2..5 options, optional block-height
+// deadline, strict 1-address-1-vote enforcement (T14), and owner close control.
+//
+// Poll never imports the host realm (zero import cycles).
+package poll
+
+import (
+	"chain/runtime"
+	"errors"
+	"strconv"
+	"strings"
+
+	"gno.land/p/moul/txlink/v0"
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nym-croft001/croftkit/v0"
+)
+
+const (
+	realmPath        = "gno.land/r/nym-croft001/poll/v0"
+	MaxQuestionBytes = 140
+	MaxOptionBytes   = 60
+	MinOptions       = 2
+	MaxOptions       = 5
+)
+
+// Poll stores a single signaling poll scoped to (owner, pageID).
+type Poll struct {
+	Question    string
+	Options     []string
+	Counts      []int
+	TotalVotes  int
+	Voters      avl.Tree // voter address string -> int (option index)
+	Closed      bool
+	CloseHeight int64 // 0 = no block deadline
+	Created     int64
+}
+
+var (
+	polls        avl.Tree // croftkit.ScopeKey(owner, pageID) -> *Poll
+	totalVotes   int      // non-owner visitor votes
+	uniqueVoters avl.Tree // non-owner voter address string -> bool
+)
+
+// Stats returns aggregate non-owner visitor poll vote counts.
+func Stats() (votes int, voters int) {
+	return totalVotes, uniqueVoters.Size()
+}
+
+// Create creates (or replaces) a poll on the caller's page scoped by pageID.
+// optionsList is ';'-separated (2..5 options). durationBlocks == 0 means no deadline.
+func Create(cur realm, pageID, question, optionsList string, durationBlocks int64) {
+	owner := requireUserCaller(cur)
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
+
+	q := strings.TrimSpace(question)
+	if q == "" {
+		panic("question cannot be empty")
+	}
+	if len(q) > MaxQuestionBytes {
+		panic("question exceeds max size of " + strconv.Itoa(MaxQuestionBytes) + " bytes")
+	}
+	if err := croftkit.CheckPrintableSingleLine(q); err != nil {
+		panic("invalid question: " + err.Error())
+	}
+
+	opts, err := parseOptions(optionsList)
+	if err != nil {
+		panic("invalid options: " + err.Error())
+	}
+	if durationBlocks < 0 {
+		panic("durationBlocks cannot be negative")
+	}
+
+	now := runtime.ChainHeight()
+	closeHeight := int64(0)
+	if durationBlocks > 0 {
+		closeHeight = now + durationBlocks
+	}
+
+	polls.Set(croftkit.ScopeKey(owner, pageID), &Poll{
+		Question:    q,
+		Options:     opts,
+		Counts:      make([]int, len(opts)),
+		CloseHeight: closeHeight,
+		Created:     now,
+	})
+}
+
+// Vote casts a single vote (1 address = 1 vote, T14) on (owner, pageID)'s poll.
+func Vote(cur realm, owner address, pageID string, option int) {
+	voter := requireUserCaller(cur)
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	p := getPoll(owner, pageID)
+	if p == nil {
+		panic("poll not found")
+	}
+	if isClosed(p) {
+		panic("poll is closed")
+	}
+	if option < 0 || option >= len(p.Options) {
+		panic("option index out of range")
+	}
+	if p.Voters.Has(voter.String()) {
+		panic("address has already voted in this poll")
+	}
+
+	p.Voters.Set(voter.String(), option)
+	p.Counts[option]++
+	p.TotalVotes++
+	if voter != owner {
+		totalVotes++
+		uniqueVoters.Set(voter.String(), true)
+	}
+}
+
+// Close closes the caller's poll on pageID so no further votes are accepted.
+func Close(cur realm, pageID string) {
+	owner := requireUserCaller(cur)
+	p := getPoll(owner, pageID)
+	if p == nil {
+		panic("poll not found")
+	}
+	p.Closed = true
+}
+
+// VoteCount returns total votes cast on (owner, pageID)'s poll.
+func VoteCount(owner address, pageID string) int {
+	p := getPoll(owner, pageID)
+	if p == nil {
+		return 0
+	}
+	return p.TotalVotes
+}
+
+// Render renders a standalone view at /r/.../poll/v0:<owner>[/<pageID>].
+func Render(path string) string {
+	p := strings.TrimSpace(path)
+	if p == "" {
+		return "# Croft Polls\n\nOn-chain signaling polls (1 address = 1 vote). Pass `:<owner_address>` to view a poll."
+	}
+	ownerStr := p
+	pageID := ""
+	if idx := strings.IndexByte(p, '/'); idx >= 0 {
+		ownerStr = p[:idx]
+		pageID = p[idx+1:]
+	}
+	owner := address(ownerStr)
+	if !owner.IsValid() {
+		return "# Invalid address\n\n`" + croftkit.SanitizeInline(p) + "` is not a valid Gno address."
+	}
+	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner, PageID: pageID})
+}
+
+// Widget returns the croftkit.Widget adapter for registration in the host realm
+// or in Mode B standalone realms.
+func Widget() croftkit.Widget {
+	return adapter{}
+}
+
+type adapter struct{}
+
+func (adapter) Kind() string { return "poll" }
+
+func (adapter) Describe() string {
+	return "On-chain poll (1 address = 1 vote, 2-5 options, live bar chart)"
+}
+
+func (adapter) ValidateCfg(cfg string) error {
+	if strings.TrimSpace(cfg) != "" {
+		return errors.New("poll widget takes no config in Croftfile; configure on-chain via poll.Create")
+	}
+	return nil
+}
+
+func (adapter) Render(ctx croftkit.RenderCtx) string {
+	pid := strings.TrimSpace(ctx.PageID)
+	var sb strings.Builder
+	sb.WriteString("### Poll\n\n")
+
+	p := getPoll(ctx.Owner, pid)
+	if p == nil {
+		createURL := txlink.Realm(realmPath).NewLink("Create").AddArgs("pageID", pid).URL()
+		sb.WriteString("_No active poll yet._ ")
+		sb.WriteString(`<gno-button href="`)
+		sb.WriteString(createURL)
+		sb.WriteString(`" label="📊 Create poll" variant="outline" />`)
+		sb.WriteByte('\n')
+		return sb.String()
+	}
+
+	closed := isClosed(p)
+	sb.WriteString("**")
+	sb.WriteString(croftkit.SanitizeInline(p.Question))
+	sb.WriteString("**")
+	if closed {
+		sb.WriteString(" _(closed)_")
+	} else if p.CloseHeight > 0 {
+		sb.WriteString(" _(open until block " + strconv.FormatInt(p.CloseHeight, 10) + ")_")
+	}
+	sb.WriteString("\n\n")
+
+	for i, opt := range p.Options {
+		count := p.Counts[i]
+		pct := 0
+		if p.TotalVotes > 0 {
+			pct = (count * 100) / p.TotalVotes
+		}
+		sb.WriteString("- **")
+		sb.WriteString(croftkit.SanitizeInline(opt))
+		sb.WriteString("** — `")
+		sb.WriteString(progressBar(pct))
+		sb.WriteString("` ")
+		sb.WriteString(strconv.Itoa(pct))
+		sb.WriteString("% (")
+		sb.WriteString(strconv.Itoa(count))
+		sb.WriteString(")\n")
+	}
+	sb.WriteString("\n_Total votes: " + strconv.Itoa(p.TotalVotes) + "_\n")
+
+	if !closed {
+		sb.WriteByte('\n')
+		for i, opt := range p.Options {
+			if i > 0 {
+				sb.WriteByte(' ')
+			}
+			voteURL := txlink.Realm(realmPath).NewLink("Vote").
+				AddArgs("owner", ctx.Owner.String(), "pageID", pid, "option", strconv.Itoa(i)).
+				URL()
+			label := "Vote: " + croftkit.EnforceBudget(croftkit.SanitizeInline(opt), 24)
+			sb.WriteString(`<gno-button href="`)
+			sb.WriteString(voteURL)
+			sb.WriteString(`" label="`)
+			sb.WriteString(strings.ReplaceAll(label, `"`, `'`))
+			sb.WriteString(`" variant="outline" />`)
+		}
+		sb.WriteByte('\n')
+	}
+	return sb.String()
+}
+
+// --- Internal helpers ---
+
+func requireUserCaller(cur realm) address {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	return caller.Address()
+}
+
+func getPoll(owner address, pageID string) *Poll {
+	v := polls.Get(croftkit.ScopeKey(owner, pageID))
+	if v == nil {
+		return nil
+	}
+	return v.(*Poll)
+}
+
+func isClosed(p *Poll) bool {
+	if p.Closed {
+		return true
+	}
+	if p.CloseHeight > 0 && runtime.ChainHeight() >= p.CloseHeight {
+		return true
+	}
+	return false
+}
+
+func parseOptions(raw string) ([]string, error) {
+	if err := croftkit.CheckPrintableSingleLine(raw); err != nil {
+		return nil, err
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, errors.New("options are required")
+	}
+	delim := ";"
+	if !strings.Contains(trimmed, ";") && strings.Contains(trimmed, ",") {
+		delim = ","
+	}
+	parts := strings.Split(trimmed, delim)
+	opts := make([]string, 0, len(parts))
+	for _, rp := range parts {
+		o := strings.TrimSpace(rp)
+		if o == "" {
+			continue
+		}
+		if len(o) > MaxOptionBytes {
+			return nil, errors.New("option exceeds max size of " + strconv.Itoa(MaxOptionBytes) + " bytes")
+		}
+		opts = append(opts, o)
+	}
+	if len(opts) < MinOptions || len(opts) > MaxOptions {
+		return nil, errors.New("poll requires between " + strconv.Itoa(MinOptions) + " and " + strconv.Itoa(MaxOptions) + " options")
+	}
+	return opts, nil
+}
+
+func progressBar(pct int) string {
+	if pct < 0 {
+		pct = 0
+	}
+	if pct > 100 {
+		pct = 100
+	}
+	filled := pct / 10
+	return strings.Repeat("█", filled) + strings.Repeat("░", 10-filled)
+}

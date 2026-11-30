@@ -21,14 +21,22 @@ import (
 const (
 	realmPath        = "gno.land/r/nym-croft001/tipjar/v0"
 	ugnotPerGnot     = int64(1_000_000)
-	MinTipUgnot      = int64(100_000)     // 0.1 GNOT
-	MaxPresetUgnot   = int64(100_000_000) // 100 GNOT
+	MinTipUgnot      = int64(100_000)         // 0.1 GNOT
+	MaxPresetUgnot   = int64(100_000_000)     // 100 GNOT
+	MaxGoalUgnot     = int64(100_000_000_000) // 100,000 GNOT
+	MaxLabelBytes    = 60
 	MaxPresets       = 3
 	MaxNoteBytes     = 80
 	MaxRecentStored  = 20
 	MaxRecentRender  = 5
 	MaxTopRender     = 5
 )
+
+type jarConfig struct {
+	Presets   []int64
+	GoalUgnot int64
+	Label     string
+}
 
 // TipRecord records one forwarded tip.
 type TipRecord struct {
@@ -183,26 +191,65 @@ type adapter struct{}
 func (adapter) Kind() string { return "tipjar" }
 
 func (adapter) Describe() string {
-	return "Non-custodial GNOT tip jar (optional cfg: amounts=1,5)"
+	return "Non-custodial GNOT tip jar & funding goal (cfg: amounts=1,5 [; goal=100 ; label=Title])"
 }
 
 func (adapter) ValidateCfg(cfg string) error {
-	_, err := parsePresets(cfg)
+	_, err := parseConfig(cfg)
 	return err
 }
 
 func (adapter) Render(ctx croftkit.RenderCtx) string {
-	presets, err := parsePresets(ctx.Cfg)
+	parsed, err := parseConfig(ctx.Cfg)
 	if err != nil {
-		presets = defaultPresets()
+		parsed = jarConfig{Presets: defaultPresets()}
+	}
+
+	j := getJar(ctx.Owner, ctx.PageID)
+	raised := int64(0)
+	if j != nil {
+		raised = j.totalUgnot
 	}
 
 	var sb strings.Builder
-	sb.WriteString("### Tip Jar\n\n")
+	if parsed.GoalUgnot > 0 {
+		heading := "Funding Goal"
+		if parsed.Label != "" {
+			heading = croftkit.SanitizeInline(parsed.Label)
+		}
+		sb.WriteString("### 🎯 ")
+		sb.WriteString(heading)
+		sb.WriteString("\n\n")
 
-	// Preset tip buttons with .send attached via txlink.SetSend.
+		pct := int((raised * 100) / parsed.GoalUgnot)
+		barPct := pct
+		if barPct > 100 {
+			barPct = 100
+		}
+		sb.WriteString("`")
+		sb.WriteString(progressBar(barPct))
+		sb.WriteString("` **")
+		sb.WriteString(formatGnot(raised))
+		sb.WriteString(" / ")
+		sb.WriteString(formatGnot(parsed.GoalUgnot))
+		sb.WriteString(" GNOT** (")
+		sb.WriteString(strconv.Itoa(pct))
+		sb.WriteString("%)")
+		if raised >= parsed.GoalUgnot {
+			sb.WriteString(" 🎉 Goal reached!")
+		}
+		sb.WriteString("\n\n")
+	} else {
+		sb.WriteString("### Tip Jar\n\n")
+	}
+
+	// Preset tip/fund buttons with .send attached via txlink.SetSend.
 	pid := strings.TrimSpace(ctx.PageID)
-	for i, amt := range presets {
+	verb := "Tip"
+	if parsed.GoalUgnot > 0 {
+		verb = "Fund"
+	}
+	for i, amt := range parsed.Presets {
 		if i > 0 {
 			sb.WriteByte(' ')
 		}
@@ -220,15 +267,16 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		}
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(url)
-		sb.WriteString(`" label="⚡ Tip `)
+		sb.WriteString(`" label="⚡ `)
+		sb.WriteString(verb)
+		sb.WriteByte(' ')
 		sb.WriteString(formatGnot(amt))
 		sb.WriteString(` GNOT" variant="tip" />`)
 	}
 	sb.WriteString("\n\n")
 
-	j := getJar(ctx.Owner, ctx.PageID)
 	if j == nil || j.count == 0 {
-		sb.WriteString("_No tips yet. Tips are forwarded 100% directly to the page owner (non-custodial)._\n")
+		sb.WriteString("_No contributions yet. 100% forwarded directly to the page owner in the same tx (non-custodial)._\n")
 		return sb.String()
 	}
 
@@ -317,15 +365,56 @@ func defaultPresets() []int64 {
 	return []int64{1 * ugnotPerGnot, 5 * ugnotPerGnot}
 }
 
-func parsePresets(cfg string) ([]int64, error) {
+func parseConfig(cfg string) (jarConfig, error) {
+	out := jarConfig{Presets: defaultPresets()}
 	trimmed := strings.TrimSpace(cfg)
 	if trimmed == "" {
-		return defaultPresets(), nil
+		return out, nil
 	}
-	if !strings.HasPrefix(trimmed, "amounts=") {
-		return nil, errors.New("tipjar config must be empty or 'amounts=1,5'")
+	if err := croftkit.CheckPrintableSingleLine(trimmed); err != nil {
+		return jarConfig{}, err
 	}
-	rawList := strings.TrimPrefix(trimmed, "amounts=")
+	parts := strings.Split(trimmed, ";")
+	seenAny := false
+	for _, rp := range parts {
+		p := strings.TrimSpace(rp)
+		if p == "" {
+			continue
+		}
+		seenAny = true
+		switch {
+		case strings.HasPrefix(p, "amounts="):
+			presets, err := parseAmountList(strings.TrimPrefix(p, "amounts="))
+			if err != nil {
+				return jarConfig{}, err
+			}
+			out.Presets = presets
+		case strings.HasPrefix(p, "goal="):
+			amt, err := parseGnotDecimal(strings.TrimSpace(strings.TrimPrefix(p, "goal=")))
+			if err != nil {
+				return jarConfig{}, errors.New("invalid goal: " + err.Error())
+			}
+			if amt < MinTipUgnot || amt > MaxGoalUgnot {
+				return jarConfig{}, errors.New("goal must be between 0.1 and 100000 GNOT")
+			}
+			out.GoalUgnot = amt
+		case strings.HasPrefix(p, "label="):
+			lbl := strings.TrimSpace(strings.TrimPrefix(p, "label="))
+			if lbl == "" || len(lbl) > MaxLabelBytes {
+				return jarConfig{}, errors.New("label must be 1.." + strconv.Itoa(MaxLabelBytes) + " bytes")
+			}
+			out.Label = lbl
+		default:
+			return jarConfig{}, errors.New("tipjar config keys must be amounts=..., goal=..., or label=...")
+		}
+	}
+	if !seenAny {
+		return out, nil
+	}
+	return out, nil
+}
+
+func parseAmountList(rawList string) ([]int64, error) {
 	parts := strings.Split(rawList, ",")
 	if len(parts) == 0 || len(parts) > MaxPresets {
 		return nil, errors.New("tipjar supports 1 to 3 preset amounts")
@@ -342,6 +431,17 @@ func parsePresets(cfg string) ([]int64, error) {
 		res = append(res, amt)
 	}
 	return res, nil
+}
+
+func progressBar(pct int) string {
+	if pct < 0 {
+		pct = 0
+	}
+	if pct > 100 {
+		pct = 100
+	}
+	filled := pct / 10
+	return strings.Repeat("█", filled) + strings.Repeat("░", 10-filled)
 }
 
 // parseGnotDecimal parses a positive GNOT amount (up to 6 decimal places, e.g. "0.5", "1", "2.25") into ugnot.

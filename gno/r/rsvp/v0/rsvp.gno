@@ -1,0 +1,356 @@
+// Package rsvp is a stateful Croft widget realm for on-chain event RSVPs.
+// Scoped to (owner, pageID), with capacity caps (T15), deposit-fair attendee
+// Cancel (refunds the attendee's storage deposit), and owner check-ins.
+//
+// RSVP never imports the host realm (zero import cycles).
+package rsvp
+
+import (
+	"chain/runtime"
+	"errors"
+	"strconv"
+	"strings"
+
+	"gno.land/p/moul/txlink/v0"
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nym-croft001/croftkit/v0"
+)
+
+const (
+	realmPath     = "gno.land/r/nym-croft001/rsvp/v0"
+	MaxTitleBytes = 100
+	MaxNoteBytes  = 80
+	MaxCapacity   = 500
+	MaxRenderList = 20
+)
+
+// Attendee stores a single RSVP record.
+type Attendee struct {
+	Addr      address
+	Note      string
+	Height    int64
+	CheckedIn bool
+}
+
+// Event stores RSVP state for one (owner, pageID) page.
+type Event struct {
+	Title     string
+	Capacity  int
+	Closed    bool
+	Attendees avl.Tree // attendee address string -> *Attendee
+	Order     []string // attendee addresses in signup order
+}
+
+var (
+	events          avl.Tree // croftkit.ScopeKey(owner, pageID) -> *Event
+	totalRSVPs      int
+	uniqueAttendees avl.Tree // attendee address string -> bool
+)
+
+// Stats returns aggregate non-owner RSVP interaction counts.
+func Stats() (rsvps int, attendees int) {
+	return totalRSVPs, uniqueAttendees.Size()
+}
+
+// Configure creates or updates an event's title and capacity on the caller's pageID.
+func Configure(cur realm, pageID, title string, capacity int) {
+	owner := requireUserCaller(cur)
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
+	t := strings.TrimSpace(title)
+	if t == "" {
+		panic("event title cannot be empty")
+	}
+	if len(t) > MaxTitleBytes {
+		panic("event title exceeds max size of " + strconv.Itoa(MaxTitleBytes) + " bytes")
+	}
+	if err := croftkit.CheckPrintableSingleLine(t); err != nil {
+		panic("invalid event title: " + err.Error())
+	}
+	if capacity < 1 || capacity > MaxCapacity {
+		panic("capacity must be between 1 and " + strconv.Itoa(MaxCapacity))
+	}
+
+	ev := getEvent(owner, pageID)
+	if ev == nil {
+		events.Set(croftkit.ScopeKey(owner, pageID), &Event{
+			Title:    t,
+			Capacity: capacity,
+		})
+		return
+	}
+	if capacity < ev.Attendees.Size() {
+		panic("cannot reduce capacity below current attendee count")
+	}
+	ev.Title = t
+	ev.Capacity = capacity
+}
+
+// SetClosed opens or closes RSVP registration on the caller's pageID.
+func SetClosed(cur realm, pageID string, closed bool) {
+	owner := requireUserCaller(cur)
+	ev := getEvent(owner, pageID)
+	if ev == nil {
+		panic("event not found")
+	}
+	ev.Closed = closed
+}
+
+// Join registers the calling user for (owner, pageID)'s event (T15: enforces capacity).
+func Join(cur realm, owner address, pageID, note string) {
+	attendee := requireUserCaller(cur)
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	ev := getEvent(owner, pageID)
+	if ev == nil {
+		panic("event not found")
+	}
+	if ev.Closed {
+		panic("event RSVP is closed")
+	}
+	if ev.Attendees.Has(attendee.String()) {
+		panic("address has already RSVP'd")
+	}
+	if ev.Attendees.Size() >= ev.Capacity {
+		panic("event is at full capacity")
+	}
+
+	n := strings.TrimSpace(note)
+	if len(n) > MaxNoteBytes {
+		panic("note exceeds max size of " + strconv.Itoa(MaxNoteBytes) + " bytes")
+	}
+	if n != "" {
+		if err := croftkit.CheckPrintableSingleLine(n); err != nil {
+			panic("invalid note: " + err.Error())
+		}
+	}
+
+	ev.Attendees.Set(attendee.String(), &Attendee{
+		Addr:   attendee,
+		Note:   n,
+		Height: runtime.ChainHeight(),
+	})
+	ev.Order = append(ev.Order, attendee.String())
+	if attendee != owner {
+		totalRSVPs++
+		uniqueAttendees.Set(attendee.String(), true)
+	}
+}
+
+// Cancel deletes the caller's own RSVP record so the attendee receives their
+// storage-deposit refund (T15, same fairness invariant as guestbook.Retract).
+func Cancel(cur realm, owner address, pageID string) {
+	attendee := requireUserCaller(cur)
+	ev := getEvent(owner, pageID)
+	if ev == nil {
+		panic("event not found")
+	}
+	key := attendee.String()
+	if !ev.Attendees.Has(key) {
+		panic("caller has not RSVP'd to this event")
+	}
+	ev.Attendees.Remove(key)
+	next := make([]string, 0, len(ev.Order))
+	for _, a := range ev.Order {
+		if a != key {
+			next = append(next, a)
+		}
+	}
+	ev.Order = next
+}
+
+// CheckIn marks an RSVP'd attendee as checked in (strictly owner-only, T15).
+func CheckIn(cur realm, pageID string, attendee address) {
+	owner := requireUserCaller(cur)
+	ev := getEvent(owner, pageID)
+	if ev == nil {
+		panic("event not found")
+	}
+	raw := ev.Attendees.Get(attendee.String())
+	if raw == nil {
+		panic("attendee not found")
+	}
+	raw.(*Attendee).CheckedIn = true
+}
+
+// AttendeeCount returns the current number of active RSVPs for (owner, pageID).
+func AttendeeCount(owner address, pageID string) int {
+	ev := getEvent(owner, pageID)
+	if ev == nil {
+		return 0
+	}
+	return ev.Attendees.Size()
+}
+
+// IsCheckedIn reports whether attendee has been checked in on (owner, pageID).
+func IsCheckedIn(owner address, pageID string, attendee address) bool {
+	ev := getEvent(owner, pageID)
+	if ev == nil {
+		return false
+	}
+	raw := ev.Attendees.Get(attendee.String())
+	if raw == nil {
+		return false
+	}
+	return raw.(*Attendee).CheckedIn
+}
+
+// Render renders a standalone view at /r/.../rsvp/v0:<owner>[/<pageID>].
+func Render(path string) string {
+	p := strings.TrimSpace(path)
+	if p == "" {
+		return "# Croft RSVP\n\nOn-chain event RSVPs with capacity caps and deposit-fair cancellation."
+	}
+	ownerStr := p
+	pageID := ""
+	if idx := strings.IndexByte(p, '/'); idx >= 0 {
+		ownerStr = p[:idx]
+		pageID = p[idx+1:]
+	}
+	owner := address(ownerStr)
+	if !owner.IsValid() {
+		return "# Invalid address\n\n`" + croftkit.SanitizeInline(p) + "` is not a valid Gno address."
+	}
+	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner, PageID: pageID})
+}
+
+// Widget returns the croftkit.Widget adapter for registration in the host realm
+// or in Mode B standalone realms.
+func Widget() croftkit.Widget {
+	return adapter{}
+}
+
+type adapter struct{}
+
+func (adapter) Kind() string { return "rsvp" }
+
+func (adapter) Describe() string {
+	return "On-chain event RSVP with capacity cap, deposit-fair Cancel & check-ins"
+}
+
+func (adapter) ValidateCfg(cfg string) error {
+	if strings.TrimSpace(cfg) != "" {
+		return errors.New("rsvp widget takes no config in Croftfile; configure on-chain via rsvp.Configure")
+	}
+	return nil
+}
+
+func (adapter) Render(ctx croftkit.RenderCtx) string {
+	pid := strings.TrimSpace(ctx.PageID)
+	var sb strings.Builder
+	sb.WriteString("### Event RSVP\n\n")
+
+	ev := getEvent(ctx.Owner, pid)
+	if ev == nil {
+		cfgURL := txlink.Realm(realmPath).NewLink("Configure").AddArgs("pageID", pid).URL()
+		sb.WriteString("_Event not configured yet._ ")
+		sb.WriteString(`<gno-button href="`)
+		sb.WriteString(cfgURL)
+		sb.WriteString(`" label="🎟️ Configure RSVP" variant="outline" />`)
+		sb.WriteByte('\n')
+		return sb.String()
+	}
+
+	count := ev.Attendees.Size()
+	pct := 0
+	if ev.Capacity > 0 {
+		pct = (count * 100) / ev.Capacity
+	}
+	sb.WriteString("**")
+	sb.WriteString(croftkit.SanitizeInline(ev.Title))
+	sb.WriteString("** — `")
+	sb.WriteString(progressBar(pct))
+	sb.WriteString("` **")
+	sb.WriteString(strconv.Itoa(count))
+	sb.WriteString(" / ")
+	sb.WriteString(strconv.Itoa(ev.Capacity))
+	sb.WriteString(" seats**")
+	if ev.Closed {
+		sb.WriteString(" _(closed)_")
+	} else if count >= ev.Capacity {
+		sb.WriteString(" _(full)_")
+	}
+	sb.WriteString("\n\n")
+
+	if !ev.Closed && count < ev.Capacity {
+		joinURL := txlink.Realm(realmPath).NewLink("Join").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
+			URL()
+		sb.WriteString(`<gno-button href="`)
+		sb.WriteString(joinURL)
+		sb.WriteString(`" label="🎟️ RSVP" variant="tip" /> `)
+	}
+	cancelURL := txlink.Realm(realmPath).NewLink("Cancel").
+		AddArgs("owner", ctx.Owner.String(), "pageID", pid).
+		URL()
+	sb.WriteString(`<gno-button href="`)
+	sb.WriteString(cancelURL)
+	sb.WriteString(`" label="Cancel RSVP" variant="outline" />`)
+	sb.WriteString("\n\n")
+
+	if count == 0 {
+		sb.WriteString("_No attendees yet — claim the first seat!_\n")
+		return sb.String()
+	}
+
+	sb.WriteString("**Attendees:**\n")
+	shown := 0
+	for i := len(ev.Order) - 1; i >= 0 && shown < MaxRenderList; i-- {
+		raw := ev.Attendees.Get(ev.Order[i])
+		if raw == nil {
+			continue
+		}
+		a := raw.(*Attendee)
+		shown++
+		sb.WriteString("- `")
+		sb.WriteString(shortAddr(a.Addr.String()))
+		sb.WriteByte('`')
+		if a.CheckedIn {
+			sb.WriteString(" ✅")
+		}
+		if a.Note != "" {
+			sb.WriteString(" — ")
+			sb.WriteString(croftkit.SanitizeInline(a.Note))
+		}
+		sb.WriteByte('\n')
+	}
+	return sb.String()
+}
+
+// --- Internal helpers ---
+
+func requireUserCaller(cur realm) address {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	return caller.Address()
+}
+
+func getEvent(owner address, pageID string) *Event {
+	v := events.Get(croftkit.ScopeKey(owner, pageID))
+	if v == nil {
+		return nil
+	}
+	return v.(*Event)
+}
+
+func progressBar(pct int) string {
+	if pct < 0 {
+		pct = 0
+	}
+	if pct > 100 {
+		pct = 100
+	}
+	filled := pct / 10
+	return strings.Repeat("█", filled) + strings.Repeat("░", 10-filled)
+}
+
+func shortAddr(s string) string {
+	if len(s) <= 12 {
+		return s
+	}
+	return s[:8] + "…" + s[len(s)-4:]
+}

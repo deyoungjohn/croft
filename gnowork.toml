@@ -4,6 +4,8 @@ members = [
   "gno/r/guestbook/v0",
   "gno/r/tipjar/v0",
   "gno/r/feed/v0",
+  "gno/r/poll/v0",
+  "gno/r/rsvp/v0",
   "gno/r/croft/v0",
   "gno/r/home/v0",
   "gno/thirdparty/dice/v0",

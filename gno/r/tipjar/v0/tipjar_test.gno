@@ -156,3 +156,63 @@ func TestTipjarPageScopedIsolationAndZeroCustody(cur realm, t *testing.T) {
 		t.Fatalf("expected TipPage link and note in render:\n%s", out)
 	}
 }
+
+// TestTipjarFundingGoalModeT16 covers E3 security threat T16:
+// goal progress bar renders accurately, malformed goal/label rejected,
+// forged tags in label neutralized, and realm holds 0 balance.
+func TestTipjarFundingGoalModeT16(cur realm, t *testing.T) {
+	resetJars()
+	w := Widget()
+
+	// Valid goal configs.
+	for _, good := range []string{
+		"amounts=1,5,25 ; goal=100 ; label=Fund Gno Docs",
+		"goal=10",
+		"goal=50 ; amounts=5,10",
+	} {
+		if err := w.ValidateCfg(good); err != nil {
+			t.Errorf("expected valid goal cfg %q, got %v", good, err)
+		}
+	}
+	// Invalid goal/label configs.
+	for _, bad := range []string{
+		"goal=0",
+		"goal=-5",
+		"goal=999999",
+		"goal=abc",
+		"label=",
+	} {
+		if err := w.ValidateCfg(bad); err == nil {
+			t.Errorf("expected invalid goal cfg %q to fail", bad)
+		}
+	}
+
+	owner := testutils.TestAddress("goal-owner")
+	backer := testutils.TestAddress("goal-backer")
+	realmAddr := chain.PackageAddress(realmPath)
+	ro := banker.NewReadonlyBanker()
+
+	// Backer contributes 5 GNOT toward a 10 GNOT goal (50%).
+	testing.IssueCoins(realmAddr, chain.Coins{chain.NewCoin("ugnot", 5_000_000)})
+	testing.SetRealm(testing.NewUserRealm(backer))
+	testing.SetOriginSend(chain.Coins{chain.NewCoin("ugnot", 5_000_000)})
+	TipPage(cross(cur), owner, "alice/campaign", "Let's ship it")
+
+	if bal := ro.GetCoin(realmAddr, "ugnot"); bal != 0 {
+		t.Fatalf("T16: tipjar retained %d ugnot in goal mode", bal)
+	}
+
+	out := w.Render(croftkit.RenderCtx{
+		Owner:  owner,
+		PageID: "alice/campaign",
+		Cfg:    `amounts=1,5 ; goal=10 ; label=Docs <gno-button href="/r/x$help" />`,
+	})
+	for _, want := range []string{"🎯", "5 / 10 GNOT", "(50%)", "⚡ Fund 1 GNOT"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("goal render missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "/r/x$help") {
+		t.Fatalf("T16: forged $help in goal label survived:\n%s", out)
+	}
+}
