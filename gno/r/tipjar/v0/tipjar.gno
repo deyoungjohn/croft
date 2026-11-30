@@ -161,6 +161,15 @@ func TotalReceivedPage(owner address, pageID string) int64 {
 	return j.totalUgnot
 }
 
+// TipCountPage returns the number of tips forwarded to (owner, pageID).
+func TipCountPage(owner address, pageID string) int {
+	j := getJar(owner, pageID)
+	if j == nil {
+		return 0
+	}
+	return j.count
+}
+
 // Render renders a standalone view of owner's tip jar at /r/.../tipjar/v0:<owner>[/<pageID>].
 func Render(path string) string {
 	p := strings.TrimSpace(path)

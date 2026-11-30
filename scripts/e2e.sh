@@ -152,4 +152,12 @@ echo "$MET_OUT" | grep -q "Poll votes (non-owner) | 1"
 echo "$MET_OUT" | grep -q "Event RSVPs (non-owner) | 1"
 echo "$MET_OUT" | grep -q "Third-party widget kinds registered | 1"
 
+DIR_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:dir")
+echo "$DIR_OUT" | grep -q "Croft Directory"
+echo "$DIR_OUT" | grep -q "Alice — Go dev, Lagos"
+
+ACTIVE_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:dir/active")
+echo "$ACTIVE_OUT" | grep -q "Most Active"
+echo "$ACTIVE_OUT" | grep -q "4 actions"
+
 echo "PASS: Croft local gnodev e2e integration test succeeded!"

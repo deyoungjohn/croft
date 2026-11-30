@@ -16,19 +16,27 @@ import (
 const relativeRealmPath = "/r/nym-croft001/croft/v0"
 
 // Render serves Croft's gnoweb routes:
-//   - ""                landing page + live metrics + latest 10 visible pages
-//   - "build"           browser builder UI (no agent/CLI needed)
-//   - "edit:<handle>"   owner controls (reorder, remove, hide)
+//   - ""                landing page + live metrics + category browse + latest 10 visible pages
+//   - "build"           browser builder UI + 1-click starter templates
+//   - "dir"             directory (all visible pages, recently updated)
+//   - "dir/active"      external pages ranked by visitor interactions
+//   - "dir/<type>"      directory filtered by page type
+//   - "dir/tag/<tag>"   directory filtered by tag
+//   - "edit:<handle>"   owner/editor controls (reorder, remove, editors, transfer)
 //   - "catalog"         all registered widget kinds & trust tiers
 //   - "metrics"         detailed retention metrics table
 //   - "source:<handle>" canonical Croftfile + fork button
-//   - "<handle>"        rendered personal homepage
+//   - "<handle>"        rendered on-chain page
 func Render(path string) string {
 	switch {
 	case path == "":
 		return renderLanding()
 	case path == "build":
 		return renderBuild()
+	case path == "dir":
+		return renderDirectory("")
+	case strings.HasPrefix(path, "dir/"):
+		return renderDirectory(strings.TrimPrefix(path, "dir/"))
 	case path == "catalog":
 		return renderCatalog()
 	case path == "metrics":
@@ -45,14 +53,17 @@ func Render(path string) string {
 func renderLanding() string {
 	var b strings.Builder
 	b.WriteString("# 🔥 Croft\n\n")
-	b.WriteString("Publish any on-chain page on Gno.land — personal pages, project hubs, events, communities & campaigns. No frontend to host, source one click away, and third-party widgets sandboxed by tier.\n\n")
+	b.WriteString("<gno-frame>\n\n")
+	b.WriteString("Publish **any** on-chain page on Gno.land — personal pages, project hubs, events, communities & funding campaigns. Zero hosting, source one click away, and third-party widgets sandboxed by tier.\n\n")
 
-	b.WriteString(gnoButton(relativeRealmPath+":build", "Build yours", "tip"))
+	b.WriteString(gnoButton(relativeRealmPath+":build", "Build a page", "tip"))
+	b.WriteByte(' ')
+	b.WriteString(gnoButton(relativeRealmPath+":dir", "Explore directory", "outline"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":catalog", "Widget catalog", "outline"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":metrics", "Live metrics", "outline"))
-	b.WriteString("\n\n")
+	b.WriteString("\n\n</gno-frame>\n\n")
 
 	_, visible, externalVisible := countPageBreakdown()
 	gbSigns, _ := guestbook.Stats()
@@ -69,6 +80,10 @@ func renderLanding() string {
 	b.WriteString(strconv.Itoa(gbSigns + tipCount + pollVotes + rsvpCount))
 	b.WriteString(" · **3rd-party widgets:** ")
 	b.WriteString(strconv.Itoa(len(metrics.ImportsKnown)))
+	b.WriteString("\n\n")
+
+	b.WriteString("**Browse:** ")
+	b.WriteString(renderDirNav("_landing_"))
 	b.WriteString("\n\n")
 
 	b.WriteString("## Latest pages\n\n")

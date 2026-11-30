@@ -1,0 +1,10 @@
+title: Fund Open Gno Docs Sprint
+type: campaign
+tags: grant, docs, funding
+theme: moss
+widget: hero | Fund Open Gno Docs Sprint :: Community-backed tutorials & Interrealm v2 cookbook — 100% non-custodial GNOT forwarding
+widget: tipjar | amounts=1,5,25 ; goal=100 ; label=Open Gno Docs Sprint
+widget: callout | info :: Zero escrow custody — every GNOT contribution is forwarded directly to the maintainer in the same transaction.
+widget: roadmap | [done] Syllabus & outline ; [active] First 10 hands-on guides ; [planned] Video walkthroughs
+widget: feed
+widget: guestbook | max=200

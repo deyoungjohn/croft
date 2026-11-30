@@ -1,0 +1,11 @@
+title: Croft — On-Chain Page Platform
+type: project
+tags: gno, pages, plugins, hackathon
+theme: ember
+widget: hero | Build Any On-Chain Page :: Zero-hosting pages on Gno.land with sandboxed third-party widgets :: GitHub=https://github.com/deyoungjohn/croft
+widget: showcase | Host Realm=/r/nym-croft001/croft/v0 | live | Pages, directory & plugin tiers ; Poll Widget=/r/nym-croft001/poll/v0 | live | 1-address-1-vote signaling ; RSVP Widget=/r/nym-croft001/rsvp/v0 | live | On-chain event seats
+widget: roadmap | [done] Core kit & security model (T1-T16) ; [active] Onyx testnet launch ; [planned] Mainnet gpao submission
+widget: poll
+widget: feed
+widget: tipjar | amounts=1,5
+widget: guestbook | max=200

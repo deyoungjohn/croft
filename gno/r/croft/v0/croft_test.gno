@@ -384,6 +384,67 @@ func TestE2PageTypesTagsTemplatesAndPureWidgets(cur realm, t *testing.T) {
 	}
 }
 
+func TestE4DirectoryFilteringTagsAndActivityRanking(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("e4-alice")
+	bob := testutils.TestAddress("e4-bob")
+
+	// Deployer (team wallet) creates a page -> should appear in :dir, excluded from :dir/active.
+	testing.SetRealm(testing.NewUserRealm(deployerAddr))
+	ApplyCroftfile(cross(cur), "title: Team Seed Hub\ntype: project\ntags: gno, team\ntheme: ember\nwidget: bio | Seed\n")
+
+	// Alice creates a project page and an event sub-page.
+	testing.SetRealm(testing.NewUserRealm(alice))
+	ApplyCroftfile(cross(cur), "title: Alice Project\ntype: project\ntags: gno, defi\ntheme: oak\nwidget: bio | Project\n")
+	evSlug := CreatePage(cross(cur), "meetup")
+	ApplyCroftfileFor(cross(cur), evSlug, "title: Lagos Meetup\ntype: event\ntags: meetup, gno\ntheme: moss\nwidget: bio | Event\n")
+
+	// Bob creates a hidden page (must not appear in any directory view).
+	testing.SetRealm(testing.NewUserRealm(bob))
+	ApplyCroftfile(cross(cur), "title: Secret Draft\ntype: campaign\ntags: secret\ntheme: ember\nwidget: bio | Draft\n")
+	SetHidden(cross(cur), true)
+
+	// :dir lists all 3 visible pages and tag cloud, excludes hidden page.
+	dirAll := Render("dir")
+	for _, want := range []string{"Croft Directory", "Alice Project", "Lagos Meetup", "Team Seed Hub", "`#gno`", "`#defi`"} {
+		if !strings.Contains(dirAll, want) {
+			t.Errorf(":dir missing %q:\n%s", want, dirAll)
+		}
+	}
+	if strings.Contains(dirAll, "Secret Draft") {
+		t.Fatalf(":dir leaked hidden page:\n%s", dirAll)
+	}
+
+	// :dir/event shows only event pages.
+	dirEv := Render("dir/event")
+	if !strings.Contains(dirEv, "Lagos Meetup") || strings.Contains(dirEv, "Alice Project") {
+		t.Fatalf(":dir/event filter unexpected:\n%s", dirEv)
+	}
+
+	// :dir/tag/defi shows only Alice Project.
+	dirTag := Render("dir/tag/defi")
+	if !strings.Contains(dirTag, "Alice Project") || strings.Contains(dirTag, "Lagos Meetup") {
+		t.Fatalf(":dir/tag/defi filter unexpected:\n%s", dirTag)
+	}
+
+	// :dir/active excludes team wallets (Team Seed Hub) and lists external pages.
+	dirActive := Render("dir/active")
+	if strings.Contains(dirActive, "Team Seed Hub") {
+		t.Fatalf(":dir/active failed to exclude team wallet page:\n%s", dirActive)
+	}
+	if !strings.Contains(dirActive, "Alice Project") || !strings.Contains(dirActive, "Lagos Meetup") {
+		t.Fatalf(":dir/active missing external pages:\n%s", dirActive)
+	}
+
+	// Landing page includes directory browse navigation and <gno-frame> hero.
+	landing := Render("")
+	for _, want := range []string{"<gno-frame>", "Explore directory", "🔥 Most Active", "🚀 Projects"} {
+		if !strings.Contains(landing, want) {
+			t.Errorf("landing missing %q:\n%s", want, landing)
+		}
+	}
+}
+
 // TestEditorsAndPrivilegeEscalationT13 covers E1 security threat T13:
 // editors can update content/slots on a page, but cannot hide/unpublish,
 // manage editors, or transfer ownership.
