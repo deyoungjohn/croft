@@ -55,16 +55,28 @@ func Stats() (signs int, signers int) {
 	return totalSigns, uniqueSigners.Size()
 }
 
-// Sign appends a message to owner's guestbook.
-// Caller must be a user EOA, cannot be the owner, and is rate-limited to
-// one signature per owner per RateLimitBlocks.
+// Sign appends a message to owner's default guestbook (pageID == "").
 func Sign(cur realm, owner address, msg string) {
+	signPage(cur, owner, "", msg)
+}
+
+// SignPage appends a message to a specific page's guestbook scoped by (owner, pageID).
+// Caller must be a user EOA, cannot be the owner, and is rate-limited to
+// one signature per page per RateLimitBlocks.
+func SignPage(cur realm, owner address, pageID, msg string) {
+	signPage(cur, owner, pageID, msg)
+}
+
+func signPage(cur realm, owner address, pageID, msg string) {
 	signer := requireUserCaller(cur)
 	if !owner.IsValid() {
 		panic("invalid owner address")
 	}
 	if signer == owner {
 		panic("owner cannot sign their own guestbook")
+	}
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
 	}
 
 	m := strings.TrimSpace(msg)
@@ -78,7 +90,7 @@ func Sign(cur realm, owner address, msg string) {
 		panic("invalid message: " + err.Error())
 	}
 
-	b := getOrCreateBook(owner)
+	b := getOrCreateBook(owner, pageID)
 	now := runtime.ChainHeight()
 	if prev := b.lastSign.Get(signer.String()); prev != nil {
 		if now-prev.(int64) < RateLimitBlocks {
@@ -99,11 +111,20 @@ func Sign(cur realm, owner address, msg string) {
 	uniqueSigners.Set(signer.String(), true)
 }
 
-// Retract deletes the caller's own entry from owner's guestbook.
+// Retract deletes the caller's own entry from owner's default guestbook.
 // Deleting frees storage so the signer receives the storage-deposit refund.
 func Retract(cur realm, owner address, seq uint64) {
+	retractPage(cur, owner, "", seq)
+}
+
+// RetractPage deletes the caller's own entry from a page-scoped guestbook.
+func RetractPage(cur realm, owner address, pageID string, seq uint64) {
+	retractPage(cur, owner, pageID, seq)
+}
+
+func retractPage(cur realm, owner address, pageID string, seq uint64) {
 	caller := requireUserCaller(cur)
-	b := getBook(owner)
+	b := getBook(owner, pageID)
 	if b == nil {
 		panic("guestbook not found")
 	}
@@ -119,11 +140,20 @@ func Retract(cur realm, owner address, seq uint64) {
 	b.entries.Remove(key)
 }
 
-// Hide flags or unflags an entry on the caller's own guestbook without
+// Hide flags or unflags an entry on the caller's default guestbook without
 // deleting it (preserving the signer's storage deposit).
 func Hide(cur realm, seq uint64, hidden bool) {
+	hidePage(cur, "", seq, hidden)
+}
+
+// HidePage flags or unflags an entry on a specific page's guestbook owned by caller.
+func HidePage(cur realm, pageID string, seq uint64, hidden bool) {
+	hidePage(cur, pageID, seq, hidden)
+}
+
+func hidePage(cur realm, pageID string, seq uint64, hidden bool) {
 	owner := requireUserCaller(cur)
-	b := getBook(owner)
+	b := getBook(owner, pageID)
 	if b == nil {
 		panic("guestbook not found")
 	}
@@ -142,11 +172,20 @@ func Hide(cur realm, seq uint64, hidden bool) {
 	}
 }
 
-// Purge deletes a hidden entry on the caller's own guestbook once at least
+// Purge deletes a hidden entry on the caller's default guestbook once at least
 // PurgeDelayBlocks have elapsed since it was hidden.
 func Purge(cur realm, seq uint64) {
+	purgePage(cur, "", seq)
+}
+
+// PurgePage deletes a hidden entry on a specific page's guestbook once PurgeDelayBlocks have elapsed.
+func PurgePage(cur realm, pageID string, seq uint64) {
+	purgePage(cur, pageID, seq)
+}
+
+func purgePage(cur realm, pageID string, seq uint64) {
 	owner := requireUserCaller(cur)
-	b := getBook(owner)
+	b := getBook(owner, pageID)
 	if b == nil {
 		panic("guestbook not found")
 	}
@@ -166,26 +205,37 @@ func Purge(cur realm, seq uint64) {
 }
 
 // EntryCount returns the total number of stored entries (visible + hidden)
-// for owner.
+// for owner's default guestbook.
 func EntryCount(owner address) int {
-	b := getBook(owner)
+	return EntryCountPage(owner, "")
+}
+
+// EntryCountPage returns the total number of stored entries for (owner, pageID).
+func EntryCountPage(owner address, pageID string) int {
+	b := getBook(owner, pageID)
 	if b == nil {
 		return 0
 	}
 	return b.entries.Size()
 }
 
-// Render renders a standalone view of owner's guestbook at /r/.../guestbook/v0:<owner>.
+// Render renders a standalone view of owner's guestbook at /r/.../guestbook/v0:<owner>[/<pageID>].
 func Render(path string) string {
 	p := strings.TrimSpace(path)
 	if p == "" {
 		return "# Croft Guestbook\n\nVisit a Croft page or pass `:<owner_address>` to view a guestbook."
 	}
-	owner := address(p)
+	ownerStr := p
+	pageID := ""
+	if idx := strings.IndexByte(p, '/'); idx >= 0 {
+		ownerStr = p[:idx]
+		pageID = p[idx+1:]
+	}
+	owner := address(ownerStr)
 	if !owner.IsValid() {
 		return "# Invalid address\n\n`" + croftkit.SanitizeInline(p) + "` is not a valid Gno address."
 	}
-	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner})
+	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner, PageID: pageID})
 }
 
 // Widget returns the croftkit.Widget adapter for registration in the host realm
@@ -216,15 +266,22 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	var sb strings.Builder
 	sb.WriteString("### Guestbook\n\n")
 
-	signURL := txlink.Realm(realmPath).NewLink("Sign").
-		AddArgs("owner", ctx.Owner.String()).
-		URL()
+	var signURL string
+	if strings.TrimSpace(ctx.PageID) == "" {
+		signURL = txlink.Realm(realmPath).NewLink("Sign").
+			AddArgs("owner", ctx.Owner.String()).
+			URL()
+	} else {
+		signURL = txlink.Realm(realmPath).NewLink("SignPage").
+			AddArgs("owner", ctx.Owner.String(), "pageID", strings.TrimSpace(ctx.PageID)).
+			URL()
+	}
 	sb.WriteString(`<gno-button href="`)
 	sb.WriteString(signURL)
 	sb.WriteString(`" label="✍️ Sign the guestbook" variant="outline" />`)
 	sb.WriteString("\n\n")
 
-	b := getBook(ctx.Owner)
+	b := getBook(ctx.Owner, ctx.PageID)
 	if b == nil || b.entries.Size() == 0 {
 		sb.WriteString("_No signatures yet — be the first to sign!_\n")
 		return sb.String()
@@ -267,20 +324,20 @@ func requireUserCaller(cur realm) address {
 	return caller.Address()
 }
 
-func getBook(owner address) *book {
-	v := books.Get(owner.String())
+func getBook(owner address, pageID string) *book {
+	v := books.Get(croftkit.ScopeKey(owner, pageID))
 	if v == nil {
 		return nil
 	}
 	return v.(*book)
 }
 
-func getOrCreateBook(owner address) *book {
-	if b := getBook(owner); b != nil {
+func getOrCreateBook(owner address, pageID string) *book {
+	if b := getBook(owner, pageID); b != nil {
 		return b
 	}
 	b := &book{}
-	books.Set(owner.String(), b)
+	books.Set(croftkit.ScopeKey(owner, pageID), b)
 	return b
 }
 

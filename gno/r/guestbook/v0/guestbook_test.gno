@@ -173,3 +173,36 @@ func TestRetractAndAccessControls(cur realm, t *testing.T) {
 		t.Fatalf("expected 0 entries after Retract, got %d", EntryCount(owner))
 	}
 }
+
+func TestGuestbookPageScopedIsolation(cur realm, t *testing.T) {
+	resetBooks()
+	owner := testutils.TestAddress("gb-scope-owner")
+	visitor := testutils.TestAddress("gb-scope-visitor")
+
+	testing.SetRealm(testing.NewUserRealm(visitor))
+	SignPage(cross(cur), owner, "alice/meetup", "See you Friday!")
+	SignPage(cross(cur), owner, "alice/project", "Nice launch!")
+
+	if EntryCountPage(owner, "alice/meetup") != 1 || EntryCountPage(owner, "alice/project") != 1 {
+		t.Fatalf("expected 1 entry per scoped page")
+	}
+	if EntryCount(owner) != 0 {
+		t.Fatalf("expected default page to remain empty, got %d", EntryCount(owner))
+	}
+
+	meetupOut := Widget().Render(croftkit.RenderCtx{Owner: owner, PageID: "alice/meetup"})
+	if !strings.Contains(meetupOut, "See you Friday!") || strings.Contains(meetupOut, "Nice launch!") {
+		t.Fatalf("meetup guestbook leaked or missed entries:\n%s", meetupOut)
+	}
+	if !strings.Contains(meetupOut, "SignPage") {
+		t.Fatalf("expected SignPage txlink for scoped guestbook:\n%s", meetupOut)
+	}
+
+	// Owner hides on meetup only; project unaffected.
+	testing.SetRealm(testing.NewUserRealm(owner))
+	HidePage(cross(cur), "alice/meetup", 1, true)
+	projOut := Widget().Render(croftkit.RenderCtx{Owner: owner, PageID: "alice/project"})
+	if !strings.Contains(projOut, "Nice launch!") {
+		t.Fatalf("hiding meetup entry affected project page:\n%s", projOut)
+	}
+}

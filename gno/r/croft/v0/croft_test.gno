@@ -12,6 +12,7 @@ import (
 func resetState() {
 	pages = avl.Tree{}
 	byOwner = avl.Tree{}
+	pagesByOwner = avl.Tree{}
 	pageOrder = nil
 }
 
@@ -298,4 +299,148 @@ func TestM3RoutesAndAdminGates(cur realm, t *testing.T) {
 	// Admin cannot change tier of a core widget
 	testing.SetRealm(testing.NewUserRealm(deployerAddr))
 	assertPanics(t, "admin SetTier on core", func() { SetTier(cross(cur), "bio", croftkit.TierCommunity) })
+}
+
+func TestMultiPageCreationAndLimit(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-multi")
+	testing.SetRealm(testing.NewUserRealm(alice))
+
+	// Creating sub-page before primary page must panic.
+	assertPanics(t, "CreatePage without primary", func() {
+		CreatePage(cross(cur), "project")
+	})
+
+	Claim(cross(cur), "")
+	primary := PageOf(alice.String())
+
+	// Create 4 sub-pages (total 5 = MaxPagesPerOwner).
+	slugs := []string{"project", "meetup", "dao", "grant"}
+	for _, s := range slugs {
+		got := CreatePage(cross(cur), s)
+		if got != primary+"/"+s {
+			t.Fatalf("expected %q, got %q", primary+"/"+s, got)
+		}
+	}
+
+	// Duplicate slug panics, and 6th page exceeds MaxPagesPerOwner.
+	assertPanics(t, "duplicate sub-page", func() {
+		CreatePage(cross(cur), "project")
+	})
+	assertPanics(t, "exceed MaxPagesPerOwner", func() {
+		CreatePage(cross(cur), "sixth")
+	})
+
+	all := PagesOf(alice.String())
+	if !strings.Contains(all, primary+"/meetup") || !strings.Contains(all, primary+"/grant") {
+		t.Fatalf("PagesOf missing sub-pages:\n%s", all)
+	}
+}
+
+// TestEditorsAndPrivilegeEscalationT13 covers E1 security threat T13:
+// editors can update content/slots on a page, but cannot hide/unpublish,
+// manage editors, or transfer ownership.
+func TestEditorsAndPrivilegeEscalationT13(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-ed-owner")
+	bob := testutils.TestAddress("bob-editor")
+	carol := testutils.TestAddress("carol-stranger")
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	Claim(cross(cur), "")
+	sub := CreatePage(cross(cur), "hackathon")
+
+	// Stranger cannot add editor or edit.
+	testing.SetRealm(testing.NewUserRealm(carol))
+	assertPanics(t, "stranger AddEditor", func() { AddEditor(cross(cur), sub, bob) })
+	assertPanics(t, "stranger SetTitleFor", func() { SetTitleFor(cross(cur), sub, "Hijack") })
+
+	// Owner adds Bob as editor.
+	testing.SetRealm(testing.NewUserRealm(alice))
+	AddEditor(cross(cur), sub, bob)
+	if !IsEditor(sub, bob.String()) {
+		t.Fatalf("expected bob to be editor of %s", sub)
+	}
+
+	// Bob CAN edit content and slots.
+	testing.SetRealm(testing.NewUserRealm(bob))
+	SetTitleFor(cross(cur), sub, "Gnome Tavern Hub")
+	SetThemeFor(cross(cur), sub, "moss")
+	AddSlotFor(cross(cur), sub, "bio", "Co-edited by Bob")
+	AddSlotFor(cross(cur), sub, "feed", "")
+	MoveSlotFor(cross(cur), sub, 1, -1)
+	RemoveSlotFor(cross(cur), sub, 1)
+
+	out := Render(sub)
+	if !strings.Contains(out, "Gnome Tavern Hub") {
+		t.Fatalf("expected editor title in render:\n%s", out)
+	}
+
+	// T13: Editor CANNOT hide, manage editors, or offer ownership transfer.
+	assertPanics(t, "T13 editor SetHiddenFor", func() { SetHiddenFor(cross(cur), sub, true) })
+	assertPanics(t, "T13 editor AddEditor", func() { AddEditor(cross(cur), sub, carol) })
+	assertPanics(t, "T13 editor RemoveEditor", func() { RemoveEditor(cross(cur), sub, bob) })
+	assertPanics(t, "T13 editor OfferTransfer", func() { OfferTransfer(cross(cur), sub, bob) })
+
+	// Owner revokes Bob; Bob can no longer edit.
+	testing.SetRealm(testing.NewUserRealm(alice))
+	RemoveEditor(cross(cur), sub, bob)
+	if IsEditor(sub, bob.String()) {
+		t.Fatalf("expected bob to be removed as editor")
+	}
+
+	testing.SetRealm(testing.NewUserRealm(bob))
+	assertPanics(t, "revoked editor SetTitleFor", func() { SetTitleFor(cross(cur), sub, "After revoke") })
+}
+
+func TestTwoStepOwnershipTransfer(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-xfer")
+	bob := testutils.TestAddress("bob-xfer")
+	carol := testutils.TestAddress("carol-xfer")
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	Claim(cross(cur), "")
+	sub := CreatePage(cross(cur), "dao")
+
+	// Offer and cancel.
+	OfferTransfer(cross(cur), sub, bob)
+	if PendingOwnerOf(sub) != bob.String() {
+		t.Fatalf("expected pending owner bob, got %q", PendingOwnerOf(sub))
+	}
+	OfferTransfer(cross(cur), sub, "")
+	if PendingOwnerOf(sub) != "" {
+		t.Fatalf("expected cleared pending owner, got %q", PendingOwnerOf(sub))
+	}
+
+	// Offer to Bob; Carol cannot accept.
+	OfferTransfer(cross(cur), sub, bob)
+	testing.SetRealm(testing.NewUserRealm(carol))
+	assertPanics(t, "wrong recipient AcceptTransfer", func() {
+		AcceptTransfer(cross(cur), sub)
+	})
+
+	// Bob accepts transfer.
+	testing.SetRealm(testing.NewUserRealm(bob))
+	AcceptTransfer(cross(cur), sub)
+	if OwnerOf(sub) != bob.String() {
+		t.Fatalf("expected new owner bob, got %q", OwnerOf(sub))
+	}
+	if PendingOwnerOf(sub) != "" {
+		t.Fatalf("expected pending owner cleared after accept")
+	}
+	if !strings.Contains(PagesOf(bob.String()), sub) {
+		t.Fatalf("expected %s in bob's PagesOf, got %q", sub, PagesOf(bob.String()))
+	}
+	if strings.Contains(PagesOf(alice.String()), sub) {
+		t.Fatalf("expected %s removed from alice's PagesOf, got %q", sub, PagesOf(alice.String()))
+	}
+
+	// Old owner Alice can no longer edit; new owner Bob can.
+	testing.SetRealm(testing.NewUserRealm(alice))
+	assertPanics(t, "old owner SetTitleFor", func() { SetTitleFor(cross(cur), sub, "Stale") })
+
+	testing.SetRealm(testing.NewUserRealm(bob))
+	SetTitleFor(cross(cur), sub, "Bob's DAO Hub")
+	SetHiddenFor(cross(cur), sub, false)
 }

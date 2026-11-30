@@ -12,24 +12,28 @@ import (
 )
 
 const (
-	realmPath        = "gno.land/r/nym-croft001/croft/v0"
-	croftkitPkgPath  = "gno.land/p/nym-croft001/croftkit/v0"
-	guestbookPkgPath = "gno.land/r/nym-croft001/guestbook/v0"
-	tipjarPkgPath    = "gno.land/r/nym-croft001/tipjar/v0"
-	feedPkgPath      = "gno.land/r/nym-croft001/feed/v0"
-	deployerAddr     = address("g12q0hsqt0pkmdmzrqjmmesqt0j4a6c6n2752gun")
+	realmPath         = "gno.land/r/nym-croft001/croft/v0"
+	croftkitPkgPath   = "gno.land/p/nym-croft001/croftkit/v0"
+	guestbookPkgPath  = "gno.land/r/nym-croft001/guestbook/v0"
+	tipjarPkgPath     = "gno.land/r/nym-croft001/tipjar/v0"
+	feedPkgPath       = "gno.land/r/nym-croft001/feed/v0"
+	deployerAddr      = address("g12q0hsqt0pkmdmzrqjmmesqt0j4a6c6n2752gun")
+	MaxPagesPerOwner  = 5
+	MaxEditorsPerPage = 10
 )
 
-// Page is a Croft homepage owned by a single address.
+// Page is a Croft on-chain page owned by a single address with optional co-editors.
 type Page struct {
-	Handle  string
-	Owner   address
-	Title   string
-	Theme   string
-	Slots   []croftkit.Slot
-	Created int64 // block height
-	Updated int64 // block height
-	Hidden  bool  // true when unpublished by owner
+	Handle       string
+	Owner        address
+	PendingOwner address  // set by OfferTransfer, cleared on AcceptTransfer
+	Editors      avl.Tree // editor address string -> bool
+	Title        string
+	Theme        string
+	Slots        []croftkit.Slot
+	Created      int64 // block height
+	Updated      int64 // block height
+	Hidden       bool  // true when unpublished by owner
 }
 
 // KindEntry describes a registered widget kind and its trust tier.
@@ -42,11 +46,12 @@ type KindEntry struct {
 }
 
 var (
-	pages     avl.Tree // handle -> *Page
-	byOwner   avl.Tree // owner address string -> handle
-	kinds     avl.Tree // kind -> *KindEntry
-	admins    avl.Tree // admin address string -> bool
-	pageOrder []string // handles in creation order
+	pages        avl.Tree // handle -> *Page
+	byOwner      avl.Tree // owner address string -> primary handle string
+	pagesByOwner avl.Tree // owner address string -> []string (all handles owned)
+	kinds        avl.Tree // kind -> *KindEntry
+	admins       avl.Tree // admin address string -> bool
+	pageOrder    []string // handles in creation order
 )
 
 func init() {

@@ -6,7 +6,15 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GNO_ROOT="${GNO_ROOT:-/home/antigravity/gno-src}"
+if [[ -z "${GNO_ROOT:-}" ]]; then
+  if [[ -d "/home/antigravity/gno-src" ]]; then
+    GNO_ROOT="/home/antigravity/gno-src"
+  elif [[ -d "$HOME/src/gno" ]]; then
+    GNO_ROOT="$HOME/src/gno"
+  else
+    GNO_ROOT="/home/antigravity/gno-src"
+  fi
+fi
 TMP_KEYS="$(mktemp -d)"
 LOG_FILE="$(mktemp)"
 RPC="127.0.0.1:26657"
@@ -77,16 +85,23 @@ call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AddSlot" -args "b
 
 call_tx carol -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "ApplyCroftfile" -args "$(cat "$ROOT_DIR/agent/examples/community_dice.croft")"
 
-echo "=== 4. Feed post, Guestbook signs (hide + retract), and 1 GNOT Tip ==="
-call_tx alice -pkgpath "gno.land/r/nym-croft001/feed/v0" -func "Post" -args "Shipping Croft e2e!"
-call_tx bob   -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "Sign" -args "$ALICE" -args "Great page Alice!"
-call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "Sign" -args "$ALICE" -args "Will retract this"
-call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "Retract" -args "$ALICE" -args "2"
-call_tx bob   -pkgpath "gno.land/r/nym-croft001/tipjar/v0" -func "Tip" -args "$ALICE" -args "Cheers" -send 1000000ugnot
-
-echo "=== 5. Asserting rendered routes, Mode B home/v0, and third-party dice ==="
 ALICE_H="${ALICE:0:10}"
 CAROL_H="${CAROL:0:10}"
+
+echo "=== 4. Multi-page, editor co-editing, ownership transfer, Feed, Guestbook & Tip ==="
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "CreatePage" -args "project"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AddEditor" -args "$ALICE_H/project" -args "$BOB"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "SetTitleFor" -args "$ALICE_H/project" -args "Alice Project Hub"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "OfferTransfer" -args "$ALICE_H/project" -args "$BOB"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AcceptTransfer" -args "$ALICE_H/project"
+
+call_tx alice -pkgpath "gno.land/r/nym-croft001/feed/v0" -func "PostPage" -args "$ALICE_H" -args "Shipping Croft e2e!"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "SignPage" -args "$ALICE" -args "$ALICE_H" -args "Great page Alice!"
+call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "SignPage" -args "$ALICE" -args "$ALICE_H" -args "Will retract this"
+call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "RetractPage" -args "$ALICE" -args "$ALICE_H" -args "2"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/tipjar/v0" -func "TipPage" -args "$ALICE" -args "$ALICE_H" -args "Cheers" -send 1000000ugnot
+
+echo "=== 5. Asserting rendered routes, Mode B home/v0, and third-party dice ==="
 PAGE_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$ALICE_H")
 echo "$PAGE_OUT" | grep -q "Alice — Go dev, Lagos"
 echo "$PAGE_OUT" | grep -q "Shipping Croft e2e"
@@ -96,6 +111,9 @@ if echo "$PAGE_OUT" | grep -q "Will retract this"; then
   echo "FAIL: retracted guestbook entry still rendered" >&2
   exit 1
 fi
+
+SUB_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$ALICE_H/project")
+echo "$SUB_OUT" | grep -q "Alice Project Hub"
 
 CAROL_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$CAROL_H")
 echo "$CAROL_OUT" | grep -q "Community widget · gno.land/r/nym-croft002/dice/v0"
@@ -108,13 +126,13 @@ BUILD_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft00
 echo "$BUILD_OUT" | grep -q "Build your Croft"
 
 EDIT_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:edit:$ALICE_H")
-echo "$EDIT_OUT" | grep -q "MoveSlot"
+echo "$EDIT_OUT" | grep -q "MoveSlotFor"
 
 CAT_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:catalog")
 echo "$CAT_OUT" | grep -q "nym-croft002.roll"
 
 MET_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:metrics")
-echo "$MET_OUT" | grep -q "Visible pages (external) | 3"
+echo "$MET_OUT" | grep -q "Visible pages (external) | 4"
 echo "$MET_OUT" | grep -q "Tips forwarded (non-owner) | 1"
 echo "$MET_OUT" | grep -q "Third-party widget kinds registered | 1"
 

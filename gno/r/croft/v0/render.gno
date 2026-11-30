@@ -43,7 +43,7 @@ func Render(path string) string {
 func renderLanding() string {
 	var b strings.Builder
 	b.WriteString("# 🔥 Croft\n\n")
-	b.WriteString("Personal homepages that live completely on-chain — no frontend to host, source one click away, and third-party widgets sandboxed by tier.\n\n")
+	b.WriteString("Publish any on-chain page on Gno.land — personal pages, project hubs, events, communities & campaigns. No frontend to host, source one click away, and third-party widgets sandboxed by tier.\n\n")
 
 	b.WriteString(gnoButton(relativeRealmPath+":build", "Build yours", "tip"))
 	b.WriteByte(' ')
@@ -128,6 +128,7 @@ func renderPage(handle string) string {
 		}
 		ctx := croftkit.RenderCtx{
 			Owner:    page.Owner,
+			PageID:   page.Handle,
 			Handle:   page.Handle,
 			Cfg:      slot.Cfg,
 			Theme:    page.Theme,

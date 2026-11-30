@@ -43,15 +43,27 @@ func Stats() int {
 	return totalPosts
 }
 
-// Post publishes a short status update to the caller's own feed.
-// Keeps the latest MaxPostsPerOwner posts; older posts are pruned so their
-// storage deposit is refunded to the poster.
+// Post publishes a short status update to the caller's default feed (pageID == "").
 func Post(cur realm, text string) {
+	postPage(cur, "", text)
+}
+
+// PostPage publishes a short status update to the caller's page-scoped feed.
+// Keeps the latest MaxPostsPerOwner posts per page; older posts are pruned so
+// their storage deposit is refunded to the poster.
+func PostPage(cur realm, pageID, text string) {
+	postPage(cur, pageID, text)
+}
+
+func postPage(cur realm, pageID, text string) {
 	caller := cur.Previous()
 	if !caller.IsUserCall() {
 		panic("user EOA call required; realm callers are rejected")
 	}
 	owner := caller.Address()
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
 
 	t := strings.TrimSpace(text)
 	if t == "" {
@@ -64,7 +76,7 @@ func Post(cur realm, text string) {
 		panic("invalid post: " + err.Error())
 	}
 
-	f := getOrCreateFeed(owner)
+	f := getOrCreateFeed(owner, pageID)
 	f.nextSeq++
 	f.posts.Set(seqKey(f.nextSeq), &PostItem{
 		Seq:    f.nextSeq,
@@ -80,26 +92,37 @@ func Post(cur realm, text string) {
 	}
 }
 
-// PostCount returns the number of stored posts for owner.
+// PostCount returns the number of stored posts for owner's default feed.
 func PostCount(owner address) int {
-	f := getFeed(owner)
+	return PostCountPage(owner, "")
+}
+
+// PostCountPage returns the number of stored posts for (owner, pageID).
+func PostCountPage(owner address, pageID string) int {
+	f := getFeed(owner, pageID)
 	if f == nil {
 		return 0
 	}
 	return f.posts.Size()
 }
 
-// Render renders a standalone view of owner's feed at /r/.../feed/v0:<owner>.
+// Render renders a standalone view of owner's feed at /r/.../feed/v0:<owner>[/<pageID>].
 func Render(path string) string {
 	p := strings.TrimSpace(path)
 	if p == "" {
 		return "# Croft Feed\n\nShort on-chain 'now' updates. Pass `:<owner_address>` to view a feed."
 	}
-	owner := address(p)
+	ownerStr := p
+	pageID := ""
+	if idx := strings.IndexByte(p, '/'); idx >= 0 {
+		ownerStr = p[:idx]
+		pageID = p[idx+1:]
+	}
+	owner := address(ownerStr)
 	if !owner.IsValid() {
 		return "# Invalid address\n\n`" + croftkit.SanitizeInline(p) + "` is not a valid Gno address."
 	}
-	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner})
+	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner, PageID: pageID})
 }
 
 // Widget returns the croftkit.Widget adapter for registration in the host realm
@@ -127,7 +150,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	var sb strings.Builder
 	sb.WriteString("### Now\n\n")
 
-	f := getFeed(ctx.Owner)
+	f := getFeed(ctx.Owner, ctx.PageID)
 	if f == nil || f.posts.Size() == 0 {
 		sb.WriteString("_No updates yet._\n")
 		return sb.String()
@@ -152,20 +175,20 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 
 // --- Internal helpers ---
 
-func getFeed(owner address) *userFeed {
-	v := feeds.Get(owner.String())
+func getFeed(owner address, pageID string) *userFeed {
+	v := feeds.Get(croftkit.ScopeKey(owner, pageID))
 	if v == nil {
 		return nil
 	}
 	return v.(*userFeed)
 }
 
-func getOrCreateFeed(owner address) *userFeed {
-	if f := getFeed(owner); f != nil {
+func getOrCreateFeed(owner address, pageID string) *userFeed {
+	if f := getFeed(owner, pageID); f != nil {
 		return f
 	}
 	f := &userFeed{}
-	feeds.Set(owner.String(), f)
+	feeds.Set(croftkit.ScopeKey(owner, pageID), f)
 	return f
 }
 

@@ -10,7 +10,7 @@ import (
 	susers "gno.land/r/sys/users"
 )
 
-// Claim creates a new Croft page for the calling user (one page per owner).
+// Claim creates the caller's primary Croft page.
 // An empty handle assigns an address alias (first 10 chars of the address).
 // A non-empty handle requires that the caller owns that registered namespace
 // in r/sys/users (or matches the caller's own address).
@@ -35,13 +35,39 @@ func Claim(cur realm, handle string) {
 		}
 	}
 
-	createPage(caller, h)
+	createPage(caller, h, true)
 	recordAction(caller, "Claim")
 }
 
-// ApplyCroftfile parses, validates, and applies a Croftfile to the caller's page.
-// If the caller does not yet have a page, one is implicitly claimed with an
-// address alias.
+// CreatePage creates an additional sub-page "<primaryHandle>/<subSlug>" owned
+// by the caller (up to MaxPagesPerOwner pages total). Caller must first hold
+// a primary page via Claim or ApplyCroftfile.
+func CreatePage(cur realm, subSlug string) string {
+	caller := requireUserCaller(cur)
+	primary := PageOf(caller.String())
+	if primary == "" {
+		panic("caller must claim a primary page before creating sub-pages")
+	}
+	if len(ownerPages(caller)) >= MaxPagesPerOwner {
+		panic("owner already has max pages (" + strconv.Itoa(MaxPagesPerOwner) + ")")
+	}
+
+	sub := strings.TrimSpace(subSlug)
+	if err := validateHandleChars(sub); err != nil {
+		panic("invalid sub-page slug: " + err.Error())
+	}
+	full := primary + "/" + sub
+	if pages.Has(full) {
+		panic("page slug already exists: " + full)
+	}
+
+	createPage(caller, full, false)
+	recordAction(caller, "CreatePage")
+	return full
+}
+
+// ApplyCroftfile parses, validates, and applies a Croftfile to the caller's primary page.
+// If the caller does not yet have a page, one is implicitly claimed with an address alias.
 func ApplyCroftfile(cur realm, src string) {
 	caller := requireUserCaller(cur)
 	spec, errs := validateSpec(src)
@@ -50,18 +76,46 @@ func ApplyCroftfile(cur realm, src string) {
 	}
 
 	page := getOrCreatePage(caller)
+	applySpecToPage(page, spec)
+	recordAction(caller, "ApplyCroftfile")
+}
+
+// ApplyCroftfileFor applies a Croftfile to a specific page (owner or editor).
+func ApplyCroftfileFor(cur realm, handle, src string) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	spec, errs := validateSpec(src)
+	if len(errs) > 0 {
+		panic("invalid croftfile:\n" + strings.Join(errs, "\n"))
+	}
+	applySpecToPage(page, spec)
+	recordAction(caller, "ApplyCroftfileFor")
+}
+
+func applySpecToPage(page *Page, spec croftkit.Spec) {
 	page.Title = spec.Title
 	page.Theme = spec.Theme
 	page.Slots = spec.Slots
 	page.Updated = runtime.ChainHeight()
-	recordAction(caller, "ApplyCroftfile")
 }
 
-// SetTitle updates the title of the caller's page.
+// SetTitle updates the title of the caller's primary page.
 func SetTitle(cur realm, title string) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPage(caller)
+	setTitleOnPage(page, title)
+	recordAction(caller, "SetTitle")
+}
 
+// SetTitleFor updates the title of a specific page (owner or editor).
+func SetTitleFor(cur realm, handle, title string) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	setTitleOnPage(page, title)
+	recordAction(caller, "SetTitleFor")
+}
+
+func setTitleOnPage(page *Page, title string) {
 	t := strings.TrimSpace(title)
 	if t == "" {
 		panic("title cannot be empty")
@@ -72,32 +126,52 @@ func SetTitle(cur realm, title string) {
 	if utf8.RuneCountInString(t) > croftkit.MaxTitleChars {
 		panic("title exceeds max length of " + strconv.Itoa(croftkit.MaxTitleChars) + " characters")
 	}
-
 	page.Title = t
 	page.Updated = runtime.ChainHeight()
-	recordAction(caller, "SetTitle")
 }
 
-// SetTheme updates the theme of the caller's page (ember | oak | moss).
+// SetTheme updates the theme of the caller's primary page (ember | oak | moss).
 func SetTheme(cur realm, theme string) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPage(caller)
+	setThemeOnPage(page, theme)
+	recordAction(caller, "SetTheme")
+}
 
+// SetThemeFor updates the theme of a specific page (owner or editor).
+func SetThemeFor(cur realm, handle, theme string) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	setThemeOnPage(page, theme)
+	recordAction(caller, "SetThemeFor")
+}
+
+func setThemeOnPage(page *Page, theme string) {
 	t := strings.TrimSpace(theme)
 	if !croftkit.IsValidTheme(t) {
 		panic("unknown theme: " + t)
 	}
-
 	page.Theme = t
 	page.Updated = runtime.ChainHeight()
-	recordAction(caller, "SetTheme")
 }
 
-// AddSlot appends a validated widget slot to the caller's page.
+// AddSlot appends a validated widget slot to the caller's primary page.
 func AddSlot(cur realm, kind, cfg string) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPage(caller)
+	addSlotToPage(page, kind, cfg)
+	recordAction(caller, "AddSlot")
+}
 
+// AddSlotFor appends a validated widget slot to a specific page (owner or editor).
+func AddSlotFor(cur realm, handle, kind, cfg string) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	addSlotToPage(page, kind, cfg)
+	recordAction(caller, "AddSlotFor")
+}
+
+func addSlotToPage(page *Page, kind, cfg string) {
 	if len(page.Slots) >= croftkit.MaxSlots {
 		panic("page already has max slots (" + strconv.Itoa(croftkit.MaxSlots) + ")")
 	}
@@ -113,30 +187,51 @@ func AddSlot(cur realm, kind, cfg string) {
 	if err := entry.W.ValidateCfg(c); err != nil {
 		panic("invalid widget config: " + err.Error())
 	}
-
 	page.Slots = append(page.Slots, croftkit.Slot{Kind: k, Cfg: c})
 	page.Updated = runtime.ChainHeight()
-	recordAction(caller, "AddSlot")
 }
 
-// RemoveSlot removes the slot at index from the caller's page.
+// RemoveSlot removes the slot at index from the caller's primary page.
 func RemoveSlot(cur realm, index int) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPage(caller)
+	removeSlotFromPage(page, index)
+	recordAction(caller, "RemoveSlot")
+}
 
+// RemoveSlotFor removes the slot at index from a specific page (owner or editor).
+func RemoveSlotFor(cur realm, handle string, index int) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	removeSlotFromPage(page, index)
+	recordAction(caller, "RemoveSlotFor")
+}
+
+func removeSlotFromPage(page *Page, index int) {
 	if index < 0 || index >= len(page.Slots) {
 		panic("slot index out of range")
 	}
 	page.Slots = append(page.Slots[:index], page.Slots[index+1:]...)
 	page.Updated = runtime.ChainHeight()
-	recordAction(caller, "RemoveSlot")
 }
 
-// MoveSlot moves the slot at index up (dir < 0) or down (dir > 0) by one position.
+// MoveSlot moves the slot at index up (dir < 0) or down (dir > 0) on the caller's primary page.
 func MoveSlot(cur realm, index, dir int) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPage(caller)
+	moveSlotOnPage(page, index, dir)
+	recordAction(caller, "MoveSlot")
+}
 
+// MoveSlotFor moves a slot on a specific page (owner or editor).
+func MoveSlotFor(cur realm, handle string, index, dir int) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	moveSlotOnPage(page, index, dir)
+	recordAction(caller, "MoveSlotFor")
+}
+
+func moveSlotOnPage(page *Page, index, dir int) {
 	if index < 0 || index >= len(page.Slots) {
 		panic("slot index out of range")
 	}
@@ -153,17 +248,110 @@ func MoveSlot(cur realm, index, dir int) {
 	}
 	page.Slots[index], page.Slots[target] = page.Slots[target], page.Slots[index]
 	page.Updated = runtime.ChainHeight()
-	recordAction(caller, "MoveSlot")
 }
 
-// SetHidden unpublishes (hidden=true) or republishes (hidden=false) the caller's page.
+// SetHidden unpublishes (hidden=true) or republishes (hidden=false) the caller's primary page.
 func SetHidden(cur realm, hidden bool) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPage(caller)
-
 	page.Hidden = hidden
 	page.Updated = runtime.ChainHeight()
 	recordAction(caller, "SetHidden")
+}
+
+// SetHiddenFor unpublishes or republishes a specific page. Strictly owner-only (editors rejected, T13).
+func SetHiddenFor(cur realm, handle string, hidden bool) {
+	caller := requireUserCaller(cur)
+	page := requireOwnedPageByHandle(caller, handle)
+	page.Hidden = hidden
+	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "SetHiddenFor")
+}
+
+// --- Editors / co-owners (owner-only, T13) ---
+
+// AddEditor grants editor permissions on handle to editor. Editors can edit
+// title, theme, slots, and Croftfile, but cannot hide, manage editors, or transfer ownership.
+func AddEditor(cur realm, handle string, editor address) {
+	caller := requireUserCaller(cur)
+	page := requireOwnedPageByHandle(caller, handle)
+	if !editor.IsValid() {
+		panic("invalid editor address")
+	}
+	if editor == page.Owner {
+		panic("owner already has full control")
+	}
+	if page.Editors.Has(editor.String()) {
+		return
+	}
+	if page.Editors.Size() >= MaxEditorsPerPage {
+		panic("page already has max editors (" + strconv.Itoa(MaxEditorsPerPage) + ")")
+	}
+	page.Editors.Set(editor.String(), true)
+	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "AddEditor")
+}
+
+// RemoveEditor revokes editor permissions on handle from editor (owner-only).
+func RemoveEditor(cur realm, handle string, editor address) {
+	caller := requireUserCaller(cur)
+	page := requireOwnedPageByHandle(caller, handle)
+	page.Editors.Remove(editor.String())
+	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "RemoveEditor")
+}
+
+// --- Two-step ownership transfer ---
+
+// OfferTransfer initiates (or cancels when newOwner == "") a two-step ownership
+// transfer for handle. Strictly owner-only.
+func OfferTransfer(cur realm, handle string, newOwner address) {
+	caller := requireUserCaller(cur)
+	page := requireOwnedPageByHandle(caller, handle)
+	if newOwner == "" {
+		page.PendingOwner = ""
+		page.Updated = runtime.ChainHeight()
+		recordAction(caller, "OfferTransfer")
+		return
+	}
+	if !newOwner.IsValid() {
+		panic("invalid new owner address")
+	}
+	if newOwner == page.Owner {
+		panic("new owner is already the page owner")
+	}
+	if len(ownerPages(newOwner)) >= MaxPagesPerOwner {
+		panic("recipient already has max pages")
+	}
+	page.PendingOwner = newOwner
+	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "OfferTransfer")
+}
+
+// AcceptTransfer completes a pending ownership transfer. Caller must be the
+// designated PendingOwner.
+func AcceptTransfer(cur realm, handle string) {
+	caller := requireUserCaller(cur)
+	page := getPage(strings.TrimSpace(handle))
+	if page == nil {
+		panic("page not found: " + handle)
+	}
+	if page.PendingOwner == "" || page.PendingOwner != caller {
+		panic("unauthorized: caller is not the pending owner")
+	}
+	if len(ownerPages(caller)) >= MaxPagesPerOwner {
+		panic("caller already has max pages")
+	}
+
+	oldOwner := page.Owner
+	removeOwnerPage(oldOwner, page.Handle)
+	addOwnerPage(caller, page.Handle, !byOwner.Has(caller.String()))
+
+	page.Owner = caller
+	page.PendingOwner = ""
+	page.Editors.Remove(caller.String())
+	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "AcceptTransfer")
 }
 
 // --- Read-only functions (safe for qeval) ---
@@ -197,13 +385,50 @@ func Catalog() string {
 	return b.String()
 }
 
-// PageOf returns the handle owned by owner (bech32 address string), or "".
+// PageOf returns the primary handle owned by owner (bech32 address string), or "".
 func PageOf(owner string) string {
 	v := byOwner.Get(owner)
 	if v == nil {
 		return ""
 	}
 	return v.(string)
+}
+
+// PagesOf returns all handles owned by owner, newline-separated.
+func PagesOf(owner string) string {
+	v := pagesByOwner.Get(owner)
+	if v == nil {
+		return ""
+	}
+	list := v.([]string)
+	return strings.Join(list, "\n")
+}
+
+// OwnerOf returns the bech32 address of handle's owner, or "".
+func OwnerOf(handle string) string {
+	page := getPage(handle)
+	if page == nil {
+		return ""
+	}
+	return page.Owner.String()
+}
+
+// PendingOwnerOf returns the pending transfer recipient for handle, or "".
+func PendingOwnerOf(handle string) string {
+	page := getPage(handle)
+	if page == nil {
+		return ""
+	}
+	return page.PendingOwner.String()
+}
+
+// IsEditor reports whether addr has editor permissions on handle.
+func IsEditor(handle, addr string) bool {
+	page := getPage(handle)
+	if page == nil {
+		return false
+	}
+	return page.Editors.Has(addr)
 }
 
 // Croftfile exports the canonical Croftfile for a visible page, or "" if not found/hidden.
@@ -241,6 +466,30 @@ func requireOwnedPage(caller address) *Page {
 	return page
 }
 
+func requireOwnedPageByHandle(caller address, handle string) *Page {
+	h := strings.TrimSpace(handle)
+	page := getPage(h)
+	if page == nil {
+		panic("page not found: " + h)
+	}
+	if page.Owner != caller {
+		panic("unauthorized: caller is not the page owner")
+	}
+	return page
+}
+
+func requireEditablePage(caller address, handle string) *Page {
+	h := strings.TrimSpace(handle)
+	page := getPage(h)
+	if page == nil {
+		panic("page not found: " + h)
+	}
+	if page.Owner != caller && !page.Editors.Has(caller.String()) {
+		panic("unauthorized: caller is not the page owner or an editor")
+	}
+	return page
+}
+
 func getPage(handle string) *Page {
 	v := pages.Get(handle)
 	if v == nil {
@@ -253,10 +502,10 @@ func getOrCreatePage(caller address) *Page {
 	if h := PageOf(caller.String()); h != "" {
 		return getPage(h)
 	}
-	return createPage(caller, makeAddressAlias(caller))
+	return createPage(caller, makeAddressAlias(caller), true)
 }
 
-func createPage(owner address, handle string) *Page {
+func createPage(owner address, handle string, setPrimary bool) *Page {
 	now := runtime.ChainHeight()
 	page := &Page{
 		Handle:  handle,
@@ -266,9 +515,45 @@ func createPage(owner address, handle string) *Page {
 		Updated: now,
 	}
 	pages.Set(handle, page)
-	byOwner.Set(owner.String(), handle)
+	addOwnerPage(owner, handle, setPrimary)
 	pageOrder = append(pageOrder, handle)
 	return page
+}
+
+func ownerPages(owner address) []string {
+	v := pagesByOwner.Get(owner.String())
+	if v == nil {
+		return nil
+	}
+	return v.([]string)
+}
+
+func addOwnerPage(owner address, handle string, setPrimary bool) {
+	list := ownerPages(owner)
+	list = append(list, handle)
+	pagesByOwner.Set(owner.String(), list)
+	if setPrimary || !byOwner.Has(owner.String()) {
+		byOwner.Set(owner.String(), handle)
+	}
+}
+
+func removeOwnerPage(owner address, handle string) {
+	list := ownerPages(owner)
+	next := make([]string, 0, len(list))
+	for _, h := range list {
+		if h != handle {
+			next = append(next, h)
+		}
+	}
+	if len(next) == 0 {
+		pagesByOwner.Remove(owner.String())
+		byOwner.Remove(owner.String())
+		return
+	}
+	pagesByOwner.Set(owner.String(), next)
+	if PageOf(owner.String()) == handle {
+		byOwner.Set(owner.String(), next[0])
+	}
 }
 
 func getActiveKind(kind string) *KindEntry {
@@ -319,7 +604,7 @@ func validateHandleChars(h string) error {
 	}
 	// Reserve built-in route prefixes so pages cannot shadow realm routes.
 	switch h {
-	case "build", "catalog", "metrics", "edit", "source":
+	case "build", "catalog", "metrics", "edit", "source", "dir":
 		return errMsg("handle is reserved")
 	}
 	return nil

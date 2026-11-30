@@ -128,3 +128,31 @@ func TestTipjarConfigValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestTipjarPageScopedIsolationAndZeroCustody(cur realm, t *testing.T) {
+	resetJars()
+	owner := testutils.TestAddress("tip-scope-owner")
+	tipper := testutils.TestAddress("tip-scope-tipper")
+	realmAddr := chain.PackageAddress(realmPath)
+	ro := banker.NewReadonlyBanker()
+
+	testing.IssueCoins(realmAddr, chain.Coins{chain.NewCoin("ugnot", 1_000_000)})
+	testing.SetRealm(testing.NewUserRealm(tipper))
+	testing.SetOriginSend(chain.Coins{chain.NewCoin("ugnot", 1_000_000)})
+	TipPage(cross(cur), owner, "alice/grant", "For docs")
+
+	if TotalReceivedPage(owner, "alice/grant") != 1_000_000 {
+		t.Fatalf("expected 1_000_000 on grant page, got %d", TotalReceivedPage(owner, "alice/grant"))
+	}
+	if TotalReceivedPage(owner, "alice/other") != 0 || TotalReceived(owner) != 0 {
+		t.Fatalf("tip leaked across page scopes")
+	}
+	if bal := ro.GetCoin(realmAddr, "ugnot"); bal != 0 {
+		t.Fatalf("tipjar retained %d ugnot on TipPage", bal)
+	}
+
+	out := Widget().Render(croftkit.RenderCtx{Owner: owner, PageID: "alice/grant"})
+	if !strings.Contains(out, "TipPage") || !strings.Contains(out, "For docs") {
+		t.Fatalf("expected TipPage link and note in render:\n%s", out)
+	}
+}

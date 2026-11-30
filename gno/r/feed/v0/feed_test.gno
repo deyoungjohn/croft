@@ -70,3 +70,24 @@ func TestFeedSecurityAndLimits(cur realm, t *testing.T) {
 		t.Fatalf("forged button survived in feed render:\n%s", out)
 	}
 }
+
+func TestFeedPageScopedIsolation(cur realm, t *testing.T) {
+	resetFeeds()
+	alice := testutils.TestAddress("feed-scope-alice")
+	testing.SetRealm(testing.NewUserRealm(alice))
+
+	PostPage(cross(cur), "alice/project", "v0.1 shipped")
+	PostPage(cross(cur), "alice/event", "Doors open at 6pm")
+
+	if PostCountPage(alice, "alice/project") != 1 || PostCountPage(alice, "alice/event") != 1 {
+		t.Fatalf("expected 1 post per scoped feed")
+	}
+	if PostCount(alice) != 0 {
+		t.Fatalf("expected default feed empty, got %d", PostCount(alice))
+	}
+
+	projOut := Widget().Render(croftkit.RenderCtx{Owner: alice, PageID: "alice/project"})
+	if !strings.Contains(projOut, "v0.1 shipped") || strings.Contains(projOut, "Doors open") {
+		t.Fatalf("feed leaked across page scopes:\n%s", projOut)
+	}
+}

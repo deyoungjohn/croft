@@ -3,6 +3,11 @@
 // helpers, themes, and the pure core widgets (bio, links).
 package croftkit
 
+import (
+	"errors"
+	"strings"
+)
+
 // Trust tier constants for widget kinds.
 const (
 	TierCore      = "core"
@@ -17,14 +22,50 @@ const (
 	BudgetCommunity = 1024 // 1 KB
 )
 
+// MaxPageIDBytes bounds a page scope identifier passed to stateful widgets.
+const MaxPageIDBytes = 84
+
 // RenderCtx is passed by value to every Widget.Render call.
 // Widgets receive plain data only — never a realm handle or host state pointer.
 type RenderCtx struct {
 	Owner    address // page owner address
-	Handle   string  // page handle (namespace or address alias)
+	PageID   string  // page scope within owner ("" for default/Mode B standalone, or page handle/slug)
+	Handle   string  // page handle (namespace, address alias, or "<handle>/<slug>")
 	Cfg      string  // slot config (length-checked by host)
 	Theme    string  // page theme name (ember | oak | moss)
 	PagePath string  // e.g. "gno.land/r/nym-croft001/croft/v0:alice"
+}
+
+// ScopeKey returns the canonical storage key for a stateful widget scoped to
+// (owner, pageID). An empty pageID maps directly to owner.String() so Mode B
+// standalone realms work without extra configuration.
+func ScopeKey(owner address, pageID string) string {
+	p := strings.TrimSpace(pageID)
+	if p == "" {
+		return owner.String()
+	}
+	return owner.String() + ":" + p
+}
+
+// ValidatePageID checks that a pageID is either empty (default scope) or a
+// valid page handle/slug (lowercase ASCII, digits, '-', '_', '/', <= 84 bytes).
+func ValidatePageID(pageID string) error {
+	p := strings.TrimSpace(pageID)
+	if p == "" {
+		return nil
+	}
+	if len(p) > MaxPageIDBytes {
+		return errors.New("pageID exceeds max length")
+	}
+	for i := 0; i < len(p); i++ {
+		c := p[i]
+		isLower := c >= 'a' && c <= 'z'
+		isDigit := c >= '0' && c <= '9'
+		if !isLower && !isDigit && c != '-' && c != '_' && c != '/' {
+			return errors.New("pageID may contain only lowercase letters, digits, '-', '_', '/'")
+		}
+	}
+	return nil
 }
 
 // Budget bounds the rendered output size of a single widget slot.

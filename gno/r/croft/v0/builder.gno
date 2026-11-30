@@ -16,9 +16,11 @@ func renderBuild() string {
 	b.WriteString("Create your on-chain homepage in under 90 seconds using Adena — no CLI or AI agent needed.\n\n")
 
 	// Step 1
-	b.WriteString("### Step 1 — Claim your page\n\n")
-	b.WriteString("Leave `handle` blank for an instant address alias, or enter your registered Gno username.\n\n")
+	b.WriteString("### Step 1 — Claim your primary page (or create a sub-page)\n\n")
+	b.WriteString("Leave `handle` blank for an instant address alias, or enter your registered Gno username. Already have a page? Create up to " + strconv.Itoa(MaxPagesPerOwner) + " pages (project hubs, events, communities, campaigns).\n\n")
 	b.WriteString(gnoButton(txlink.NewLink("Claim").URL(), "Claim your page", "tip"))
+	b.WriteByte(' ')
+	b.WriteString(gnoButton(txlink.NewLink("CreatePage").URL(), "+ Create sub-page", "outline"))
 	b.WriteString("\n\n")
 
 	// Step 2
@@ -75,21 +77,21 @@ func renderEdit(handle string) string {
 	b.WriteString("# 🛠️ Edit: ")
 	b.WriteString(croftkit.SanitizeInline(page.Handle))
 	b.WriteString("\n\n")
-	b.WriteString("_Owner: `" + page.Owner.String() + "` · All actions below require the owner's signature on-chain._\n\n")
+	b.WriteString("_Owner: `" + page.Owner.String() + "` · Content edits require owner or editor signature; visibility, editors & transfer are strictly owner-only._\n\n")
 
 	// Title & theme controls
 	b.WriteString("## Title & theme\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("SetTitle").URL(), "Set title", "outline"))
+	b.WriteString(gnoButton(txlink.NewLink("SetTitleFor").AddArgs("handle", page.Handle).URL(), "Set title", "outline"))
 	for _, theme := range croftkit.AllThemes() {
-		u := txlink.NewLink("SetTheme").AddArgs("theme", theme).URL()
+		u := txlink.NewLink("SetThemeFor").AddArgs("handle", page.Handle, "theme", theme).URL()
 		b.WriteByte(' ')
 		b.WriteString(gnoButton(u, croftkit.ThemeLabel(theme), "outline"))
 	}
 	b.WriteByte(' ')
 	if page.Hidden {
-		b.WriteString(gnoButton(txlink.NewLink("SetHidden").AddArgs("hidden", "false").URL(), "Republish page", "tip"))
+		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "false").URL(), "Republish page", "tip"))
 	} else {
-		b.WriteString(gnoButton(txlink.NewLink("SetHidden").AddArgs("hidden", "true").URL(), "Unpublish page", "caution outline"))
+		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "true").URL(), "Unpublish page", "caution outline"))
 	}
 	b.WriteString("\n\n")
 
@@ -106,16 +108,16 @@ func renderEdit(handle string) string {
 			}
 			b.WriteString(" ")
 			if i > 0 {
-				upURL := txlink.NewLink("MoveSlot").AddArgs("index", idxStr, "dir", "-1").URL()
+				upURL := txlink.NewLink("MoveSlotFor").AddArgs("handle", page.Handle, "index", idxStr, "dir", "-1").URL()
 				b.WriteString(gnoButton(upURL, "↑", "outline"))
 				b.WriteByte(' ')
 			}
 			if i < len(page.Slots)-1 {
-				dnURL := txlink.NewLink("MoveSlot").AddArgs("index", idxStr, "dir", "1").URL()
+				dnURL := txlink.NewLink("MoveSlotFor").AddArgs("handle", page.Handle, "index", idxStr, "dir", "1").URL()
 				b.WriteString(gnoButton(dnURL, "↓", "outline"))
 				b.WriteByte(' ')
 			}
-			rmURL := txlink.NewLink("RemoveSlot").AddArgs("index", idxStr).URL()
+			rmURL := txlink.NewLink("RemoveSlotFor").AddArgs("handle", page.Handle, "index", idxStr).URL()
 			b.WriteString(gnoButton(rmURL, "Remove", "caution outline"))
 			b.WriteByte('\n')
 		}
@@ -123,9 +125,33 @@ func renderEdit(handle string) string {
 	}
 
 	b.WriteString("## Add a widget\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("AddSlot").URL(), "+ Add slot", "tip"))
+	b.WriteString(gnoButton(txlink.NewLink("AddSlotFor").AddArgs("handle", page.Handle).URL(), "+ Add slot", "tip"))
 	b.WriteByte(' ')
-	b.WriteString(gnoButton(txlink.NewLink("ApplyCroftfile").URL(), "Apply Croftfile", "outline"))
+	b.WriteString(gnoButton(txlink.NewLink("ApplyCroftfileFor").AddArgs("handle", page.Handle).URL(), "Apply Croftfile", "outline"))
+	b.WriteString("\n\n")
+
+	// Editors & Ownership Transfer (owner-only)
+	b.WriteString("## Editors & ownership\n\n")
+	if page.Editors.Size() == 0 {
+		b.WriteString("_No co-editors._\n\n")
+	} else {
+		b.WriteString("**Editors:**\n")
+		page.Editors.Iterate("", "", func(key string, _ any) bool {
+			b.WriteString("- `" + key + "` ")
+			rmEd := txlink.NewLink("RemoveEditor").AddArgs("handle", page.Handle, "editor", key).URL()
+			b.WriteString(gnoButton(rmEd, "Revoke", "caution outline"))
+			b.WriteByte('\n')
+			return false
+		})
+		b.WriteByte('\n')
+	}
+	b.WriteString(gnoButton(txlink.NewLink("AddEditor").AddArgs("handle", page.Handle).URL(), "+ Add editor", "outline"))
+	b.WriteByte(' ')
+	b.WriteString(gnoButton(txlink.NewLink("OfferTransfer").AddArgs("handle", page.Handle).URL(), "Offer ownership transfer", "outline"))
+	if page.PendingOwner != "" {
+		b.WriteString("\n\n_Pending transfer to `" + page.PendingOwner.String() + "`._ ")
+		b.WriteString(gnoButton(txlink.NewLink("AcceptTransfer").AddArgs("handle", page.Handle).URL(), "Accept transfer", "tip"))
+	}
 	b.WriteString("\n\n---\n")
 	b.WriteString("[View page](" + relativeRealmPath + ":" + page.Handle + ") · [Croftfile](" + relativeRealmPath + ":source:" + page.Handle + ") · [Widget catalog](" + relativeRealmPath + ":catalog)\n")
 	return b.String()

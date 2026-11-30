@@ -57,24 +57,39 @@ func Stats() (tips int, tippers int, volumeUgnot int64) {
 	return totalTips, uniqueTippers.Size(), totalVolumeUgnot
 }
 
-// Tip forwards the attached ugnot coins directly to owner in the same
-// transaction and records the tip metadata.
-//
-// Security (V6 / FL-003): pairs runtime.AssertOriginCall() with
-// cur.Previous().IsUserCall() before reading unsafe.OriginSend(), and
-// forwards with BankerTypeOriginSend (message-pinned, unpersistable).
+// Tip forwards the attached ugnot coins directly to owner's default jar (pageID == "").
 func Tip(cur realm, owner address, note string) {
 	runtime.AssertOriginCall()
 	if !cur.Previous().IsUserCall() {
 		panic("user EOA call required; realm callers are rejected")
 	}
-	tipper := cur.Previous().Address()
+	tipPage(cur, cur.Previous().Address(), owner, "", note)
+}
 
+// TipPage forwards the attached ugnot coins directly to owner in the same
+// transaction and records the tip metadata scoped to (owner, pageID).
+//
+// Security (V6 / FL-003 / FL-009): pairs runtime.AssertOriginCall() directly in
+// the exported crossing entrypoint with cur.Previous().IsUserCall() before
+// reading unsafe.OriginSend(), and forwards 100% immediately so the realm
+// retains 0 balance.
+func TipPage(cur realm, owner address, pageID, note string) {
+	runtime.AssertOriginCall()
+	if !cur.Previous().IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	tipPage(cur, cur.Previous().Address(), owner, pageID, note)
+}
+
+func tipPage(cur realm, tipper, owner address, pageID, note string) {
 	if !owner.IsValid() {
 		panic("invalid owner address")
 	}
 	if tipper == owner {
 		panic("owner cannot tip themselves")
+	}
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
 	}
 
 	n := strings.TrimSpace(note)
@@ -100,7 +115,7 @@ func Tip(cur realm, owner address, note string) {
 	b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
 	b.SendCoins(cur.Address(), owner, sent)
 
-	j := getOrCreateJar(owner)
+	j := getOrCreateJar(owner, pageID)
 	j.totalUgnot += amt
 	j.count++
 	prev := int64(0)
@@ -124,26 +139,37 @@ func Tip(cur realm, owner address, note string) {
 	uniqueTippers.Set(tipper.String(), true)
 }
 
-// TotalReceived returns the total ugnot forwarded to owner through this tipjar.
+// TotalReceived returns the total ugnot forwarded to owner's default jar.
 func TotalReceived(owner address) int64 {
-	j := getJar(owner)
+	return TotalReceivedPage(owner, "")
+}
+
+// TotalReceivedPage returns the total ugnot forwarded to (owner, pageID).
+func TotalReceivedPage(owner address, pageID string) int64 {
+	j := getJar(owner, pageID)
 	if j == nil {
 		return 0
 	}
 	return j.totalUgnot
 }
 
-// Render renders a standalone view of owner's tip jar at /r/.../tipjar/v0:<owner>.
+// Render renders a standalone view of owner's tip jar at /r/.../tipjar/v0:<owner>[/<pageID>].
 func Render(path string) string {
 	p := strings.TrimSpace(path)
 	if p == "" {
 		return "# Croft Tip Jar\n\nNon-custodial GNOT tip jar — every tip is forwarded directly to the page owner in the same transaction."
 	}
-	owner := address(p)
+	ownerStr := p
+	pageID := ""
+	if idx := strings.IndexByte(p, '/'); idx >= 0 {
+		ownerStr = p[:idx]
+		pageID = p[idx+1:]
+	}
+	owner := address(ownerStr)
 	if !owner.IsValid() {
 		return "# Invalid address\n\n`" + croftkit.SanitizeInline(p) + "` is not a valid Gno address."
 	}
-	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner})
+	return (adapter{}).Render(croftkit.RenderCtx{Owner: owner, PageID: pageID})
 }
 
 // Widget returns the croftkit.Widget adapter for registration in the host realm
@@ -175,14 +201,23 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	sb.WriteString("### Tip Jar\n\n")
 
 	// Preset tip buttons with .send attached via txlink.SetSend.
+	pid := strings.TrimSpace(ctx.PageID)
 	for i, amt := range presets {
 		if i > 0 {
 			sb.WriteByte(' ')
 		}
-		url := txlink.Realm(realmPath).NewLink("Tip").
-			AddArgs("owner", ctx.Owner.String()).
-			SetSend(strconv.FormatInt(amt, 10) + "ugnot").
-			URL()
+		var url string
+		if pid == "" {
+			url = txlink.Realm(realmPath).NewLink("Tip").
+				AddArgs("owner", ctx.Owner.String()).
+				SetSend(strconv.FormatInt(amt, 10) + "ugnot").
+				URL()
+		} else {
+			url = txlink.Realm(realmPath).NewLink("TipPage").
+				AddArgs("owner", ctx.Owner.String(), "pageID", pid).
+				SetSend(strconv.FormatInt(amt, 10) + "ugnot").
+				URL()
+		}
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(url)
 		sb.WriteString(`" label="⚡ Tip `)
@@ -191,7 +226,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	}
 	sb.WriteString("\n\n")
 
-	j := getJar(ctx.Owner)
+	j := getJar(ctx.Owner, ctx.PageID)
 	if j == nil || j.count == 0 {
 		sb.WriteString("_No tips yet. Tips are forwarded 100% directly to the page owner (non-custodial)._\n")
 		return sb.String()
@@ -261,20 +296,20 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 
 // --- Internal helpers ---
 
-func getJar(owner address) *jar {
-	v := jars.Get(owner.String())
+func getJar(owner address, pageID string) *jar {
+	v := jars.Get(croftkit.ScopeKey(owner, pageID))
 	if v == nil {
 		return nil
 	}
 	return v.(*jar)
 }
 
-func getOrCreateJar(owner address) *jar {
-	if j := getJar(owner); j != nil {
+func getOrCreateJar(owner address, pageID string) *jar {
+	if j := getJar(owner, pageID); j != nil {
 		return j
 	}
 	j := &jar{}
-	jars.Set(owner.String(), j)
+	jars.Set(croftkit.ScopeKey(owner, pageID), j)
 	return j
 }
 
