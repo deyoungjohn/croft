@@ -48,11 +48,13 @@ type TipRecord struct {
 }
 
 type jar struct {
-	totalUgnot    int64
-	count         int
-	privateCount  int
-	byTipper      avl.Tree // public tipper address string -> int64 total ugnot
-	recent        []TipRecord
+	totalUgnot   int64
+	capUgnot     int64 // optional on-chain hard cap (0 = uncapped)
+	closed       bool  // optional owner manual close
+	count        int
+	privateCount int
+	byTipper     avl.Tree // public tipper address string -> int64 total ugnot
+	recent       []TipRecord
 }
 
 var (
@@ -102,6 +104,36 @@ func TipPrivate(cur realm, owner address, pageID, note string) {
 	tipPage(cur, cur.Previous().Address(), owner, pageID, note, true)
 }
 
+// SetGoalCap sets an on-chain hard funding cap (in ugnot) on the caller's
+// pageID so contributions that exceed the target are rejected on-chain (0 removes cap).
+func SetGoalCap(cur realm, pageID string, capUgnot int64) {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
+	if capUgnot < 0 || capUgnot > MaxGoalUgnot {
+		panic("capUgnot out of range")
+	}
+	j := getOrCreateJar(caller.Address(), pageID)
+	j.capUgnot = capUgnot
+}
+
+// SetClosed manually closes or reopens contributions on the caller's pageID.
+func SetClosed(cur realm, pageID string, closed bool) {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
+	j := getOrCreateJar(caller.Address(), pageID)
+	j.closed = closed
+}
+
 func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bool) {
 	if !owner.IsValid() {
 		panic("invalid owner address")
@@ -130,6 +162,22 @@ func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bo
 	amt := sent[0].Amount
 	if amt < MinTipUgnot {
 		panic("minimum tip is 0.1 GNOT (100000ugnot)")
+	}
+
+	// Enforce on-chain campaign close & hard cap before forwarding funds.
+	if existing := getJar(owner, pageID); existing != nil {
+		if existing.closed {
+			panic("campaign is closed")
+		}
+		if existing.capUgnot > 0 {
+			if existing.totalUgnot >= existing.capUgnot {
+				panic("campaign goal already reached")
+			}
+			if existing.totalUgnot+amt > existing.capUgnot {
+				rem := existing.capUgnot - existing.totalUgnot
+				panic("contribution exceeds remaining campaign goal (" + formatGnot(rem) + " GNOT left)")
+			}
+		}
 	}
 
 	// Non-custodial immediate forward: realm keeps 0 balance.
@@ -279,29 +327,37 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 
 		sb.WriteString("<gno-columns-sep />\n\n")
 		sb.WriteString("<gno-frame>\n\n")
-		sb.WriteString("### Fuel the Change\n\n")
-		for _, amt := range parsed.Presets {
-			url := buildTipURL(ctx.Owner, pid, amt)
+		isClosed := j != nil && j.closed
+		isGoalReached := raised >= parsed.GoalUgnot || (j != nil && j.capUgnot > 0 && raised >= j.capUgnot)
+		if isClosed || isGoalReached {
+			sb.WriteString("### 🎉 Campaign Funded!\n\n")
+			sb.WriteString("This campaign has reached its target and is no longer accepting contributions.\n\n")
+			sb.WriteString("_🔒 100% Non-Custodial · All funds forwarded directly to owner._\n\n")
+		} else {
+			sb.WriteString("### Fuel the Change\n\n")
+			for _, amt := range parsed.Presets {
+				url := buildTipURL(ctx.Owner, pid, amt)
+				sb.WriteString(`<gno-button href="`)
+				sb.WriteString(url)
+				sb.WriteString(`" label="⚡ Fund `)
+				sb.WriteString(formatGnot(amt))
+				sb.WriteString(` GNOT" variant="`)
+				sb.WriteString(btnVariant)
+				sb.WriteString(`" />` + "\n\n")
+			}
+			customURL := buildTipURL(ctx.Owner, pid, 1*ugnotPerGnot)
+			privURL := txlink.Realm(realmPath).NewLink("TipPrivate").
+				AddArgs("owner", ctx.Owner.String(), "pageID", pid).
+				SetSend("1000000ugnot").
+				URL()
 			sb.WriteString(`<gno-button href="`)
-			sb.WriteString(url)
-			sb.WriteString(`" label="⚡ Fund `)
-			sb.WriteString(formatGnot(amt))
-			sb.WriteString(` GNOT" variant="`)
-			sb.WriteString(btnVariant)
-			sb.WriteString(`" />` + "\n\n")
+			sb.WriteString(customURL)
+			sb.WriteString(`" label="Custom Amount" variant="outline" /> `)
+			sb.WriteString(`<gno-button href="`)
+			sb.WriteString(privURL)
+			sb.WriteString(`" label="🕵️ Fund Privately" variant="outline" />`)
+			sb.WriteString("\n\n_Tip: Gno amounts use `ugnot` (`1000000ugnot` = 1 GNOT). 🔒 100% Non-Custodial._\n\n")
 		}
-		customURL := buildTipURL(ctx.Owner, pid, 1*ugnotPerGnot)
-		privURL := txlink.Realm(realmPath).NewLink("TipPrivate").
-			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
-			SetSend("1000000ugnot").
-			URL()
-		sb.WriteString(`<gno-button href="`)
-		sb.WriteString(customURL)
-		sb.WriteString(`" label="Custom Amount (edit ugnot)" variant="outline" /> `)
-		sb.WriteString(`<gno-button href="`)
-		sb.WriteString(privURL)
-		sb.WriteString(`" label="🕵️ Fund Privately" variant="outline" />`)
-		sb.WriteString("\n\n_Tip: Gno amounts use `ugnot` (`1000000ugnot` = 1 GNOT). 🔒 100% Non-Custodial._\n\n")
 		sb.WriteString("</gno-frame>\n\n")
 		sb.WriteString("</gno-columns>\n\n")
 	} else {

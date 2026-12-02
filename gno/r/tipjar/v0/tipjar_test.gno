@@ -215,4 +215,28 @@ func TestTipjarFundingGoalModeT16(cur realm, t *testing.T) {
 	if strings.Contains(out, "/r/x$help") {
 		t.Fatalf("T16: forged $help in goal label survived:\n%s", out)
 	}
+
+	// Hard cap rejects overfunding on-chain and hides fund buttons once reached.
+	testing.SetRealm(testing.NewUserRealm(owner))
+	SetGoalCap(cross(cur), "alice/campaign", 10_000_000)
+
+	// Trying to send 6 GNOT when only 5 GNOT remain must abort.
+	testing.IssueCoins(realmAddr, chain.Coins{chain.NewCoin("ugnot", 6_000_000)})
+	testing.SetRealm(testing.NewUserRealm(backer))
+	testing.SetOriginSend(chain.Coins{chain.NewCoin("ugnot", 6_000_000)})
+	assertAborts(t, "overfunding rejected", func() {
+		TipPage(cross(cur), owner, "alice/campaign", "Too much")
+	})
+
+	// Sending the exact remaining 5 GNOT succeeds and closes funding UI.
+	testing.SetOriginSend(chain.Coins{chain.NewCoin("ugnot", 5_000_000)})
+	TipPage(cross(cur), owner, "alice/campaign", "Final 5 GNOT")
+	doneOut := w.Render(croftkit.RenderCtx{
+		Owner:  owner,
+		PageID: "alice/campaign",
+		Cfg:    "amounts=1,5 ; goal=10 ; label=Docs",
+	})
+	if !strings.Contains(doneOut, "Campaign Funded!") || strings.Contains(doneOut, "⚡ Fund") {
+		t.Fatalf("funded campaign should show funded banner and hide buttons:\n%s", doneOut)
+	}
 }

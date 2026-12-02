@@ -381,7 +381,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			}
 			for i := start; i < len(p.Replies); i++ {
 				rep := p.Replies[i]
-				sb.WriteString("> ↳ **@")
+				sb.WriteString("> - **@")
 				sb.WriteString(shortAddr(rep.Author.String()))
 				sb.WriteString("**: ")
 				sb.WriteString(croftkit.SanitizeInline(rep.Msg))
