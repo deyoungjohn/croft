@@ -236,6 +236,25 @@ func TipCountPage(owner address, pageID string) int {
 	return j.count
 }
 
+// IsGoalReached reports whether the tipjar for (owner, pageID) has met its
+// configured cfg goal, its on-chain hard cap, or has been manually closed.
+func IsGoalReached(owner address, pageID, cfg string) bool {
+	j := getJar(owner, pageID)
+	if j == nil {
+		return false
+	}
+	if j.closed {
+		return true
+	}
+	if j.capUgnot > 0 && j.totalUgnot >= j.capUgnot {
+		return true
+	}
+	if parsed, err := parseConfig(cfg); err == nil && parsed.GoalUgnot > 0 && j.totalUgnot >= parsed.GoalUgnot {
+		return true
+	}
+	return false
+}
+
 // Render renders a standalone view of owner's tip jar at /r/.../tipjar/v0:<owner>[/<pageID>].
 func Render(path string) string {
 	p := strings.TrimSpace(path)
@@ -375,6 +394,13 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString(btnVariant)
 			sb.WriteString(`" />`)
 		}
+		privURL := txlink.Realm(realmPath).NewLink("TipPrivate").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
+			SetSend("1000000ugnot").
+			URL()
+		sb.WriteString(` <gno-button href="`)
+		sb.WriteString(privURL)
+		sb.WriteString(`" label="🕵️ Tip Privately" variant="outline" />`)
 		sb.WriteString("\n\n")
 	}
 

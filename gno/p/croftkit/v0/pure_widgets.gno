@@ -370,8 +370,16 @@ func (RoadmapWidget) Render(ctx RenderCtx) string {
 	var b strings.Builder
 	b.WriteString("### Roadmap\n\n")
 	for _, it := range items {
+		st := it.Status
+		if st == "goal" {
+			if ctx.GoalReached {
+				st = "done"
+			} else {
+				st = "active"
+			}
+		}
 		icon := "🗓️"
-		switch it.Status {
+		switch st {
 		case "done":
 			icon = "✅"
 		case "active":
@@ -380,7 +388,7 @@ func (RoadmapWidget) Render(ctx RenderCtx) string {
 		b.WriteString("- ")
 		b.WriteString(icon)
 		b.WriteString(" **")
-		b.WriteString(it.Status)
+		b.WriteString(st)
 		b.WriteString(":** ")
 		b.WriteString(SanitizeInline(it.Label))
 		b.WriteByte('\n')
@@ -417,8 +425,8 @@ func parseRoadmapCfg(cfg string) ([]roadmapItem, error) {
 				return nil, errors.New("invalid roadmap status prefix; use [done], [active], or [planned]")
 			}
 			st := strings.ToLower(strings.TrimSpace(p[1:closeIdx]))
-			if st != "done" && st != "active" && st != "planned" {
-				return nil, errors.New("unknown roadmap status '" + st + "' (allowed: done, active, planned)")
+			if st != "done" && st != "active" && st != "planned" && st != "goal" {
+				return nil, errors.New("unknown roadmap status '" + st + "' (allowed: done, active, planned, goal)")
 			}
 			status = st
 			label = strings.TrimSpace(p[closeIdx+1:])

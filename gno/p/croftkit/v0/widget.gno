@@ -64,6 +64,7 @@ type RenderCtx struct {
 	Theme       string  // page theme name (ember | oak | moss)
 	ButtonStyle string  // filled | outline
 	CardStyle   string  // cards | compact
+	GoalReached bool    // true when a page's campaign/tipjar funding goal has been met
 	PagePath    string  // e.g. "gno.land/r/nym-croft001/croft/v0:alice"
 }
 

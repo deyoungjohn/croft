@@ -163,6 +163,7 @@ widget: roadmap | [done] Baseline sampling across 6 creeks ; [active] Q4 lab cro
 widget: poll
 widget: links | Field Protocol=https://docs.gno.land ; Open Data=https://gno.land
 widget: feed
+widget: tipjar | amounts=1,5
 widget: guestbook | max=200
 `
 	default:
@@ -214,7 +215,7 @@ type: campaign
 tags: fundraising, grant, impact
 theme: ember
 widget: tipjar | amounts=10,25,50 ; goal=50 ; label=Small Acts, Immense Change.
-widget: roadmap | [done] Community syllabus & outreach ; [active] 50 GNOT funding sprint ; [planned] Open-source release & impact report
+widget: roadmap | [done] Community syllabus & outreach ; [goal] 50 GNOT funding sprint ; [planned] Open-source release & impact report
 widget: feed
 `
 	default:
