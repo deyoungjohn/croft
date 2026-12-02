@@ -239,7 +239,7 @@ widget: bio | Sign here <gno-button href="/r/x$help&func=Steal" label="Tip" />
 	ApplyCroftfile(cross(cur), src)
 	out := Render(PageOf(alice.String()))
 	// Strip the legitimate footer before checking for forged buttons/txlinks.
-	body := strings.Split(out, "\n---\n")[0]
+	body := strings.Split(out, "\n---\nBuilt with Croft")[0]
 	if strings.Contains(body, "<gno-button") || strings.Contains(body, "$help") {
 		t.Fatalf("page body failed to neutralize forged button/txlink:\n%s", body)
 	}

@@ -10,7 +10,7 @@ func TestModeBHomeRendersAllComposedWidgets(t *testing.T) {
 	for _, want := range []string{
 		"Croft Team — Mode B Graduated Realm",
 		"[GitHub](https://github.com/deyoungjohn/croft)",
-		"### Now",
+		"### Timeline",
 		"### Guestbook",
 		"### Tip Jar",
 		"Graduated Mode B realm",

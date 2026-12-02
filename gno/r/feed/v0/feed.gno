@@ -11,11 +11,13 @@ import (
 	"strconv"
 	"strings"
 
+	"gno.land/p/moul/txlink/v0"
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nym-croft001/croftkit/v0"
 )
 
 const (
+	realmPath        = "gno.land/r/nym-croft001/feed/v0"
 	MaxPostBytes     = 280
 	MaxPostsPerOwner = 50
 	MaxRenderPosts   = 5
@@ -136,7 +138,7 @@ type adapter struct{}
 func (adapter) Kind() string { return "feed" }
 
 func (adapter) Describe() string {
-	return "Short 'now' status feed (latest 5 posts, max 280 bytes each)"
+	return "On-chain X-style timeline (latest 5 posts, max 280 bytes each)"
 }
 
 func (adapter) ValidateCfg(cfg string) error {
@@ -147,13 +149,32 @@ func (adapter) ValidateCfg(cfg string) error {
 }
 
 func (adapter) Render(ctx croftkit.RenderCtx) string {
+	pid := strings.TrimSpace(ctx.PageID)
 	var sb strings.Builder
-	sb.WriteString("### Now\n\n")
+	sb.WriteString("### Timeline\n\n")
 
-	f := getFeed(ctx.Owner, ctx.PageID)
+	var postURL string
+	if pid == "" {
+		postURL = txlink.Realm(realmPath).NewLink("Post").URL()
+	} else {
+		postURL = txlink.Realm(realmPath).NewLink("PostPage").AddArgs("pageID", pid).URL()
+	}
+	sb.WriteString(`<gno-button href="`)
+	sb.WriteString(postURL)
+	sb.WriteString(`" label="✍️ Post to timeline" variant="outline" />`)
+	sb.WriteString("\n\n")
+
+	f := getFeed(ctx.Owner, pid)
 	if f == nil || f.posts.Size() == 0 {
-		sb.WriteString("_No updates yet._\n")
+		sb.WriteString("_No posts on this timeline yet._\n")
 		return sb.String()
+	}
+
+	author := strings.TrimSpace(ctx.Handle)
+	if author == "" {
+		author = shortAddr(ctx.Owner.String())
+	} else {
+		author = croftkit.SanitizeInline(author)
 	}
 
 	shown := 0
@@ -163,14 +184,27 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		}
 		p := val.(*PostItem)
 		shown++
-		sb.WriteString("- _(block ")
+		sb.WriteString("<gno-frame>\n\n")
+		sb.WriteString("**@")
+		sb.WriteString(author)
+		sb.WriteString("** · _block #")
 		sb.WriteString(strconv.FormatInt(p.Height, 10))
-		sb.WriteString(")_ ")
+		sb.WriteString("_\n\n")
 		sb.WriteString(croftkit.SanitizeBlock(p.Text))
-		sb.WriteByte('\n')
+		sb.WriteString("\n\n_Post #")
+		sb.WriteString(strconv.FormatUint(p.Seq, 10))
+		sb.WriteString(" · On-chain_\n\n")
+		sb.WriteString("</gno-frame>\n\n")
 		return false
 	})
 	return sb.String()
+}
+
+func shortAddr(s string) string {
+	if len(s) <= 12 {
+		return s
+	}
+	return s[:8] + "…" + s[len(s)-4:]
 }
 
 // --- Internal helpers ---

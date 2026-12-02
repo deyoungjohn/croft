@@ -65,9 +65,12 @@ func TestFeedSecurityAndLimits(cur realm, t *testing.T) {
 
 	// Forged button escaped (T3)
 	Post(cross(cur), `Hello <gno-button href="/r/evil$help" label="Pwn" />`)
-	out := Widget().Render(croftkit.RenderCtx{Owner: alice})
-	if strings.Contains(out, "<gno-button") || strings.Contains(out, "$help") {
+	out := Widget().Render(croftkit.RenderCtx{Owner: alice, Handle: "alice"})
+	if strings.Contains(out, `<gno-button href="/r/evil`) || strings.Contains(out, "/r/evil$help") {
 		t.Fatalf("forged button survived in feed render:\n%s", out)
+	}
+	if !strings.Contains(out, "### Timeline") || !strings.Contains(out, "<gno-frame>") || !strings.Contains(out, "**@alice**") {
+		t.Fatalf("expected X-style Timeline cards in feed render:\n%s", out)
 	}
 }
 

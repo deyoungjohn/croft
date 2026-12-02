@@ -146,9 +146,14 @@ func renderPage(handle string) string {
 	}
 
 	pagePath := realmPath + ":" + page.Handle
+	renderedSlots := 0
 	for _, slot := range page.Slots {
 		entry := getActiveKind(slot.Kind)
 		if entry == nil {
+			if renderedSlots > 0 {
+				b.WriteString("---\n\n")
+			}
+			renderedSlots++
 			b.WriteString("> ⚠️ Widget unavailable (`")
 			b.WriteString(croftkit.SanitizeInline(slot.Kind))
 			b.WriteString("`)\n\n")
@@ -165,6 +170,10 @@ func renderPage(handle string) string {
 		raw := entry.W.Render(ctx)
 		out := croftkit.SanitizeForTier(raw, entry.Tier, entry.Source)
 		if out != "" {
+			if renderedSlots > 0 {
+				b.WriteString("---\n\n")
+			}
+			renderedSlots++
 			b.WriteString(out)
 			if !strings.HasSuffix(out, "\n") {
 				b.WriteByte('\n')
