@@ -8,12 +8,13 @@ import (
 
 // Page types supported by Croft (DEC-006).
 const (
-	PageTypePersonal  = "personal"
+	PageTypePortfolio = "portfolio"
+	PageTypePersonal  = "portfolio" // alias kept for backward compatibility
 	PageTypeProject   = "project"
 	PageTypeEvent     = "event"
 	PageTypeCommunity = "community"
 	PageTypeCampaign  = "campaign"
-	DefaultPageType   = PageTypePersonal
+	DefaultPageType   = PageTypePortfolio
 
 	MaxTags     = 5
 	MaxTagChars = 24
@@ -22,7 +23,7 @@ const (
 // AllPageTypes returns the supported page types in canonical display order.
 func AllPageTypes() []string {
 	return []string{
-		PageTypePersonal,
+		PageTypePortfolio,
 		PageTypeProject,
 		PageTypeEvent,
 		PageTypeCommunity,
@@ -30,10 +31,19 @@ func AllPageTypes() []string {
 	}
 }
 
+// NormalizePageType maps legacy aliases (e.g. "personal") to their canonical type.
+func NormalizePageType(t string) string {
+	s := strings.ToLower(strings.TrimSpace(t))
+	if s == "personal" {
+		return PageTypePortfolio
+	}
+	return s
+}
+
 // IsValidPageType reports whether t is a recognized Croft page type.
 func IsValidPageType(t string) bool {
-	switch t {
-	case PageTypePersonal, PageTypeProject, PageTypeEvent, PageTypeCommunity, PageTypeCampaign:
+	switch NormalizePageType(t) {
+	case PageTypePortfolio, PageTypeProject, PageTypeEvent, PageTypeCommunity, PageTypeCampaign:
 		return true
 	default:
 		return false
@@ -42,7 +52,7 @@ func IsValidPageType(t string) bool {
 
 // PageTypeLabel returns the icon + human label for a page type.
 func PageTypeLabel(t string) string {
-	switch t {
+	switch NormalizePageType(t) {
 	case PageTypeProject:
 		return "🚀 Project"
 	case PageTypeEvent:
@@ -52,7 +62,7 @@ func PageTypeLabel(t string) string {
 	case PageTypeCampaign:
 		return "🎯 Campaign"
 	default:
-		return "👤 Personal"
+		return "💼 Portfolio"
 	}
 }
 
@@ -156,12 +166,15 @@ widget: feed
 widget: guestbook | max=200
 `
 	default:
-		return `title: My Croft Page
-type: personal
-tags: gno, builder
+		return `title: Alice — Product Designer & Gno Builder
+type: portfolio
+tags: gno, design, builder, portfolio
 theme: ember
-widget: bio | Building verifiable, zero-hosting apps on Gno.land.
-widget: links | GitHub=https://github.com/gnolang ; Gno.land=https://gno.land
+widget: hero | Hello! I'm Alice :: Product designer & Gno smart-contract builder based in Lagos. Crafting zero-hosting on-chain web experiences. :: Talk with me=https://github.com/deyoungjohn/croft :: 🟢 Available for work
+widget: experience | Lead Gno Builder @ Croft (2025 - Present) ; Senior Product Designer @ Studio (2022 - 2025) ; Frontend Engineer @ Web3 Labs (2020 - 2022) || Gnome Tavern Finalist (2026) ; 50+ Projects Shipped (6+ Years) ; 10+ Live Gno Realms (Onyx)
+widget: services | Gno Realm Architecture :: End-to-end Interrealm v2 realms with zero external hosting. ; Product & gnoweb Design :: Clean, scannable markdown UIs with interactive txlink flows.
+widget: showcase | Croft Platform=/r/nym-croft001/croft/v0 | live | Composable on-chain page platform with untrusted plugin sandboxing ; Croft Poll=/r/nym-croft001/poll/v0 | live | 1-address-1-vote on-chain signaling widget ; Croft RSVP=/r/nym-croft001/rsvp/v0 | live | Capacity-capped event seats with deposit-fair cancellation ; Mode B Home=/r/nym-croft001/home/v0 | live | Standalone realm composing Croft widgets directly
+widget: links | GitHub=https://github.com/deyoungjohn/croft ; Gno.land=https://gno.land
 widget: feed
 widget: guestbook | max=200
 widget: tipjar | amounts=1,5

@@ -40,8 +40,8 @@ func renderDirectory(sub string) string {
 	case strings.HasPrefix(s, "tag/"):
 		filterTag = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(s, "tag/")))
 		heading = "🏷️ Croft Directory — #" + croftkit.SanitizeInline(filterTag)
-	case croftkit.IsValidPageType(strings.ToLower(s)):
-		filterType = strings.ToLower(s)
+	case croftkit.IsValidPageType(s):
+		filterType = croftkit.NormalizePageType(s)
 		heading = "🧭 Croft Directory — " + croftkit.PageTypeLabel(filterType)
 	default:
 		return "# Directory filter not found\n\nUnknown directory filter `" + croftkit.SanitizeInline(s) + "`.\n\n[← Browse Directory](" + relativeRealmPath + ":dir)"
@@ -99,6 +99,7 @@ func renderDirectory(sub string) string {
 		list[j+1] = cur
 	}
 
+	b.WriteString("## Pages\n\n")
 	if len(list) == 0 {
 		b.WriteString("_No matching visible pages yet._\n\n")
 	} else {
@@ -143,7 +144,7 @@ func renderDirectory(sub string) string {
 	}
 
 	if tagCounts.Size() > 0 {
-		b.WriteString("**Tags:** ")
+		b.WriteString("## Tags\n\n")
 		first := true
 		tagCounts.Iterate("", "", func(key string, val any) bool {
 			if !first {
@@ -167,7 +168,7 @@ func renderDirNav(active string) string {
 	}{
 		{"", "All"},
 		{"active", "🔥 Most Active"},
-		{"personal", "👤 Personal"},
+		{"portfolio", "💼 Portfolios"},
 		{"project", "🚀 Projects"},
 		{"event", "📅 Events"},
 		{"community", "🏛️ Communities"},

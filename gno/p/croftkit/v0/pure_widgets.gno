@@ -16,86 +16,103 @@ const (
 
 // --- 1. HeroWidget ---
 
-// HeroWidget renders a framed hero banner with headline, optional subtitle,
-// and an optional validated https:// CTA link.
-// Config format: "Headline :: Subtitle [:: CTA Label=https://url]"
+// HeroWidget renders a two-column editorial hero split (using <gno-columns>)
+// with headline & optional status on the left, and subtitle + CTA on the right.
+// Config format: "Headline :: Subtitle [:: CTA Label=https://url [:: Status]]"
 type HeroWidget struct{}
 
 func (HeroWidget) Kind() string { return "hero" }
 
 func (HeroWidget) Describe() string {
-	return "Framed hero banner (Headline :: Subtitle [:: CTA=https://url])"
+	return "Two-column hero banner (Headline :: Subtitle [:: CTA=https://url [:: Status]])"
 }
 
 func (HeroWidget) ValidateCfg(cfg string) error {
-	_, _, _, _, _, err := parseHeroCfg(cfg)
+	_, _, _, _, _, _, err := parseHeroCfg(cfg)
 	return err
 }
 
 func (HeroWidget) Render(ctx RenderCtx) string {
-	headline, subtitle, ctaLabel, ctaURL, ctaDomain, err := parseHeroCfg(ctx.Cfg)
+	headline, subtitle, ctaLabel, ctaURL, ctaDomain, status, err := parseHeroCfg(ctx.Cfg)
 	if err != nil {
 		return "_Invalid hero configuration._"
 	}
 	var b strings.Builder
+	if subtitle != "" || ctaURL != "" {
+		b.WriteString("<gno-columns>\n\n")
+		b.WriteString("## ")
+		b.WriteString(SanitizeInline(headline))
+		b.WriteString("\n\n")
+		if status != "" {
+			b.WriteString("`")
+			b.WriteString(SanitizeInline(status))
+			b.WriteString("`\n\n")
+		}
+		b.WriteString("<gno-columns-sep />\n\n")
+		if subtitle != "" {
+			b.WriteString(SanitizeBlock(subtitle))
+			b.WriteString("\n\n")
+		}
+		if ctaURL != "" {
+			b.WriteString("👉 **[")
+			b.WriteString(SanitizeInline(ctaLabel))
+			b.WriteString("](")
+			b.WriteString(ctaURL)
+			b.WriteString(")** _(")
+			b.WriteString(ctaDomain)
+			b.WriteString(")_\n\n")
+		}
+		b.WriteString("</gno-columns>\n")
+		return b.String()
+	}
+
 	b.WriteString("<gno-frame>\n\n")
 	b.WriteString("## ")
 	b.WriteString(SanitizeInline(headline))
-	b.WriteString("\n\n")
-	if subtitle != "" {
-		b.WriteString(SanitizeBlock(subtitle))
-		b.WriteString("\n\n")
-	}
-	if ctaURL != "" {
-		b.WriteString("👉 **[")
-		b.WriteString(SanitizeInline(ctaLabel))
-		b.WriteString("](")
-		b.WriteString(ctaURL)
-		b.WriteString(")** _(")
-		b.WriteString(ctaDomain)
-		b.WriteString(")_\n\n")
-	}
-	b.WriteString("</gno-frame>\n")
+	b.WriteString("\n\n</gno-frame>\n")
 	return b.String()
 }
 
-func parseHeroCfg(cfg string) (headline, subtitle, ctaLabel, ctaURL, ctaDomain string, err error) {
+func parseHeroCfg(cfg string) (headline, subtitle, ctaLabel, ctaURL, ctaDomain, status string, err error) {
 	if len(cfg) > MaxSlotCfgBytes {
-		return "", "", "", "", "", errors.New("hero config exceeds max size")
+		return "", "", "", "", "", "", errors.New("hero config exceeds max size")
 	}
 	if err = CheckPrintableSingleLine(cfg); err != nil {
-		return "", "", "", "", "", errors.New("hero: " + err.Error())
+		return "", "", "", "", "", "", errors.New("hero: " + err.Error())
 	}
 	parts := strings.Split(strings.TrimSpace(cfg), "::")
 	if len(parts) == 0 || strings.TrimSpace(parts[0]) == "" {
-		return "", "", "", "", "", errors.New("hero requires a headline")
+		return "", "", "", "", "", "", errors.New("hero requires a headline")
 	}
-	if len(parts) > 3 {
-		return "", "", "", "", "", errors.New("hero accepts at most 3 '::' sections (Headline :: Subtitle :: CTA=https://url)")
+	if len(parts) > 4 {
+		return "", "", "", "", "", "", errors.New("hero accepts at most 4 '::' sections (Headline :: Subtitle :: CTA=https://url :: Status)")
 	}
 	headline = strings.TrimSpace(parts[0])
 	if len(parts) >= 2 {
 		subtitle = strings.TrimSpace(parts[1])
 	}
-	if len(parts) == 3 {
+	if len(parts) >= 3 {
 		cta := strings.TrimSpace(parts[2])
 		if cta != "" {
 			eq := strings.IndexByte(cta, '=')
 			if eq <= 0 {
-				return "", "", "", "", "", errors.New("hero CTA must be formatted as Label=https://url")
+				return "", "", "", "", "", "", errors.New("hero CTA must be formatted as Label=https://url")
 			}
 			ctaLabel = strings.TrimSpace(cta[:eq])
 			ctaURL = strings.TrimSpace(cta[eq+1:])
 			if ctaLabel == "" {
-				return "", "", "", "", "", errors.New("hero CTA label cannot be empty")
+				return "", "", "", "", "", "", errors.New("hero CTA label cannot be empty")
 			}
 			ctaDomain, err = ValidateHTTPSURL(ctaURL)
 			if err != nil {
-				return "", "", "", "", "", errors.New("hero CTA: " + err.Error())
+				return "", "", "", "", "", "", errors.New("hero CTA: " + err.Error())
 			}
 		}
 	}
-	return headline, subtitle, ctaLabel, ctaURL, ctaDomain, nil
+	if len(parts) == 4 {
+		status = strings.TrimSpace(parts[3])
+	}
+	return headline, subtitle, ctaLabel, ctaURL, ctaDomain, status, nil
 }
 
 // --- 2. ShowcaseWidget ---
@@ -129,28 +146,43 @@ func (ShowcaseWidget) Render(ctx RenderCtx) string {
 		return "_Invalid showcase configuration._"
 	}
 	var b strings.Builder
-	b.WriteString("### Showcase\n\n")
-	for _, it := range items {
-		b.WriteString("- **[")
-		b.WriteString(SanitizeInline(it.Title))
-		b.WriteString("](")
-		b.WriteString(it.URL)
-		b.WriteString(")**")
-		if it.Status != "" {
-			b.WriteString(" `")
-			b.WriteString(SanitizeInline(it.Status))
-			b.WriteString("`")
+	b.WriteString("### Selected Works\n\n")
+	// Render in a 2-column grid of <gno-frame> cards (matching editorial portfolio layout).
+	for i := 0; i < len(items); i += 2 {
+		if i+1 < len(items) {
+			b.WriteString("<gno-columns>\n\n")
+			writeShowcaseCard(&b, items[i])
+			b.WriteString("\n<gno-columns-sep />\n\n")
+			writeShowcaseCard(&b, items[i+1])
+			b.WriteString("\n</gno-columns>\n\n")
+		} else {
+			writeShowcaseCard(&b, items[i])
+			b.WriteByte('\n')
 		}
-		b.WriteString(" _(")
-		b.WriteString(it.Target)
-		b.WriteString(")_")
-		if it.Desc != "" {
-			b.WriteString(" — ")
-			b.WriteString(SanitizeInline(it.Desc))
-		}
-		b.WriteByte('\n')
 	}
 	return b.String()
+}
+
+func writeShowcaseCard(b *strings.Builder, it showcaseItem) {
+	b.WriteString("<gno-frame>\n\n")
+	b.WriteString("**")
+	b.WriteString(SanitizeInline(it.Title))
+	b.WriteString("**")
+	if it.Status != "" {
+		b.WriteString(" · `")
+		b.WriteString(SanitizeInline(it.Status))
+		b.WriteByte('`')
+	}
+	b.WriteString("\n\n")
+	if it.Desc != "" {
+		b.WriteString(SanitizeInline(it.Desc))
+		b.WriteString("\n\n")
+	}
+	b.WriteString("[View work →](")
+	b.WriteString(it.URL)
+	b.WriteString(") _(")
+	b.WriteString(it.Target)
+	b.WriteString(")_\n\n</gno-frame>\n")
 }
 
 func parseShowcaseCfg(cfg string) ([]showcaseItem, error) {
@@ -433,7 +465,7 @@ func (CalloutWidget) Render(ctx RenderCtx) string {
 	case "warning":
 		icon = "⚠️"
 	}
-	return "<gno-frame>\n\n" + icon + " " + SanitizeBlock(msg) + "\n\n</gno-frame>\n"
+	return "<gno-frame>\n\n" + icon + " " + SanitizeInline(msg) + "\n\n</gno-frame>\n"
 }
 
 func parseCalloutCfg(cfg string) (kind, msg string, err error) {
@@ -518,4 +550,180 @@ func parseCodeCfg(cfg string) (lang, body string, err error) {
 	}
 	body = strings.ReplaceAll(body, `\n`, "\n")
 	return lang, body, nil
+}
+
+// --- 7. ExperienceWidget (Two-Column Working Experience & Highlights) ---
+
+// ExperienceWidget renders a two-column portfolio resume section:
+// Left = Working Experience, Right = Awards & Recognition / Highlights.
+// Config format: "Role @ Org (Dates) ; Role 2 @ Org (Dates) [|| Award (Date) ; Stat (Detail)]"
+type ExperienceWidget struct{}
+
+func (ExperienceWidget) Kind() string { return "experience" }
+
+func (ExperienceWidget) Describe() string {
+	return "Two-column experience & recognition ('Role @ Org (Dates) ; ... || Award (Date) ; ...')"
+}
+
+func (ExperienceWidget) ValidateCfg(cfg string) error {
+	_, _, err := parseExperienceCfg(cfg)
+	return err
+}
+
+func (ExperienceWidget) Render(ctx RenderCtx) string {
+	left, right, err := parseExperienceCfg(ctx.Cfg)
+	if err != nil {
+		return "_Invalid experience configuration._"
+	}
+	var b strings.Builder
+	if len(right) > 0 {
+		b.WriteString("<gno-columns>\n\n")
+		b.WriteString("### Working Experience\n\n")
+		for _, item := range left {
+			b.WriteString("- ")
+			b.WriteString(formatResumeItem(item))
+			b.WriteByte('\n')
+		}
+		b.WriteString("\n<gno-columns-sep />\n\n")
+		b.WriteString("### Awards & Highlights\n\n")
+		for _, item := range right {
+			b.WriteString("- ")
+			b.WriteString(formatResumeItem(item))
+			b.WriteByte('\n')
+		}
+		b.WriteString("\n</gno-columns>\n")
+		return b.String()
+	}
+
+	b.WriteString("### Working Experience\n\n")
+	for _, item := range left {
+		b.WriteString("- ")
+		b.WriteString(formatResumeItem(item))
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+func formatResumeItem(raw string) string {
+	if open := strings.LastIndexByte(raw, '('); open > 0 && strings.HasSuffix(raw, ")") {
+		main := strings.TrimSpace(raw[:open])
+		meta := strings.TrimSpace(raw[open+1 : len(raw)-1])
+		return "**" + SanitizeInline(main) + "** — _" + SanitizeInline(meta) + "_"
+	}
+	return "**" + SanitizeInline(raw) + "**"
+}
+
+func parseExperienceCfg(cfg string) (left, right []string, err error) {
+	if len(cfg) > MaxSlotCfgBytes {
+		return nil, nil, errors.New("experience config exceeds max size")
+	}
+	if err = CheckPrintableSingleLine(cfg); err != nil {
+		return nil, nil, errors.New("experience: " + err.Error())
+	}
+	raw := strings.TrimSpace(cfg)
+	if raw == "" {
+		return nil, nil, errors.New("experience requires at least one entry")
+	}
+	cols := strings.Split(raw, "||")
+	if len(cols) > 2 {
+		return nil, nil, errors.New("experience accepts at most 2 columns separated by '||'")
+	}
+	for _, p := range strings.Split(cols[0], ";") {
+		s := strings.TrimSpace(p)
+		if s != "" {
+			left = append(left, s)
+		}
+	}
+	if len(cols) == 2 {
+		for _, p := range strings.Split(cols[1], ";") {
+			s := strings.TrimSpace(p)
+			if s != "" {
+				right = append(right, s)
+			}
+		}
+	}
+	if len(left) == 0 {
+		return nil, nil, errors.New("experience requires at least one entry in the first column")
+	}
+	if len(left) > 8 || len(right) > 8 {
+		return nil, nil, errors.New("experience supports at most 8 entries per column")
+	}
+	return left, right, nil
+}
+
+// --- 8. ServicesWidget ("I can help you with") ---
+
+type serviceItem struct {
+	Title string
+	Desc  string
+}
+
+// ServicesWidget renders a clean list of services / capabilities.
+// Config format: ';'-separated pairs: "Service Title :: Short description"
+type ServicesWidget struct{}
+
+func (ServicesWidget) Kind() string { return "services" }
+
+func (ServicesWidget) Describe() string {
+	return "Services / capabilities ('Title :: Description' separated by ';', max 6)"
+}
+
+func (ServicesWidget) ValidateCfg(cfg string) error {
+	_, err := parseServicesCfg(cfg)
+	return err
+}
+
+func (ServicesWidget) Render(ctx RenderCtx) string {
+	items, err := parseServicesCfg(ctx.Cfg)
+	if err != nil {
+		return "_Invalid services configuration._"
+	}
+	var b strings.Builder
+	b.WriteString("### I Can Help You With\n\n")
+	for _, it := range items {
+		b.WriteString("<gno-frame>\n\n**")
+		b.WriteString(SanitizeInline(it.Title))
+		b.WriteString("** — ")
+		b.WriteString(SanitizeInline(it.Desc))
+		b.WriteString("\n\n</gno-frame>\n\n")
+	}
+	return b.String()
+}
+
+func parseServicesCfg(cfg string) ([]serviceItem, error) {
+	if len(cfg) > MaxSlotCfgBytes {
+		return nil, errors.New("services config exceeds max size")
+	}
+	if err := CheckPrintableSingleLine(cfg); err != nil {
+		return nil, errors.New("services: " + err.Error())
+	}
+	raw := strings.TrimSpace(cfg)
+	if raw == "" {
+		return nil, errors.New("services requires at least one 'Title :: Description' entry")
+	}
+	parts := strings.Split(raw, ";")
+	items := make([]serviceItem, 0, len(parts))
+	for _, rp := range parts {
+		p := strings.TrimSpace(rp)
+		if p == "" {
+			continue
+		}
+		if len(items) >= 6 {
+			return nil, errors.New("services supports at most 6 entries")
+		}
+		sep := strings.Index(p, "::")
+		if sep <= 0 {
+			return nil, errors.New("each service must be formatted as 'Title :: Description'")
+		}
+		t := strings.TrimSpace(p[:sep])
+		d := strings.TrimSpace(p[sep+2:])
+		if t == "" || d == "" {
+			return nil, errors.New("service title and description cannot be empty")
+		}
+		items = append(items, serviceItem{Title: t, Desc: d})
+	}
+	if len(items) == 0 {
+		return nil, errors.New("services requires at least one 'Title :: Description' entry")
+	}
+	return items, nil
 }

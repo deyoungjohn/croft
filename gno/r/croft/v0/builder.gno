@@ -49,7 +49,9 @@ func renderBuild() string {
 	coreButtons := []struct {
 		kind, label, cfg string
 	}{
-		{"hero", "+ Hero", "My Page :: Built on Gno.land"},
+		{"hero", "+ Hero", "Hello! I'm Alice :: Builder on Gno.land :: Talk with me=https://gno.land :: Available"},
+		{"experience", "+ Experience", "Builder @ Croft (2025 - Present) || 50+ Projects Shipped (6+ Years)"},
+		{"services", "+ Services", "Gno Architecture :: End-to-end on-chain web apps."},
 		{"bio", "+ Bio", ""},
 		{"links", "+ Links", ""},
 		{"showcase", "+ Showcase", "My Realm=/r/nym-croft001/croft/v0 | live | On-chain package"},

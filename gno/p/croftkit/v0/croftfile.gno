@@ -89,9 +89,9 @@ func Parse(src string) (Spec, error) {
 				return Spec{}, lineErr(lineNum, "duplicate 'type' key")
 			}
 			seenType = true
-			t := strings.ToLower(val)
+			t := NormalizePageType(val)
 			if !IsValidPageType(t) {
-				return Spec{}, lineErr(lineNum, "unknown type '"+val+"' (allowed: personal, project, event, community, campaign)")
+				return Spec{}, lineErr(lineNum, "unknown type '"+val+"' (allowed: portfolio, project, event, community, campaign)")
 			}
 			spec.Type = t
 

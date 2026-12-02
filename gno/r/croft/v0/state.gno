@@ -67,6 +67,8 @@ func init() {
 	registerCoreWidget(croftkit.BioWidget{}, croftkitPkgPath)
 	registerCoreWidget(croftkit.LinksWidget{}, croftkitPkgPath)
 	registerCoreWidget(croftkit.HeroWidget{}, croftkitPkgPath)
+	registerCoreWidget(croftkit.ExperienceWidget{}, croftkitPkgPath)
+	registerCoreWidget(croftkit.ServicesWidget{}, croftkitPkgPath)
 	registerCoreWidget(croftkit.ShowcaseWidget{}, croftkitPkgPath)
 	registerCoreWidget(croftkit.RoadmapWidget{}, croftkitPkgPath)
 	registerCoreWidget(croftkit.FAQWidget{}, croftkitPkgPath)

@@ -125,4 +125,24 @@ func TestPureWidgetsHappyPathAndSecurity(t *testing.T) {
 	if !strings.Contains(codeOut, "```go") || !strings.Contains(codeOut, "// line 2") {
 		t.Errorf("code render unexpected:\n%s", codeOut)
 	}
+
+	// 7. Experience (two-column Working Experience || Awards & Highlights)
+	ew := ExperienceWidget{}
+	if err := ew.ValidateCfg("Lead Builder @ Croft (2025 - Present) ; Dev @ Gno (2023 - 2025) || Gnome Tavern Finalist (2026)"); err != nil {
+		t.Fatalf("experience valid cfg failed: %v", err)
+	}
+	eOut := ew.Render(ctx(`Builder @ Croft (2025) || Award <gno-button href="/r/x$help" /> (2026)`))
+	if !strings.Contains(eOut, "<gno-columns>") || !strings.Contains(eOut, "<gno-columns-sep />") || strings.Contains(eOut, "<gno-button") || strings.Contains(eOut, "$help") {
+		t.Errorf("experience render/sanitization unexpected:\n%s", eOut)
+	}
+
+	// 8. Services
+	svw := ServicesWidget{}
+	if err := svw.ValidateCfg("Realm Architecture :: Interrealm v2 design. ; Audits :: Security reviews."); err != nil {
+		t.Fatalf("services valid cfg failed: %v", err)
+	}
+	svOut := svw.Render(ctx(`Design :: Clean UI <gno-button href="/r/x$help" />`))
+	if !strings.Contains(svOut, "### I Can Help You With") || strings.Contains(svOut, "<gno-button") || strings.Contains(svOut, "$help") {
+		t.Errorf("services render/sanitization unexpected:\n%s", svOut)
+	}
 }

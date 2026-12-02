@@ -101,12 +101,12 @@ func applySpecToPage(page *Page, spec croftkit.Spec) {
 	page.Updated = runtime.ChainHeight()
 }
 
-// SetTypeFor updates the page type (personal | project | event | community | campaign)
+// SetTypeFor updates the page type (portfolio | project | event | community | campaign)
 // for a specific page (owner or editor).
 func SetTypeFor(cur realm, handle, pageType string) {
 	caller := requireUserCaller(cur)
 	page := requireEditablePage(caller, handle)
-	t := strings.ToLower(strings.TrimSpace(pageType))
+	t := croftkit.NormalizePageType(pageType)
 	if !croftkit.IsValidPageType(t) {
 		panic("unknown page type: " + t)
 	}

@@ -231,11 +231,11 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			voteURL := txlink.Realm(realmPath).NewLink("Vote").
 				AddArgs("owner", ctx.Owner.String(), "pageID", pid, "option", strconv.Itoa(i)).
 				URL()
-			label := "Vote: " + croftkit.EnforceBudget(croftkit.SanitizeInline(opt), 24)
+			label := "Vote: " + croftkit.EnforceBudget(safeButtonAttr(opt), 24)
 			sb.WriteString(`<gno-button href="`)
 			sb.WriteString(voteURL)
 			sb.WriteString(`" label="`)
-			sb.WriteString(strings.ReplaceAll(label, `"`, `'`))
+			sb.WriteString(label)
 			sb.WriteString(`" variant="outline" />`)
 		}
 		sb.WriteByte('\n')
@@ -310,4 +310,11 @@ func progressBar(pct int) string {
 	}
 	filled := pct / 10
 	return strings.Repeat("█", filled) + strings.Repeat("░", 10-filled)
+}
+
+func safeButtonAttr(s string) string {
+	r := strings.ReplaceAll(s, `"`, `'`)
+	r = strings.ReplaceAll(r, `<`, ``)
+	r = strings.ReplaceAll(r, `>`, ``)
+	return r
 }
