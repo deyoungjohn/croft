@@ -18,11 +18,13 @@ const (
 
 // Spec is the parsed representation of a Croftfile.
 type Spec struct {
-	Title string
-	Type  string   // personal | project | event | community | campaign
-	Tags  []string // optional discovery tags (<= MaxTags)
-	Theme string
-	Slots []Slot
+	Title       string
+	Type        string   // portfolio | project | event | community | campaign
+	Tags        []string // optional discovery tags (<= MaxTags)
+	Theme       string
+	ButtonStyle string // filled | outline
+	CardStyle   string // cards | compact
+	Slots       []Slot
 }
 
 // Slot represents one widget instance on a page.
@@ -54,6 +56,8 @@ func Parse(src string) (Spec, error) {
 	seenType := false
 	seenTags := false
 	seenTheme := false
+	seenButtons := false
+	seenCards := false
 
 	lines := strings.Split(normalized, "\n")
 	for idx, rawLine := range lines {
@@ -116,6 +120,28 @@ func Parse(src string) (Spec, error) {
 			}
 			spec.Theme = val
 
+		case "buttons":
+			if seenButtons {
+				return Spec{}, lineErr(lineNum, "duplicate 'buttons' key")
+			}
+			seenButtons = true
+			bs := strings.ToLower(val)
+			if !IsValidButtonStyle(bs) {
+				return Spec{}, lineErr(lineNum, "unknown buttons style '"+val+"' (allowed: filled, outline)")
+			}
+			spec.ButtonStyle = bs
+
+		case "cards":
+			if seenCards {
+				return Spec{}, lineErr(lineNum, "duplicate 'cards' key")
+			}
+			seenCards = true
+			cs := strings.ToLower(val)
+			if !IsValidCardStyle(cs) {
+				return Spec{}, lineErr(lineNum, "unknown cards style '"+val+"' (allowed: cards, compact)")
+			}
+			spec.CardStyle = cs
+
 		case "widget":
 			if len(spec.Slots) >= MaxSlots {
 				return Spec{}, lineErr(lineNum, "too many widgets (max "+strconv.Itoa(MaxSlots)+")")
@@ -127,7 +153,7 @@ func Parse(src string) (Spec, error) {
 			spec.Slots = append(spec.Slots, slot)
 
 		default:
-			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, widget)")
+			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, buttons, cards, widget)")
 		}
 	}
 
@@ -136,6 +162,12 @@ func Parse(src string) (Spec, error) {
 	}
 	if spec.Theme == "" {
 		spec.Theme = DefaultTheme
+	}
+	if spec.ButtonStyle == "" {
+		spec.ButtonStyle = DefaultButtonStyle
+	}
+	if spec.CardStyle == "" {
+		spec.CardStyle = DefaultCardStyle
 	}
 	return spec, nil
 }
@@ -166,6 +198,16 @@ func Format(s Spec) string {
 	b.WriteString("theme: ")
 	b.WriteString(theme)
 	b.WriteByte('\n')
+	if s.ButtonStyle != "" && s.ButtonStyle != DefaultButtonStyle {
+		b.WriteString("buttons: ")
+		b.WriteString(s.ButtonStyle)
+		b.WriteByte('\n')
+	}
+	if s.CardStyle != "" && s.CardStyle != DefaultCardStyle {
+		b.WriteString("cards: ")
+		b.WriteString(s.CardStyle)
+		b.WriteByte('\n')
+	}
 	for _, slot := range s.Slots {
 		b.WriteString("widget: ")
 		b.WriteString(slot.Kind)

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"gno.land/p/moul/txlink/v0"
 	"gno.land/p/nt/avl/v0"
@@ -23,11 +24,12 @@ const (
 	MaxRenderPosts   = 5
 )
 
-// PostItem is a single status post on an owner's feed.
+// PostItem is a single status post on an owner's timeline.
 type PostItem struct {
-	Seq    uint64
-	Text   string
-	Height int64
+	Seq       uint64
+	Text      string
+	Height    int64
+	CreatedAt int64 // block Unix timestamp (seconds)
 }
 
 type userFeed struct {
@@ -81,9 +83,10 @@ func postPage(cur realm, pageID, text string) {
 	f := getOrCreateFeed(owner, pageID)
 	f.nextSeq++
 	f.posts.Set(seqKey(f.nextSeq), &PostItem{
-		Seq:    f.nextSeq,
-		Text:   t,
-		Height: runtime.ChainHeight(),
+		Seq:       f.nextSeq,
+		Text:      t,
+		Height:    runtime.ChainHeight(),
+		CreatedAt: time.Now().Unix(),
 	})
 	totalPosts++
 
@@ -159,9 +162,15 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	} else {
 		postURL = txlink.Realm(realmPath).NewLink("PostPage").AddArgs("pageID", pid).URL()
 	}
+	btnVariant := croftkit.PrimaryButtonVariant(ctx.ButtonStyle)
+	if ctx.ButtonStyle == "" {
+		btnVariant = "outline"
+	}
 	sb.WriteString(`<gno-button href="`)
 	sb.WriteString(postURL)
-	sb.WriteString(`" label="✍️ Post to timeline" variant="outline" />`)
+	sb.WriteString(`" label="✍️ Post to timeline" variant="`)
+	sb.WriteString(btnVariant)
+	sb.WriteString(`" />`)
 	sb.WriteString("\n\n")
 
 	f := getFeed(ctx.Owner, pid)
@@ -184,20 +193,36 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		}
 		p := val.(*PostItem)
 		shown++
+		ts := formatTimestamp(p.CreatedAt)
+		if ctx.CardStyle == croftkit.CardStyleCompact {
+			sb.WriteString("**@")
+			sb.WriteString(author)
+			sb.WriteString("** — ")
+			sb.WriteString(croftkit.SanitizeBlock(p.Text))
+			sb.WriteString(" _(")
+			sb.WriteString(ts)
+			sb.WriteString(")_\n\n")
+			return false
+		}
 		sb.WriteString("<gno-frame>\n\n")
 		sb.WriteString("**@")
 		sb.WriteString(author)
-		sb.WriteString("** · _block #")
-		sb.WriteString(strconv.FormatInt(p.Height, 10))
-		sb.WriteString("_\n\n")
+		sb.WriteString("**\n\n")
 		sb.WriteString(croftkit.SanitizeBlock(p.Text))
-		sb.WriteString("\n\n_Post #")
-		sb.WriteString(strconv.FormatUint(p.Seq, 10))
-		sb.WriteString(" · On-chain_\n\n")
+		sb.WriteString("\n\n_")
+		sb.WriteString(ts)
+		sb.WriteString("_\n\n")
 		sb.WriteString("</gno-frame>\n\n")
 		return false
 	})
 	return sb.String()
+}
+
+func formatTimestamp(unixSec int64) string {
+	if unixSec <= 0 {
+		return "On-chain"
+	}
+	return time.Unix(unixSec, 0).UTC().Format("Jan 2, 2006 · 15:04 UTC")
 }
 
 func shortAddr(s string) string {

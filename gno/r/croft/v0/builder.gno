@@ -18,11 +18,22 @@ func renderBuild() string {
 	// Quick-start 1-click starter templates
 	b.WriteString("### Quick Start — Pick a starter template (1 transaction)\n\n")
 	for i, pt := range croftkit.AllPageTypes() {
+		if pt == croftkit.PageTypeProject {
+			continue
+		}
 		if i > 0 {
 			b.WriteByte(' ')
 		}
 		u := txlink.NewLink("ApplyCroftfile").AddArgs("src", croftkit.StarterTemplate(pt)).URL()
 		b.WriteString(gnoButton(u, croftkit.PageTypeLabel(pt), "tip"))
+	}
+	b.WriteString("\n\n**Project page templates:**\n\n")
+	for i, pv := range croftkit.ProjectTemplateVariants() {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		u := txlink.NewLink("ApplyCroftfile").AddArgs("src", croftkit.ProjectStarterTemplate(pv)).URL()
+		b.WriteString(gnoButton(u, croftkit.ProjectTemplateLabel(pv), "outline"))
 	}
 	b.WriteString("\n\n")
 
@@ -100,14 +111,22 @@ func renderEdit(handle string) string {
 	b.WriteString("\n\n")
 	b.WriteString("_Owner: `" + page.Owner.String() + "` · Content edits require owner or editor signature; visibility, editors & transfer are strictly owner-only._\n\n")
 
-	// Title & theme controls
-	b.WriteString("## Title & theme\n\n")
+	// Title, theme & visual style controls
+	b.WriteString("## Title, theme & style\n\n")
 	b.WriteString(gnoButton(txlink.NewLink("SetTitleFor").AddArgs("handle", page.Handle).URL(), "Set title", "outline"))
 	for _, theme := range croftkit.AllThemes() {
 		u := txlink.NewLink("SetThemeFor").AddArgs("handle", page.Handle, "theme", theme).URL()
 		b.WriteByte(' ')
 		b.WriteString(gnoButton(u, croftkit.ThemeLabel(theme), "outline"))
 	}
+	b.WriteString("\n\n**Buttons & card density:** ")
+	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "filled", "cardStyle", "").URL(), "Buttons: Filled", "tip"))
+	b.WriteByte(' ')
+	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "outline", "cardStyle", "").URL(), "Buttons: Outline", "outline"))
+	b.WriteByte(' ')
+	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "", "cardStyle", "cards").URL(), "Layout: Framed Cards", "outline"))
+	b.WriteByte(' ')
+	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "", "cardStyle", "compact").URL(), "Layout: Compact", "outline"))
 	b.WriteByte(' ')
 	if page.Hidden {
 		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "false").URL(), "Republish page", "tip"))

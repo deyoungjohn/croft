@@ -25,15 +25,46 @@ const (
 // MaxPageIDBytes bounds a page scope identifier passed to stateful widgets.
 const MaxPageIDBytes = 84
 
+// Button and card style constants.
+const (
+	ButtonStyleFilled  = "filled"
+	ButtonStyleOutline = "outline"
+	DefaultButtonStyle = ButtonStyleFilled
+
+	CardStyleCards   = "cards"
+	CardStyleCompact = "compact"
+	DefaultCardStyle = CardStyleCards
+)
+
+// IsValidButtonStyle reports whether s is a supported button style.
+func IsValidButtonStyle(s string) bool {
+	return s == ButtonStyleFilled || s == ButtonStyleOutline
+}
+
+// IsValidCardStyle reports whether s is a supported card density style.
+func IsValidCardStyle(s string) bool {
+	return s == CardStyleCards || s == CardStyleCompact
+}
+
+// PrimaryButtonVariant returns the gnoweb <gno-button> variant for primary actions.
+func PrimaryButtonVariant(buttonStyle string) string {
+	if buttonStyle == ButtonStyleOutline {
+		return "outline"
+	}
+	return "tip"
+}
+
 // RenderCtx is passed by value to every Widget.Render call.
 // Widgets receive plain data only — never a realm handle or host state pointer.
 type RenderCtx struct {
-	Owner    address // page owner address
-	PageID   string  // page scope within owner ("" for default/Mode B standalone, or page handle/slug)
-	Handle   string  // page handle (namespace, address alias, or "<handle>/<slug>")
-	Cfg      string  // slot config (length-checked by host)
-	Theme    string  // page theme name (ember | oak | moss)
-	PagePath string  // e.g. "gno.land/r/nym-croft001/croft/v0:alice"
+	Owner       address // page owner address
+	PageID      string  // page scope within owner ("" for default/Mode B standalone, or page handle/slug)
+	Handle      string  // page handle (namespace, address alias, or "<handle>/<slug>")
+	Cfg         string  // slot config (length-checked by host)
+	Theme       string  // page theme name (ember | oak | moss)
+	ButtonStyle string  // filled | outline
+	CardStyle   string  // cards | compact
+	PagePath    string  // e.g. "gno.land/r/nym-croft001/croft/v0:alice"
 }
 
 // ScopeKey returns the canonical storage key for a stateful widget scoped to

@@ -97,8 +97,33 @@ func applySpecToPage(page *Page, spec croftkit.Spec) {
 	page.Type = spec.Type
 	page.Tags = spec.Tags
 	page.Theme = spec.Theme
+	page.ButtonStyle = spec.ButtonStyle
+	page.CardStyle = spec.CardStyle
 	page.Slots = spec.Slots
 	page.Updated = runtime.ChainHeight()
+}
+
+// SetStyleFor updates the button style (filled | outline) and card density
+// (cards | compact) for a specific page (owner or editor).
+func SetStyleFor(cur realm, handle, buttonStyle, cardStyle string) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	bs := strings.ToLower(strings.TrimSpace(buttonStyle))
+	cs := strings.ToLower(strings.TrimSpace(cardStyle))
+	if bs != "" {
+		if !croftkit.IsValidButtonStyle(bs) {
+			panic("unknown button style: " + bs + " (allowed: filled, outline)")
+		}
+		page.ButtonStyle = bs
+	}
+	if cs != "" {
+		if !croftkit.IsValidCardStyle(cs) {
+			panic("unknown card style: " + cs + " (allowed: cards, compact)")
+		}
+		page.CardStyle = cs
+	}
+	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "SetStyleFor")
 }
 
 // SetTypeFor updates the page type (portfolio | project | event | community | campaign)
@@ -467,11 +492,13 @@ func Croftfile(handle string) string {
 		return ""
 	}
 	return croftkit.Format(croftkit.Spec{
-		Title: page.Title,
-		Type:  page.Type,
-		Tags:  page.Tags,
-		Theme: page.Theme,
-		Slots: page.Slots,
+		Title:       page.Title,
+		Type:        page.Type,
+		Tags:        page.Tags,
+		Theme:       page.Theme,
+		ButtonStyle: page.ButtonStyle,
+		CardStyle:   page.CardStyle,
+		Slots:       page.Slots,
 	})
 }
 
@@ -539,12 +566,14 @@ func getOrCreatePage(caller address) *Page {
 func createPage(owner address, handle string, setPrimary bool) *Page {
 	now := runtime.ChainHeight()
 	page := &Page{
-		Handle:  handle,
-		Owner:   owner,
-		Type:    croftkit.DefaultPageType,
-		Theme:   croftkit.DefaultTheme,
-		Created: now,
-		Updated: now,
+		Handle:      handle,
+		Owner:       owner,
+		Type:        croftkit.DefaultPageType,
+		Theme:       croftkit.DefaultTheme,
+		ButtonStyle: croftkit.DefaultButtonStyle,
+		CardStyle:   croftkit.DefaultCardStyle,
+		Created:     now,
+		Updated:     now,
 	}
 	pages.Set(handle, page)
 	addOwnerPage(owner, handle, setPrimary)

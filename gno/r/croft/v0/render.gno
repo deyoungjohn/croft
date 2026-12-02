@@ -160,12 +160,14 @@ func renderPage(handle string) string {
 			continue
 		}
 		ctx := croftkit.RenderCtx{
-			Owner:    page.Owner,
-			PageID:   page.Handle,
-			Handle:   page.Handle,
-			Cfg:      slot.Cfg,
-			Theme:    page.Theme,
-			PagePath: pagePath,
+			Owner:       page.Owner,
+			PageID:      page.Handle,
+			Handle:      page.Handle,
+			Cfg:         slot.Cfg,
+			Theme:       page.Theme,
+			ButtonStyle: page.ButtonStyle,
+			CardStyle:   page.CardStyle,
+			PagePath:    pagePath,
 		}
 		raw := entry.W.Render(ctx)
 		out := croftkit.SanitizeForTier(raw, entry.Tier, entry.Source)

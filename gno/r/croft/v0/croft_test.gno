@@ -342,21 +342,33 @@ func TestE2PageTypesTagsTemplatesAndPureWidgets(cur realm, t *testing.T) {
 	alice := testutils.TestAddress("alice-e2")
 	testing.SetRealm(testing.NewUserRealm(alice))
 
-	// Every starter template must pass on-chain Validate() with all core kinds registered.
+	// Every starter template (and all 3 project template variants) must pass Validate().
 	for _, pt := range croftkit.AllPageTypes() {
 		if got := Validate(croftkit.StarterTemplate(pt)); got != "ok" {
 			t.Fatalf("Validate(StarterTemplate(%q)) failed:\n%s", pt, got)
 		}
 	}
+	for _, pv := range croftkit.ProjectTemplateVariants() {
+		if got := Validate(croftkit.ProjectStarterTemplate(pv)); got != "ok" {
+			t.Fatalf("Validate(ProjectStarterTemplate(%q)) failed:\n%s", pv, got)
+		}
+	}
 
-	// Apply the project starter template and verify rendered type, tags, and pure widgets.
+	// Apply the technical project starter template and verify rendered type, tags, and pure widgets.
 	ApplyCroftfile(cross(cur), croftkit.StarterTemplate(croftkit.PageTypeProject))
 	h := PageOf(alice.String())
 	out := Render(h)
-	for _, want := range []string{"🚀 Project", "`#gno`", "`#opensource`", "<gno-frame>", "### Selected Works", "### Roadmap", "✅", "🚧"} {
+	for _, want := range []string{"🚀 Project", "`#systems`", "<gno-frame>", "### Selected Works", "### Roadmap", "✅", "🚧"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("project page render missing %q:\n%s", want, out)
 		}
+	}
+
+	// SetStyleFor updates button style and card density cleanly.
+	SetStyleFor(cross(cur), h, croftkit.ButtonStyleOutline, croftkit.CardStyleCompact)
+	cfStyled := Croftfile(h)
+	if !strings.Contains(cfStyled, "buttons: outline") || !strings.Contains(cfStyled, "cards: compact") {
+		t.Fatalf("Croftfile export missing buttons/cards styles:\n%s", cfStyled)
 	}
 
 	// SetTypeFor and SetTagsFor work and round-trip through Croftfile().
@@ -375,9 +387,9 @@ func TestE2PageTypesTagsTemplatesAndPureWidgets(cur realm, t *testing.T) {
 		}
 	}
 
-	// :build route includes Quick Start starter templates.
+	// :build route includes Quick Start starter templates + all 3 Project templates.
 	buildOut := Render("build")
-	for _, label := range []string{"Quick Start", "🚀 Project", "📅 Event", "🏛️ Community", "🎯 Campaign"} {
+	for _, label := range []string{"Quick Start", "⚙️ Project: Technical", "🎨 Project: Creative", "🔬 Project: Research", "📅 Event", "🏛️ Community", "🎯 Campaign"} {
 		if !strings.Contains(buildOut, label) {
 			t.Errorf("build route missing starter template %q:\n%s", label, buildOut)
 		}

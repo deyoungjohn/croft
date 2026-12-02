@@ -216,84 +216,99 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 
 	j := getJar(ctx.Owner, ctx.PageID)
 	raised := int64(0)
+	supporters := 0
 	if j != nil {
 		raised = j.totalUgnot
+		supporters = j.byTipper.Size()
 	}
+	pid := strings.TrimSpace(ctx.PageID)
+	btnVariant := croftkit.PrimaryButtonVariant(ctx.ButtonStyle)
 
 	var sb strings.Builder
 	if parsed.GoalUgnot > 0 {
-		heading := "Funding Goal"
+		// Two-column fundraising split card (inspired by UI/ref/fundraising.webp).
+		heading := "Small Acts, Immense Change."
 		if parsed.Label != "" {
 			heading = croftkit.SanitizeInline(parsed.Label)
 		}
-		sb.WriteString("### 🎯 ")
-		sb.WriteString(heading)
-		sb.WriteString("\n\n")
-
 		pct := int((raised * 100) / parsed.GoalUgnot)
 		barPct := pct
 		if barPct > 100 {
 			barPct = 100
 		}
-		sb.WriteString("`")
-		sb.WriteString(progressBar(barPct))
-		sb.WriteString("` **")
+
+		sb.WriteString("<gno-columns>\n\n")
+		sb.WriteString("<gno-frame>\n\n")
+		sb.WriteString("## 🎯 ")
+		sb.WriteString(heading)
+		sb.WriteString("\n\n")
+		sb.WriteString("👥 **")
+		sb.WriteString(strconv.Itoa(supporters))
+		sb.WriteString(" backers** supported this campaign\n\n")
+		sb.WriteString("**")
+		sb.WriteString(strconv.Itoa(pct))
+		sb.WriteString("% funded** · **")
 		sb.WriteString(formatGnot(raised))
 		sb.WriteString(" / ")
 		sb.WriteString(formatGnot(parsed.GoalUgnot))
-		sb.WriteString(" GNOT** (")
-		sb.WriteString(strconv.Itoa(pct))
-		sb.WriteString("%)")
+		sb.WriteString(" GNOT**")
 		if raised >= parsed.GoalUgnot {
-			sb.WriteString(" 🎉 Goal reached!")
+			sb.WriteString(" 🎉")
 		}
-		sb.WriteString("\n\n")
+		sb.WriteString("\n\n`")
+		sb.WriteString(progressBar(barPct))
+		sb.WriteString("`\n\n</gno-frame>\n\n")
+
+		sb.WriteString("<gno-columns-sep />\n\n")
+		sb.WriteString("<gno-frame>\n\n")
+		sb.WriteString("### Fuel the Change\n\n")
+		for _, amt := range parsed.Presets {
+			url := buildTipURL(ctx.Owner, pid, amt)
+			sb.WriteString(`<gno-button href="`)
+			sb.WriteString(url)
+			sb.WriteString(`" label="⚡ Fund `)
+			sb.WriteString(formatGnot(amt))
+			sb.WriteString(` GNOT" variant="`)
+			sb.WriteString(btnVariant)
+			sb.WriteString(`" />` + "\n\n")
+		}
+		customURL := buildTipURL(ctx.Owner, pid, 0)
+		sb.WriteString(`<gno-button href="`)
+		sb.WriteString(customURL)
+		sb.WriteString(`" label="Custom Amount" variant="outline" />`)
+		sb.WriteString("\n\n_🔒 100% Non-Custodial · Forwarded directly to owner in the same tx_\n\n")
+		sb.WriteString("</gno-frame>\n\n")
+		sb.WriteString("</gno-columns>\n\n")
 	} else {
 		sb.WriteString("### Tip Jar\n\n")
-	}
-
-	// Preset tip/fund buttons with .send attached via txlink.SetSend.
-	pid := strings.TrimSpace(ctx.PageID)
-	verb := "Tip"
-	if parsed.GoalUgnot > 0 {
-		verb = "Fund"
-	}
-	for i, amt := range parsed.Presets {
-		if i > 0 {
-			sb.WriteByte(' ')
+		for i, amt := range parsed.Presets {
+			if i > 0 {
+				sb.WriteByte(' ')
+			}
+			url := buildTipURL(ctx.Owner, pid, amt)
+			sb.WriteString(`<gno-button href="`)
+			sb.WriteString(url)
+			sb.WriteString(`" label="⚡ Tip `)
+			sb.WriteString(formatGnot(amt))
+			sb.WriteString(` GNOT" variant="`)
+			sb.WriteString(btnVariant)
+			sb.WriteString(`" />`)
 		}
-		var url string
-		if pid == "" {
-			url = txlink.Realm(realmPath).NewLink("Tip").
-				AddArgs("owner", ctx.Owner.String()).
-				SetSend(strconv.FormatInt(amt, 10) + "ugnot").
-				URL()
-		} else {
-			url = txlink.Realm(realmPath).NewLink("TipPage").
-				AddArgs("owner", ctx.Owner.String(), "pageID", pid).
-				SetSend(strconv.FormatInt(amt, 10) + "ugnot").
-				URL()
-		}
-		sb.WriteString(`<gno-button href="`)
-		sb.WriteString(url)
-		sb.WriteString(`" label="⚡ `)
-		sb.WriteString(verb)
-		sb.WriteByte(' ')
-		sb.WriteString(formatGnot(amt))
-		sb.WriteString(` GNOT" variant="tip" />`)
+		sb.WriteString("\n\n")
 	}
-	sb.WriteString("\n\n")
 
 	if j == nil || j.count == 0 {
 		sb.WriteString("_No contributions yet. 100% forwarded directly to the page owner in the same tx (non-custodial)._\n")
 		return sb.String()
 	}
 
-	sb.WriteString("**Total received:** ")
-	sb.WriteString(formatGnot(j.totalUgnot))
-	sb.WriteString(" GNOT (")
-	sb.WriteString(strconv.Itoa(j.count))
-	sb.WriteString(" tips)\n\n")
+	if parsed.GoalUgnot == 0 {
+		sb.WriteString("**Total received:** ")
+		sb.WriteString(formatGnot(j.totalUgnot))
+		sb.WriteString(" GNOT (")
+		sb.WriteString(strconv.Itoa(j.count))
+		sb.WriteString(" tips)\n\n")
+	}
 
 	// Top 5 tippers
 	type tipperSum struct {
@@ -305,33 +320,31 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		top = append(top, tipperSum{addr: key, amt: val.(int64)})
 		return false
 	})
-	// Insertion sort descending by amount, tie-break ascending by address.
 	for i := 1; i < len(top); i++ {
 		curItem := top[i]
-		j := i - 1
-		for j >= 0 && (top[j].amt < curItem.amt || (top[j].amt == curItem.amt && top[j].addr > curItem.addr)) {
-			top[j+1] = top[j]
-			j--
+		k := i - 1
+		for k >= 0 && (top[k].amt < curItem.amt || (top[k].amt == curItem.amt && top[k].addr > curItem.addr)) {
+			top[k+1] = top[k]
+			k--
 		}
-		top[j+1] = curItem
+		top[k+1] = curItem
 	}
 	if len(top) > MaxTopRender {
 		top = top[:MaxTopRender]
 	}
-	if len(top) > 0 {
-		sb.WriteString("**Top tippers:**\n")
-		for _, t := range top {
-			sb.WriteString("- `")
-			sb.WriteString(shortAddr(t.addr))
-			sb.WriteString("` — ")
-			sb.WriteString(formatGnot(t.amt))
-			sb.WriteString(" GNOT\n")
-		}
-		sb.WriteByte('\n')
-	}
 
-	// Latest 5 notes (newest first)
-	sb.WriteString("**Recent tips:**\n")
+	// Render Top Tippers and Recent Tips side-by-side in 2 columns.
+	sb.WriteString("<gno-columns>\n\n")
+	sb.WriteString("**Top tippers:**\n\n")
+	for _, t := range top {
+		sb.WriteString("- `")
+		sb.WriteString(shortAddr(t.addr))
+		sb.WriteString("` — **")
+		sb.WriteString(formatGnot(t.amt))
+		sb.WriteString(" GNOT**\n")
+	}
+	sb.WriteString("\n<gno-columns-sep />\n\n")
+	sb.WriteString("**Recent tips:**\n\n")
 	shown := 0
 	for i := len(j.recent) - 1; i >= 0 && shown < MaxRecentRender; i-- {
 		rec := j.recent[i]
@@ -347,8 +360,23 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		}
 		sb.WriteByte('\n')
 	}
-
+	sb.WriteString("\n</gno-columns>\n")
 	return sb.String()
+}
+
+func buildTipURL(owner address, pid string, amt int64) string {
+	if pid == "" {
+		link := txlink.Realm(realmPath).NewLink("Tip").AddArgs("owner", owner.String())
+		if amt > 0 {
+			link = link.SetSend(strconv.FormatInt(amt, 10) + "ugnot")
+		}
+		return link.URL()
+	}
+	link := txlink.Realm(realmPath).NewLink("TipPage").AddArgs("owner", owner.String(), "pageID", pid)
+	if amt > 0 {
+		link = link.SetSend(strconv.FormatInt(amt, 10) + "ugnot")
+	}
+	return link.URL()
 }
 
 // --- Internal helpers ---

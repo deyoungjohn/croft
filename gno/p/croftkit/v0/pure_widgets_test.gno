@@ -142,7 +142,7 @@ func TestPureWidgetsHappyPathAndSecurity(t *testing.T) {
 		t.Fatalf("services valid cfg failed: %v", err)
 	}
 	svOut := svw.Render(ctx(`Design :: Clean UI <gno-button href="/r/x$help" />`))
-	if !strings.Contains(svOut, "### I Can Help You With") || strings.Contains(svOut, "<gno-button") || strings.Contains(svOut, "$help") {
+	if !strings.Contains(svOut, "### Highlights") || strings.Contains(svOut, "<gno-button") || strings.Contains(svOut, "$help") {
 		t.Errorf("services render/sanitization unexpected:\n%s", svOut)
 	}
 }

@@ -114,31 +114,89 @@ func ValidateTag(tag string) error {
 	return nil
 }
 
-// StarterTemplate returns a valid, ready-to-apply starter Croftfile for pageType.
-func StarterTemplate(pageType string) string {
-	switch pageType {
-	case PageTypeProject:
-		return `title: My Gno Project
+// ProjectTemplateVariants returns the 3 project starter template variants
+// (matching UI/ref/{technical,creative,research}-project.html).
+func ProjectTemplateVariants() []string {
+	return []string{"technical", "creative", "research"}
+}
+
+// ProjectTemplateLabel returns the display label for a project template variant.
+func ProjectTemplateLabel(variant string) string {
+	switch variant {
+	case "creative":
+		return "🎨 Project: Creative"
+	case "research":
+		return "🔬 Project: Research"
+	default:
+		return "⚙️ Project: Technical"
+	}
+}
+
+// ProjectStarterTemplate returns a valid Croftfile for one of the 3 project
+// templates: "technical" (Atlas Sync), "creative" (Solstice Conservatory),
+// or "research" (Watershed Atlas).
+func ProjectStarterTemplate(variant string) string {
+	switch variant {
+	case "creative":
+		return `title: Solstice Conservatory — Creative Project
 type: project
-tags: gno, opensource
-theme: ember
-widget: hero | Build on Gno.land :: Zero-hosting smart contracts rendered straight to the web :: GitHub=https://github.com/gnolang/gno
-widget: showcase | Core Realm=/r/nym-croft001/croft/v0 | live | Main on-chain package ; Docs=https://docs.gno.land | docs | Architecture & guides
-widget: roadmap | [done] Architecture & security tests ; [active] Onyx testnet launch ; [planned] Mainnet gpao submission
+tags: design, creative, exhibition
+theme: oak
+widget: hero | Solstice Conservatory :: Identity, wayfinding, and seasonal field monograph for an urban conservatory. :: Exhibition Guide=https://gno.land :: 🎨 Creative Project
+widget: services | The Problem :: Visitors struggled to navigate six glasshouse biomes without interrupting quiet contemplation. ; The Approach :: Patinated brass wayfinding markers paired with tactile seasonal monographs. ; What Changed :: Self-guided exploration time rose 40% with zero digital screen clutter.
+widget: showcase | Brass Biome Markers=https://gno.land | fabrication | Hand-etched directional markers across six biomes ; Seasonal Field Monograph=https://docs.gno.land | print | Illustrated botanical pocket guide updated quarterly ; Whisper Audio Medallions=/r/nym-croft001/croft/v0 | live | Ambient botanical stories triggered at key exhibits
+widget: roadmap | [done] Spatial audit & typography study ; [active] Brass fabrication & print proof ; [planned] Autumn conservatory opening
+widget: links | Studio Archive=https://gno.land ; Design Notes=https://docs.gno.land
 widget: feed
+widget: guestbook | max=200
 widget: tipjar | amounts=1,5
+`
+	case "research":
+		return `title: Watershed Atlas — Research Project
+type: project
+tags: research, open-data, ecology
+theme: moss
+widget: hero | Watershed Atlas :: Community water clarity tracking and open datasets across six urban creeks. :: Open Dataset=https://gno.land :: 🔬 Research Project
+widget: services | The Problem :: Municipal water reports lagged months behind storm runoff events in neighborhood creeks. ; The Method :: Volunteer field sampling paired with quarterly lab verification and open protocols. ; What Changed :: Published 18 months of calibrated turbidity data used in 3 local policy briefs.
+widget: showcase | Illustrated Field Protocol=https://docs.gno.land | v1.2 | Step-by-step sampling handbook for citizen scientists ; Quarterly Lab Verification=https://gno.land | verified | Cross-checked lab assay results published every quarter ; Neighborhood Policy Briefs=/r/nym-croft001/croft/v0 | live | Actionable watershed summaries for city councils
+widget: roadmap | [done] Baseline sampling across 6 creeks ; [active] Q4 lab cross-verification ; [planned] Open API & watershed map release
+widget: poll
+widget: links | Field Protocol=https://docs.gno.land ; Open Data=https://gno.land
+widget: feed
 widget: guestbook | max=200
 `
+	default:
+		return `title: Atlas Sync — Technical Project
+type: project
+tags: systems, local-first, gno
+theme: ember
+widget: hero | Atlas Sync :: Local-first state sync engine for offline-ready web and on-chain apps. :: GitHub Repo=https://github.com/gnolang/gno :: ⚙️ Technical Project
+widget: services | The Problem :: Client apps break or drop edits when networks flake or tabs go offline. ; The Architecture :: Deterministic CRDT merge layer with schema-safe adapters and replayable logs. ; What Changed :: Sub-10ms local writes with conflict-free reconciliation on reconnect.
+widget: showcase | Deterministic Conflict Merge=/r/nym-croft001/croft/v0 | core | Pure state reducer with zero non-deterministic merge edges ; Schema-Safe Adapters=https://docs.gno.land | v0.4 | Typed storage bindings with automatic migration checks ; Time-Travel Inspector=https://github.com/gnolang/gno | beta | Inspect and replay state diffs across commits
+widget: code | go :: engine := sync.New(schema)\nengine.Apply(delta) // deterministic merge
+widget: roadmap | [done] Deterministic CRDT core & fuzz tests ; [active] Schema-safe adapters & Onyx demo ; [planned] v1.0 release & benchmarks
+widget: poll
+widget: links | Docs=https://docs.gno.land ; GitHub=https://github.com/gnolang/gno
+widget: feed
+widget: tipjar | amounts=1,5
+`
+	}
+}
+
+// StarterTemplate returns a valid, ready-to-apply starter Croftfile for pageType.
+func StarterTemplate(pageType string) string {
+	switch NormalizePageType(pageType) {
+	case PageTypeProject:
+		return ProjectStarterTemplate("technical")
 	case PageTypeEvent:
-		return `title: Gno Builders Meetup
+		return `title: Luna Lights Fest — On-Chain Event
 type: event
-tags: meetup, gno, community
-theme: oak
-widget: hero | Gno Builders Meetup :: Friday 18:00 UTC — Demos, lightning talks, and Q&A :: Venue Info=https://gno.land
+tags: event, festival, meetup, gno
+theme: ember
+widget: hero | Luna Lights Fest :: A compact night of live demos, music, and on-chain community — RSVP & check in with Adena. :: Venue & Map=https://gno.land :: 🎟️ Tickets Open
 widget: rsvp
-widget: callout | tip :: Bring your Adena wallet to RSVP, sign the Q&A wall, and interact live on Onyx.
-widget: roadmap | [done] Doors & welcome ; [active] Live realm demos ; [planned] Open Q&A & networking
-widget: faq | Do I need GNOT? :: Grab free testnet GNOT from the Onyx faucet. ; Can I demo my realm? :: Drop your realm path in the Q&A wall below!
+widget: experience | 18:00 Doors & Check-In (Main Stage) ; 19:00 Opening Demos & Keynotes (Hall A) ; 21:00 Main Set & Lightning Talks (Main Stage) || General Admission (Free RSVP) ; Builder Demo Slot (5 min live realm) ; After-Party Q&A (Open Guestbook)
+widget: faq | Do I need GNOT to RSVP? :: Grab free testnet GNOT from the Onyx faucet. ; Can I cancel my seat? :: Yes — Cancel refunds your storage deposit automatically.
 widget: guestbook | max=240
 `
 	case PageTypeCommunity:

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"gno.land/p/moul/txlink/v0"
 	"gno.land/p/nt/avl/v0"
@@ -36,6 +37,7 @@ type Attendee struct {
 type Event struct {
 	Title     string
 	Capacity  int
+	StartUnix int64 // optional UTC Unix timestamp for countdown display
 	Closed    bool
 	Attendees avl.Tree // attendee address string -> *Attendee
 	Order     []string // attendee addresses in signup order
@@ -95,6 +97,20 @@ func SetClosed(cur realm, pageID string, closed bool) {
 		panic("event not found")
 	}
 	ev.Closed = closed
+}
+
+// SetStartTime sets an optional UTC Unix start timestamp (seconds) for the
+// on-render countdown banner (0 clears the countdown). Owner-only.
+func SetStartTime(cur realm, pageID string, startUnix int64) {
+	owner := requireUserCaller(cur)
+	ev := getEvent(owner, pageID)
+	if ev == nil {
+		panic("event not found")
+	}
+	if startUnix < 0 {
+		panic("startUnix cannot be negative")
+	}
+	ev.StartUnix = startUnix
 }
 
 // Join registers the calling user for (owner, pageID)'s event (T15: enforces capacity).
@@ -258,9 +274,18 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	if ev.Capacity > 0 {
 		pct = (count * 100) / ev.Capacity
 	}
+	btnVariant := croftkit.PrimaryButtonVariant(ctx.ButtonStyle)
+
+	sb.WriteString("<gno-columns>\n\n")
+	sb.WriteString("<gno-frame>\n\n")
 	sb.WriteString("**")
 	sb.WriteString(croftkit.SanitizeInline(ev.Title))
-	sb.WriteString("** — `")
+	sb.WriteString("**\n\n")
+	if ev.StartUnix > 0 {
+		sb.WriteString(formatCountdown(ev.StartUnix))
+		sb.WriteString("\n\n")
+	}
+	sb.WriteString("`")
 	sb.WriteString(progressBar(pct))
 	sb.WriteString("` **")
 	sb.WriteString(strconv.Itoa(count))
@@ -280,7 +305,9 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			URL()
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(joinURL)
-		sb.WriteString(`" label="🎟️ RSVP" variant="tip" /> `)
+		sb.WriteString(`" label="🎟️ RSVP" variant="`)
+		sb.WriteString(btnVariant)
+		sb.WriteString(`" /> `)
 	}
 	cancelURL := txlink.Realm(realmPath).NewLink("Cancel").
 		AddArgs("owner", ctx.Owner.String(), "pageID", pid).
@@ -288,35 +315,55 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	sb.WriteString(`<gno-button href="`)
 	sb.WriteString(cancelURL)
 	sb.WriteString(`" label="Cancel RSVP" variant="outline" />`)
-	sb.WriteString("\n\n")
+	sb.WriteString("\n\n</gno-frame>\n\n")
 
+	sb.WriteString("<gno-columns-sep />\n\n")
+	sb.WriteString("<gno-frame>\n\n")
+	sb.WriteString("**Attendees (")
+	sb.WriteString(strconv.Itoa(count))
+	sb.WriteString(")**\n\n")
 	if count == 0 {
 		sb.WriteString("_No attendees yet — claim the first seat!_\n")
-		return sb.String()
+	} else {
+		shown := 0
+		for i := len(ev.Order) - 1; i >= 0 && shown < MaxRenderList; i-- {
+			raw := ev.Attendees.Get(ev.Order[i])
+			if raw == nil {
+				continue
+			}
+			a := raw.(*Attendee)
+			shown++
+			sb.WriteString("- `")
+			sb.WriteString(shortAddr(a.Addr.String()))
+			sb.WriteByte('`')
+			if a.CheckedIn {
+				sb.WriteString(" ✅")
+			}
+			if a.Note != "" {
+				sb.WriteString(" — ")
+				sb.WriteString(croftkit.SanitizeInline(a.Note))
+			}
+			sb.WriteByte('\n')
+		}
 	}
-
-	sb.WriteString("**Attendees:**\n")
-	shown := 0
-	for i := len(ev.Order) - 1; i >= 0 && shown < MaxRenderList; i-- {
-		raw := ev.Attendees.Get(ev.Order[i])
-		if raw == nil {
-			continue
-		}
-		a := raw.(*Attendee)
-		shown++
-		sb.WriteString("- `")
-		sb.WriteString(shortAddr(a.Addr.String()))
-		sb.WriteByte('`')
-		if a.CheckedIn {
-			sb.WriteString(" ✅")
-		}
-		if a.Note != "" {
-			sb.WriteString(" — ")
-			sb.WriteString(croftkit.SanitizeInline(a.Note))
-		}
-		sb.WriteByte('\n')
-	}
+	sb.WriteString("\n</gno-frame>\n\n")
+	sb.WriteString("</gno-columns>\n")
 	return sb.String()
+}
+
+func formatCountdown(startUnix int64) string {
+	now := time.Now().Unix()
+	dateStr := time.Unix(startUnix, 0).UTC().Format("Jan 2, 2006 · 15:04 UTC")
+	diff := startUnix - now
+	if diff <= 0 {
+		return "🎉 **Event started** _(" + dateStr + ")_"
+	}
+	days := diff / 86400
+	hours := (diff % 86400) / 3600
+	mins := (diff % 3600) / 60
+	return "⏳ **" + strconv.FormatInt(days, 10) + "d : " +
+		strconv.FormatInt(hours, 10) + "h : " +
+		strconv.FormatInt(mins, 10) + "m** remaining _(" + dateStr + ")_"
 }
 
 // --- Internal helpers ---

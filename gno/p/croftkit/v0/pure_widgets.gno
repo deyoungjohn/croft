@@ -147,6 +147,26 @@ func (ShowcaseWidget) Render(ctx RenderCtx) string {
 	}
 	var b strings.Builder
 	b.WriteString("### Selected Works\n\n")
+	if ctx.CardStyle == CardStyleCompact {
+		for _, it := range items {
+			b.WriteString("- **[")
+			b.WriteString(SanitizeInline(it.Title))
+			b.WriteString("](")
+			b.WriteString(it.URL)
+			b.WriteString(")**")
+			if it.Status != "" {
+				b.WriteString(" `")
+				b.WriteString(SanitizeInline(it.Status))
+				b.WriteByte('`')
+			}
+			if it.Desc != "" {
+				b.WriteString(" — ")
+				b.WriteString(SanitizeInline(it.Desc))
+			}
+			b.WriteByte('\n')
+		}
+		return b.String()
+	}
 	// Render in a 2-column grid of <gno-frame> cards (matching editorial portfolio layout).
 	for i := 0; i < len(items); i += 2 {
 		if i+1 < len(items) {
@@ -679,7 +699,17 @@ func (ServicesWidget) Render(ctx RenderCtx) string {
 		return "_Invalid services configuration._"
 	}
 	var b strings.Builder
-	b.WriteString("### I Can Help You With\n\n")
+	b.WriteString("### Highlights\n\n")
+	if ctx.CardStyle == CardStyleCompact {
+		for _, it := range items {
+			b.WriteString("- **")
+			b.WriteString(SanitizeInline(it.Title))
+			b.WriteString("** — ")
+			b.WriteString(SanitizeInline(it.Desc))
+			b.WriteByte('\n')
+		}
+		return b.String()
+	}
 	for _, it := range items {
 		b.WriteString("<gno-frame>\n\n**")
 		b.WriteString(SanitizeInline(it.Title))

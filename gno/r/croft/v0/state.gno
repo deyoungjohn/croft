@@ -32,10 +32,12 @@ type Page struct {
 	Owner        address
 	PendingOwner address  // set by OfferTransfer, cleared on AcceptTransfer
 	Editors      avl.Tree // editor address string -> bool
-	Type         string   // personal | project | event | community | campaign
+	Type         string   // portfolio | project | event | community | campaign
 	Tags         []string // discovery tags (<= croftkit.MaxTags)
 	Title        string
 	Theme        string
+	ButtonStyle  string // filled | outline
+	CardStyle    string // cards | compact
 	Slots        []croftkit.Slot
 	Created      int64 // block height
 	Updated      int64 // block height
