@@ -40,17 +40,19 @@ type jarConfig struct {
 
 // TipRecord records one forwarded tip.
 type TipRecord struct {
-	Tipper address
-	Amount int64
-	Note   string
-	Height int64
+	Tipper    address
+	Amount    int64
+	Note      string
+	Height    int64
+	Anonymous bool // hides donor address from Top Tippers & Recent Tips UI
 }
 
 type jar struct {
-	totalUgnot int64
-	count      int
-	byTipper   avl.Tree // tipper address string -> int64 total ugnot
-	recent     []TipRecord
+	totalUgnot    int64
+	count         int
+	privateCount  int
+	byTipper      avl.Tree // public tipper address string -> int64 total ugnot
+	recent        []TipRecord
 }
 
 var (
@@ -71,7 +73,7 @@ func Tip(cur realm, owner address, note string) {
 	if !cur.Previous().IsUserCall() {
 		panic("user EOA call required; realm callers are rejected")
 	}
-	tipPage(cur, cur.Previous().Address(), owner, "", note)
+	tipPage(cur, cur.Previous().Address(), owner, "", note, false)
 }
 
 // TipPage forwards the attached ugnot coins directly to owner in the same
@@ -86,10 +88,21 @@ func TipPage(cur realm, owner address, pageID, note string) {
 	if !cur.Previous().IsUserCall() {
 		panic("user EOA call required; realm callers are rejected")
 	}
-	tipPage(cur, cur.Previous().Address(), owner, pageID, note)
+	tipPage(cur, cur.Previous().Address(), owner, pageID, note, false)
 }
 
-func tipPage(cur realm, tipper, owner address, pageID, note string) {
+// TipPrivate forwards 100% of attached ugnot to owner (zero custody) and
+// increments the campaign total, while excluding the donor's address from
+// public Top Tippers & Recent Tips displays (tx sender remains visible on-chain).
+func TipPrivate(cur realm, owner address, pageID, note string) {
+	runtime.AssertOriginCall()
+	if !cur.Previous().IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	tipPage(cur, cur.Previous().Address(), owner, pageID, note, true)
+}
+
+func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bool) {
 	if !owner.IsValid() {
 		panic("invalid owner address")
 	}
@@ -126,17 +139,22 @@ func tipPage(cur realm, tipper, owner address, pageID, note string) {
 	j := getOrCreateJar(owner, pageID)
 	j.totalUgnot += amt
 	j.count++
-	prev := int64(0)
-	if v := j.byTipper.Get(tipper.String()); v != nil {
-		prev = v.(int64)
+	if anonymous {
+		j.privateCount++
+	} else {
+		prev := int64(0)
+		if v := j.byTipper.Get(tipper.String()); v != nil {
+			prev = v.(int64)
+		}
+		j.byTipper.Set(tipper.String(), prev+amt)
 	}
-	j.byTipper.Set(tipper.String(), prev+amt)
 
 	rec := TipRecord{
-		Tipper: tipper,
-		Amount: amt,
-		Note:   n,
-		Height: runtime.ChainHeight(),
+		Tipper:    tipper,
+		Amount:    amt,
+		Note:      n,
+		Height:    runtime.ChainHeight(),
+		Anonymous: anonymous,
 	}
 	j.recent = append(j.recent, rec)
 	if len(j.recent) > MaxRecentStored {
@@ -219,7 +237,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	supporters := 0
 	if j != nil {
 		raised = j.totalUgnot
-		supporters = j.byTipper.Size()
+		supporters = j.byTipper.Size() + j.privateCount
 	}
 	pid := strings.TrimSpace(ctx.PageID)
 	btnVariant := croftkit.PrimaryButtonVariant(ctx.ButtonStyle)
@@ -272,11 +290,18 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString(btnVariant)
 			sb.WriteString(`" />` + "\n\n")
 		}
-		customURL := buildTipURL(ctx.Owner, pid, 0)
+		customURL := buildTipURL(ctx.Owner, pid, 1*ugnotPerGnot)
+		privURL := txlink.Realm(realmPath).NewLink("TipPrivate").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
+			SetSend("1000000ugnot").
+			URL()
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(customURL)
-		sb.WriteString(`" label="Custom Amount" variant="outline" />`)
-		sb.WriteString("\n\n_🔒 100% Non-Custodial · Forwarded directly to owner in the same tx_\n\n")
+		sb.WriteString(`" label="Custom Amount (edit ugnot)" variant="outline" /> `)
+		sb.WriteString(`<gno-button href="`)
+		sb.WriteString(privURL)
+		sb.WriteString(`" label="🕵️ Fund Privately" variant="outline" />`)
+		sb.WriteString("\n\n_Tip: Gno amounts use `ugnot` (`1000000ugnot` = 1 GNOT). 🔒 100% Non-Custodial._\n\n")
 		sb.WriteString("</gno-frame>\n\n")
 		sb.WriteString("</gno-columns>\n\n")
 	} else {
@@ -349,9 +374,13 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	for i := len(j.recent) - 1; i >= 0 && shown < MaxRecentRender; i-- {
 		rec := j.recent[i]
 		shown++
-		sb.WriteString("- `")
-		sb.WriteString(shortAddr(rec.Tipper.String()))
-		sb.WriteString("` tipped **")
+		if rec.Anonymous {
+			sb.WriteString("- _🕵️ Anonymous backer_ contributed **")
+		} else {
+			sb.WriteString("- `")
+			sb.WriteString(shortAddr(rec.Tipper.String()))
+			sb.WriteString("` tipped **")
+		}
 		sb.WriteString(formatGnot(rec.Amount))
 		sb.WriteString(" GNOT**")
 		if rec.Note != "" {

@@ -1,6 +1,10 @@
-// Package feed is a stateful Croft widget realm for short "now" status updates.
-// Each owner keeps up to 50 posts (older posts are deleted automatically on
-// Post so the storage-deposit refund goes back to the poster).
+// Package feed is a stateful Croft widget realm for X-style Timelines and
+// multi-member Community Feeds with on-chain ❤️ Likes and 💬 Replies.
+//
+// Each feed is scoped to (owner, pageID). Keeps up to 50 posts per page
+// (older posts are pruned automatically so their storage deposit is refunded).
+// In Community Mode, the page owner controls membership (admin allowlist or
+// open posting) and all member posts render in one unified X-style stream.
 //
 // Feed never imports the host realm (zero import cycles).
 package feed
@@ -18,28 +22,47 @@ import (
 )
 
 const (
-	realmPath        = "gno.land/r/nym-croft001/feed/v0"
-	MaxPostBytes     = 280
-	MaxPostsPerOwner = 50
-	MaxRenderPosts   = 5
+	realmPath         = "gno.land/r/nym-croft001/feed/v0"
+	MaxPostBytes      = 280
+	MaxReplyBytes     = 200
+	MaxPostsPerOwner  = 50
+	MaxRepliesPerPost = 20
+	MaxRenderPosts    = 5
+	MaxRenderReplies  = 3
 )
 
-// PostItem is a single status post on an owner's timeline.
+// ReplyItem is a short on-chain comment on a timeline post.
+type ReplyItem struct {
+	Author    address
+	Msg       string
+	CreatedAt int64
+}
+
+// PostItem is a single status post on a timeline or community feed.
 type PostItem struct {
 	Seq       uint64
+	Author    address
 	Text      string
 	Height    int64
-	CreatedAt int64 // block Unix timestamp (seconds)
+	CreatedAt int64       // block Unix timestamp (seconds)
+	Likes     avl.Tree    // liker address string -> true (1 like per address)
+	Replies   []ReplyItem // capped at MaxRepliesPerPost
 }
 
 type userFeed struct {
-	nextSeq uint64
-	posts   avl.Tree // zero-padded seq -> *PostItem
+	nextSeq       uint64
+	posts         avl.Tree // zero-padded seq -> *PostItem
+	communityMode bool
+	openPosting   bool
+	members       avl.Tree // approved member address string -> true
 }
 
 var (
-	feeds      avl.Tree // owner address string -> *userFeed
-	totalPosts int
+	feeds          avl.Tree // croftkit.ScopeKey(owner, pageID) -> *userFeed
+	totalPosts     int
+	totalLikes     int
+	totalReplies   int
+	uniqueEngagers avl.Tree // address string -> bool
 )
 
 // Stats returns the aggregate number of feed posts published.
@@ -47,26 +70,77 @@ func Stats() int {
 	return totalPosts
 }
 
-// Post publishes a short status update to the caller's default feed (pageID == "").
-func Post(cur realm, text string) {
-	postPage(cur, "", text)
+// EngagementStats returns aggregate on-chain likes, replies, and unique engagers.
+func EngagementStats() (likes int, replies int, engagers int) {
+	return totalLikes, totalReplies, uniqueEngagers.Size()
 }
 
-// PostPage publishes a short status update to the caller's page-scoped feed.
-// Keeps the latest MaxPostsPerOwner posts per page; older posts are pruned so
-// their storage deposit is refunded to the poster.
-func PostPage(cur realm, pageID, text string) {
-	postPage(cur, pageID, text)
-}
-
-func postPage(cur realm, pageID, text string) {
-	caller := cur.Previous()
-	if !caller.IsUserCall() {
-		panic("user EOA call required; realm callers are rejected")
-	}
-	owner := caller.Address()
+// SetCommunityMode enables or disables multi-member Community Feed mode on the
+// caller's pageID. When openPosting is false, only the owner and AddMember-approved
+// addresses may post; when true, any user EOA may post.
+func SetCommunityMode(cur realm, pageID string, enabled, openPosting bool) {
+	owner := requireUserCaller(cur)
 	if err := croftkit.ValidatePageID(pageID); err != nil {
 		panic("invalid pageID: " + err.Error())
+	}
+	f := getOrCreateFeed(owner, pageID)
+	f.communityMode = enabled
+	f.openPosting = openPosting
+}
+
+// AddMember grants posting rights on the caller's community feed (owner-only).
+func AddMember(cur realm, pageID string, member address) {
+	owner := requireUserCaller(cur)
+	if !member.IsValid() {
+		panic("invalid member address")
+	}
+	f := getOrCreateFeed(owner, pageID)
+	f.members.Set(member.String(), true)
+}
+
+// RemoveMember revokes posting rights on the caller's community feed (owner-only).
+func RemoveMember(cur realm, pageID string, member address) {
+	owner := requireUserCaller(cur)
+	f := getFeed(owner, pageID)
+	if f == nil {
+		return
+	}
+	f.members.Remove(member.String())
+}
+
+// Post publishes a short status update to the caller's default timeline (pageID == "").
+func Post(cur realm, text string) {
+	postInternal(cur, requireUserCaller(cur), "", text, false)
+}
+
+// PostPage publishes a short status update to the caller's page-scoped timeline.
+func PostPage(cur realm, pageID, text string) {
+	postInternal(cur, requireUserCaller(cur), pageID, text, false)
+}
+
+// PostAsMember publishes a post to (owner, pageID)'s Community Feed.
+// Requires Community Mode enabled and caller to be owner, an approved member,
+// or any user when openPosting is enabled.
+func PostAsMember(cur realm, owner address, pageID, text string) {
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	postInternal(cur, owner, pageID, text, true)
+}
+
+func postInternal(cur realm, owner address, pageID, text string, memberPost bool) {
+	author := requireUserCaller(cur)
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
+	if memberPost {
+		f := getFeed(owner, pageID)
+		if f == nil || !f.communityMode {
+			panic("community feed is not enabled for this page")
+		}
+		if author != owner && !f.openPosting && !f.members.Has(author.String()) {
+			panic("unauthorized: caller is not an approved community member")
+		}
 	}
 
 	t := strings.TrimSpace(text)
@@ -84,20 +158,74 @@ func postPage(cur realm, pageID, text string) {
 	f.nextSeq++
 	f.posts.Set(seqKey(f.nextSeq), &PostItem{
 		Seq:       f.nextSeq,
+		Author:    author,
 		Text:      t,
 		Height:    runtime.ChainHeight(),
 		CreatedAt: time.Now().Unix(),
 	})
 	totalPosts++
+	if author != owner {
+		uniqueEngagers.Set(author.String(), true)
+	}
 
-	// Prune oldest posts beyond MaxPostsPerOwner (refund goes to poster).
+	// Prune oldest posts beyond MaxPostsPerOwner.
 	for f.posts.Size() > MaxPostsPerOwner {
 		oldestKey, _ := f.posts.GetByIndex(0)
 		f.posts.Remove(oldestKey)
 	}
 }
 
-// PostCount returns the number of stored posts for owner's default feed.
+// Like adds a single on-chain ❤️ reaction (1 per address per post).
+func Like(cur realm, owner address, pageID string, seq uint64) {
+	liker := requireUserCaller(cur)
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	p := getPost(owner, pageID, seq)
+	if p == nil {
+		panic("post not found")
+	}
+	if p.Likes.Has(liker.String()) {
+		panic("address has already liked this post")
+	}
+	p.Likes.Set(liker.String(), true)
+	totalLikes++
+	uniqueEngagers.Set(liker.String(), true)
+}
+
+// Reply appends a short on-chain comment (<= 200 bytes) to a post.
+func Reply(cur realm, owner address, pageID string, seq uint64, msg string) {
+	author := requireUserCaller(cur)
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	p := getPost(owner, pageID, seq)
+	if p == nil {
+		panic("post not found")
+	}
+	if len(p.Replies) >= MaxRepliesPerPost {
+		panic("post has reached max replies (" + strconv.Itoa(MaxRepliesPerPost) + ")")
+	}
+	m := strings.TrimSpace(msg)
+	if m == "" {
+		panic("reply cannot be empty")
+	}
+	if len(m) > MaxReplyBytes {
+		panic("reply exceeds max size of " + strconv.Itoa(MaxReplyBytes) + " bytes")
+	}
+	if err := croftkit.CheckPrintableSingleLine(m); err != nil {
+		panic("invalid reply: " + err.Error())
+	}
+	p.Replies = append(p.Replies, ReplyItem{
+		Author:    author,
+		Msg:       m,
+		CreatedAt: time.Now().Unix(),
+	})
+	totalReplies++
+	uniqueEngagers.Set(author.String(), true)
+}
+
+// PostCount returns the number of stored posts for owner's default timeline.
 func PostCount(owner address) int {
 	return PostCountPage(owner, "")
 }
@@ -115,7 +243,7 @@ func PostCountPage(owner address, pageID string) int {
 func Render(path string) string {
 	p := strings.TrimSpace(path)
 	if p == "" {
-		return "# Croft Feed\n\nShort on-chain 'now' updates. Pass `:<owner_address>` to view a feed."
+		return "# Croft Timeline\n\nOn-chain X-style timelines & community feeds. Pass `:<owner_address>` to view."
 	}
 	ownerStr := p
 	pageID := ""
@@ -141,7 +269,7 @@ type adapter struct{}
 func (adapter) Kind() string { return "feed" }
 
 func (adapter) Describe() string {
-	return "On-chain X-style timeline (latest 5 posts, max 280 bytes each)"
+	return "On-chain X-style timeline & community feed with ❤️ Likes and 💬 Replies"
 }
 
 func (adapter) ValidateCfg(cfg string) error {
@@ -153,37 +281,49 @@ func (adapter) ValidateCfg(cfg string) error {
 
 func (adapter) Render(ctx croftkit.RenderCtx) string {
 	pid := strings.TrimSpace(ctx.PageID)
-	var sb strings.Builder
-	sb.WriteString("### Timeline\n\n")
-
-	var postURL string
-	if pid == "" {
-		postURL = txlink.Realm(realmPath).NewLink("Post").URL()
-	} else {
-		postURL = txlink.Realm(realmPath).NewLink("PostPage").AddArgs("pageID", pid).URL()
-	}
+	f := getFeed(ctx.Owner, pid)
+	isCommunity := f != nil && f.communityMode
 	btnVariant := croftkit.PrimaryButtonVariant(ctx.ButtonStyle)
 	if ctx.ButtonStyle == "" {
 		btnVariant = "outline"
 	}
-	sb.WriteString(`<gno-button href="`)
-	sb.WriteString(postURL)
-	sb.WriteString(`" label="✍️ Post to timeline" variant="`)
-	sb.WriteString(btnVariant)
-	sb.WriteString(`" />`)
-	sb.WriteString("\n\n")
 
-	f := getFeed(ctx.Owner, pid)
+	var sb strings.Builder
+	if isCommunity {
+		sb.WriteString("### Community Feed\n\n")
+		if f.openPosting {
+			sb.WriteString("`🌐 Open to all members` ")
+		} else {
+			sb.WriteString("`🔐 Admin-curated · " + strconv.Itoa(f.members.Size()+1) + " members` ")
+		}
+		postURL := txlink.Realm(realmPath).NewLink("PostAsMember").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
+			URL()
+		sb.WriteString(`<gno-button href="`)
+		sb.WriteString(postURL)
+		sb.WriteString(`" label="✍️ New community post" variant="`)
+		sb.WriteString(btnVariant)
+		sb.WriteString(`" />`)
+		sb.WriteString("\n\n")
+	} else {
+		sb.WriteString("### Timeline\n\n")
+		var postURL string
+		if pid == "" {
+			postURL = txlink.Realm(realmPath).NewLink("Post").URL()
+		} else {
+			postURL = txlink.Realm(realmPath).NewLink("PostPage").AddArgs("pageID", pid).URL()
+		}
+		sb.WriteString(`<gno-button href="`)
+		sb.WriteString(postURL)
+		sb.WriteString(`" label="✍️ Post to timeline" variant="`)
+		sb.WriteString(btnVariant)
+		sb.WriteString(`" />`)
+		sb.WriteString(" _Owner updates · visitors can ❤️ like & 💬 reply below._\n\n")
+	}
+
 	if f == nil || f.posts.Size() == 0 {
 		sb.WriteString("_No posts on this timeline yet._\n")
 		return sb.String()
-	}
-
-	author := strings.TrimSpace(ctx.Handle)
-	if author == "" {
-		author = shortAddr(ctx.Owner.String())
-	} else {
-		author = croftkit.SanitizeInline(author)
 	}
 
 	shown := 0
@@ -193,7 +333,20 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		}
 		p := val.(*PostItem)
 		shown++
+		author := shortAddr(p.Author.String())
+		if p.Author == ctx.Owner && strings.TrimSpace(ctx.Handle) != "" {
+			author = croftkit.SanitizeInline(strings.TrimSpace(ctx.Handle))
+		}
 		ts := formatTimestamp(p.CreatedAt)
+		seqStr := strconv.FormatUint(p.Seq, 10)
+
+		likeURL := txlink.Realm(realmPath).NewLink("Like").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid, "seq", seqStr).
+			URL()
+		replyURL := txlink.Realm(realmPath).NewLink("Reply").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid, "seq", seqStr).
+			URL()
+
 		if ctx.CardStyle == croftkit.CardStyleCompact {
 			sb.WriteString("**@")
 			sb.WriteString(author)
@@ -201,9 +354,13 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString(croftkit.SanitizeBlock(p.Text))
 			sb.WriteString(" _(")
 			sb.WriteString(ts)
-			sb.WriteString(")_\n\n")
+			sb.WriteString(")_ ")
+			sb.WriteString(`<gno-button href="` + likeURL + `" label="❤️ ` + strconv.Itoa(p.Likes.Size()) + `" variant="outline" /> `)
+			sb.WriteString(`<gno-button href="` + replyURL + `" label="💬 ` + strconv.Itoa(len(p.Replies)) + `" variant="outline" />`)
+			sb.WriteString("\n\n")
 			return false
 		}
+
 		sb.WriteString("<gno-frame>\n\n")
 		sb.WriteString("**@")
 		sb.WriteString(author)
@@ -211,28 +368,41 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString(croftkit.SanitizeBlock(p.Text))
 		sb.WriteString("\n\n_")
 		sb.WriteString(ts)
-		sb.WriteString("_\n\n")
-		sb.WriteString("</gno-frame>\n\n")
+		sb.WriteString("_  ")
+		sb.WriteString(`<gno-button href="` + likeURL + `" label="❤️ ` + strconv.Itoa(p.Likes.Size()) + `" variant="outline" /> `)
+		sb.WriteString(`<gno-button href="` + replyURL + `" label="💬 ` + strconv.Itoa(len(p.Replies)) + `" variant="outline" />`)
+		sb.WriteByte('\n')
+
+		if len(p.Replies) > 0 {
+			sb.WriteByte('\n')
+			start := len(p.Replies) - MaxRenderReplies
+			if start < 0 {
+				start = 0
+			}
+			for i := start; i < len(p.Replies); i++ {
+				rep := p.Replies[i]
+				sb.WriteString("> ↳ **@")
+				sb.WriteString(shortAddr(rep.Author.String()))
+				sb.WriteString("**: ")
+				sb.WriteString(croftkit.SanitizeInline(rep.Msg))
+				sb.WriteByte('\n')
+			}
+		}
+		sb.WriteString("\n</gno-frame>\n\n")
 		return false
 	})
 	return sb.String()
 }
 
-func formatTimestamp(unixSec int64) string {
-	if unixSec <= 0 {
-		return "On-chain"
-	}
-	return time.Unix(unixSec, 0).UTC().Format("Jan 2, 2006 · 15:04 UTC")
-}
-
-func shortAddr(s string) string {
-	if len(s) <= 12 {
-		return s
-	}
-	return s[:8] + "…" + s[len(s)-4:]
-}
-
 // --- Internal helpers ---
+
+func requireUserCaller(cur realm) address {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	return caller.Address()
+}
 
 func getFeed(owner address, pageID string) *userFeed {
 	v := feeds.Get(croftkit.ScopeKey(owner, pageID))
@@ -251,10 +421,36 @@ func getOrCreateFeed(owner address, pageID string) *userFeed {
 	return f
 }
 
+func getPost(owner address, pageID string, seq uint64) *PostItem {
+	f := getFeed(owner, pageID)
+	if f == nil {
+		return nil
+	}
+	v := f.posts.Get(seqKey(seq))
+	if v == nil {
+		return nil
+	}
+	return v.(*PostItem)
+}
+
 func seqKey(seq uint64) string {
 	s := strconv.FormatUint(seq, 10)
 	if len(s) >= 16 {
 		return s
 	}
 	return strings.Repeat("0", 16-len(s)) + s
+}
+
+func shortAddr(s string) string {
+	if len(s) <= 12 {
+		return s
+	}
+	return s[:8] + "…" + s[len(s)-4:]
+}
+
+func formatTimestamp(unixSec int64) string {
+	if unixSec <= 0 {
+		return "On-chain"
+	}
+	return time.Unix(unixSec, 0).UTC().Format("Jan 2, 2006 · 15:04 UTC")
 }

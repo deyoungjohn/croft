@@ -62,6 +62,7 @@ func renderBuild() string {
 	}{
 		{"hero", "+ Hero", "Hello! I'm Alice :: Builder on Gno.land :: Talk with me=https://gno.land :: Available"},
 		{"experience", "+ Experience", "Builder @ Croft (2025 - Present) || 50+ Projects Shipped (6+ Years)"},
+		{"schedule", "+ Schedule", "18:00 Doors (Main) ; 19:00 Demos (Hall A) || General Pass (Free RSVP)"},
 		{"services", "+ Services", "Gno Architecture :: End-to-end on-chain web apps."},
 		{"bio", "+ Bio", ""},
 		{"links", "+ Links", ""},

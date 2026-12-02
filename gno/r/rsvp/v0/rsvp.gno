@@ -31,6 +31,7 @@ type Attendee struct {
 	Note      string
 	Height    int64
 	CheckedIn bool
+	Anonymous bool // hides address from public rendered attendee list (tx remains on-chain)
 }
 
 // Event stores RSVP state for one (owner, pageID) page.
@@ -113,8 +114,18 @@ func SetStartTime(cur realm, pageID string, startUnix int64) {
 	ev.StartUnix = startUnix
 }
 
-// Join registers the calling user for (owner, pageID)'s event (T15: enforces capacity).
+// Join registers the calling user publicly for (owner, pageID)'s event (T15: enforces capacity).
 func Join(cur realm, owner address, pageID, note string) {
+	joinInternal(cur, owner, pageID, note, false)
+}
+
+// JoinPrivate registers the calling user while hiding their address from the
+// rendered attendee list (counts toward seats & capacity; tx sender remains visible on-chain).
+func JoinPrivate(cur realm, owner address, pageID, note string) {
+	joinInternal(cur, owner, pageID, note, true)
+}
+
+func joinInternal(cur realm, owner address, pageID, note string, anonymous bool) {
 	attendee := requireUserCaller(cur)
 	if !owner.IsValid() {
 		panic("invalid owner address")
@@ -144,9 +155,10 @@ func Join(cur realm, owner address, pageID, note string) {
 	}
 
 	ev.Attendees.Set(attendee.String(), &Attendee{
-		Addr:   attendee,
-		Note:   n,
-		Height: runtime.ChainHeight(),
+		Addr:      attendee,
+		Note:      n,
+		Height:    runtime.ChainHeight(),
+		Anonymous: anonymous,
 	})
 	ev.Order = append(ev.Order, attendee.String())
 	if attendee != owner {
@@ -303,11 +315,17 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		joinURL := txlink.Realm(realmPath).NewLink("Join").
 			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
 			URL()
+		privURL := txlink.Realm(realmPath).NewLink("JoinPrivate").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
+			URL()
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(joinURL)
 		sb.WriteString(`" label="🎟️ RSVP" variant="`)
 		sb.WriteString(btnVariant)
 		sb.WriteString(`" /> `)
+		sb.WriteString(`<gno-button href="`)
+		sb.WriteString(privURL)
+		sb.WriteString(`" label="🕵️ Private RSVP" variant="outline" /> `)
 	}
 	cancelURL := txlink.Realm(realmPath).NewLink("Cancel").
 		AddArgs("owner", ctx.Owner.String(), "pageID", pid).
@@ -326,12 +344,20 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("_No attendees yet — claim the first seat!_\n")
 	} else {
 		shown := 0
-		for i := len(ev.Order) - 1; i >= 0 && shown < MaxRenderList; i-- {
+		anonCount := 0
+		for i := len(ev.Order) - 1; i >= 0; i-- {
 			raw := ev.Attendees.Get(ev.Order[i])
 			if raw == nil {
 				continue
 			}
 			a := raw.(*Attendee)
+			if a.Anonymous {
+				anonCount++
+				continue
+			}
+			if shown >= MaxRenderList {
+				continue
+			}
 			shown++
 			sb.WriteString("- `")
 			sb.WriteString(shortAddr(a.Addr.String()))
@@ -344,6 +370,11 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 				sb.WriteString(croftkit.SanitizeInline(a.Note))
 			}
 			sb.WriteByte('\n')
+		}
+		if anonCount > 0 {
+			sb.WriteString("- _🕵️ +")
+			sb.WriteString(strconv.Itoa(anonCount))
+			sb.WriteString(" private attendee(s)_\n")
 		}
 	}
 	sb.WriteString("\n</gno-frame>\n\n")

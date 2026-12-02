@@ -195,33 +195,27 @@ tags: event, festival, meetup, gno
 theme: ember
 widget: hero | Luna Lights Fest :: A compact night of live demos, music, and on-chain community — RSVP & check in with Adena. :: Venue & Map=https://gno.land :: 🎟️ Tickets Open
 widget: rsvp
-widget: experience | 18:00 Doors & Check-In (Main Stage) ; 19:00 Opening Demos & Keynotes (Hall A) ; 21:00 Main Set & Lightning Talks (Main Stage) || General Admission (Free RSVP) ; Builder Demo Slot (5 min live realm) ; After-Party Q&A (Open Guestbook)
-widget: faq | Do I need GNOT to RSVP? :: Grab free testnet GNOT from the Onyx faucet. ; Can I cancel my seat? :: Yes — Cancel refunds your storage deposit automatically.
-widget: guestbook | max=240
+widget: schedule | 18:00 Doors & Check-In (Main Stage) ; 19:00 Opening Demos & Keynotes (Hall A) ; 21:00 Main Set & Lightning Talks (Main Stage) || General Admission (Free RSVP) ; Builder Demo Slot (5 min live realm) ; After-Party Q&A (Open Floor)
+widget: faq | Do I need GNOT to RSVP? :: Grab free testnet GNOT from the Onyx faucet. ; Can I stay anonymous? :: Yes — use JoinPrivate to reserve a seat without displaying your address.
 `
 	case PageTypeCommunity:
 		return `title: Builders Guild Hub
 type: community
 tags: dao, guild, builders
 theme: moss
-widget: hero | Builders Guild :: Open community coordinating packages, reviews, and grants on Gno.land
-widget: links | Docs=https://docs.gno.land ; GitHub=https://github.com/gnolang/gno
-widget: poll
+widget: hero | Builders Guild :: Open community coordinating packages, reviews, and discussions on Gno.land. :: Docs=https://docs.gno.land :: 🏛️ Member Feed Active
 widget: feed
-widget: faq | How do I join? :: Introduce yourself in the guestbook below. ; How are decisions made? :: Proposals are discussed openly and voted on-chain.
-widget: guestbook | max=240
+widget: poll
+widget: links | Docs=https://docs.gno.land ; GitHub=https://github.com/gnolang/gno
 `
 	case PageTypeCampaign:
-		return `title: Fund Open Gno Docs
+		return `title: Small Acts, Immense Change
 type: campaign
-tags: grant, funding, docs
+tags: fundraising, grant, impact
 theme: ember
-widget: hero | Fund Open Gno Docs :: Community-backed translation and tutorial sprint — 100% non-custodial GNOT forwarding
-widget: tipjar | amounts=1,5,25 ; goal=100 ; label=Fund Open Gno Docs
-widget: callout | info :: Every contribution is forwarded immediately to the maintainer in the same transaction (zero escrow custody).
-widget: roadmap | [done] Outline & glossary ; [active] First 10 tutorials ; [planned] Full video walkthroughs
+widget: tipjar | amounts=10,25,50 ; goal=50 ; label=Small Acts, Immense Change.
+widget: roadmap | [done] Community syllabus & outreach ; [active] 50 GNOT funding sprint ; [planned] Open-source release & impact report
 widget: feed
-widget: guestbook | max=200
 `
 	default:
 		return `title: Alice — Product Designer & Gno Builder

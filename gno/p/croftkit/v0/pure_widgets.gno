@@ -17,27 +17,34 @@ const (
 // --- 1. HeroWidget ---
 
 // HeroWidget renders a two-column editorial hero split (using <gno-columns>)
-// with headline & optional status on the left, and subtitle + CTA on the right.
-// Config format: "Headline :: Subtitle [:: CTA Label=https://url [:: Status]]"
+// with headline & optional status on the left, and subtitle + CTA + optional https:// cover image on the right.
+// Config format: "Headline :: Subtitle [:: CTA Label=https://url [:: Status [:: img=https://url]]]"
 type HeroWidget struct{}
 
 func (HeroWidget) Kind() string { return "hero" }
 
 func (HeroWidget) Describe() string {
-	return "Two-column hero banner (Headline :: Subtitle [:: CTA=https://url [:: Status]])"
+	return "Two-column hero banner (Headline :: Subtitle [:: CTA=https://url [:: Status [:: img=https://url]]])"
 }
 
 func (HeroWidget) ValidateCfg(cfg string) error {
-	_, _, _, _, _, _, err := parseHeroCfg(cfg)
+	_, _, _, _, _, _, _, err := parseHeroCfg(cfg)
 	return err
 }
 
 func (HeroWidget) Render(ctx RenderCtx) string {
-	headline, subtitle, ctaLabel, ctaURL, ctaDomain, status, err := parseHeroCfg(ctx.Cfg)
+	headline, subtitle, ctaLabel, ctaURL, ctaDomain, status, imgURL, err := parseHeroCfg(ctx.Cfg)
 	if err != nil {
 		return "_Invalid hero configuration._"
 	}
 	var b strings.Builder
+	if imgURL != "" {
+		b.WriteString("![")
+		b.WriteString(SanitizeInline(headline))
+		b.WriteString("](")
+		b.WriteString(imgURL)
+		b.WriteString(")\n\n")
+	}
 	if subtitle != "" || ctaURL != "" {
 		b.WriteString("<gno-columns>\n\n")
 		b.WriteString("## ")
@@ -73,19 +80,19 @@ func (HeroWidget) Render(ctx RenderCtx) string {
 	return b.String()
 }
 
-func parseHeroCfg(cfg string) (headline, subtitle, ctaLabel, ctaURL, ctaDomain, status string, err error) {
+func parseHeroCfg(cfg string) (headline, subtitle, ctaLabel, ctaURL, ctaDomain, status, imgURL string, err error) {
 	if len(cfg) > MaxSlotCfgBytes {
-		return "", "", "", "", "", "", errors.New("hero config exceeds max size")
+		return "", "", "", "", "", "", "", errors.New("hero config exceeds max size")
 	}
 	if err = CheckPrintableSingleLine(cfg); err != nil {
-		return "", "", "", "", "", "", errors.New("hero: " + err.Error())
+		return "", "", "", "", "", "", "", errors.New("hero: " + err.Error())
 	}
 	parts := strings.Split(strings.TrimSpace(cfg), "::")
 	if len(parts) == 0 || strings.TrimSpace(parts[0]) == "" {
-		return "", "", "", "", "", "", errors.New("hero requires a headline")
+		return "", "", "", "", "", "", "", errors.New("hero requires a headline")
 	}
-	if len(parts) > 4 {
-		return "", "", "", "", "", "", errors.New("hero accepts at most 4 '::' sections (Headline :: Subtitle :: CTA=https://url :: Status)")
+	if len(parts) > 5 {
+		return "", "", "", "", "", "", "", errors.New("hero accepts at most 5 '::' sections")
 	}
 	headline = strings.TrimSpace(parts[0])
 	if len(parts) >= 2 {
@@ -93,26 +100,52 @@ func parseHeroCfg(cfg string) (headline, subtitle, ctaLabel, ctaURL, ctaDomain, 
 	}
 	if len(parts) >= 3 {
 		cta := strings.TrimSpace(parts[2])
-		if cta != "" {
+		if strings.HasPrefix(cta, "img=") {
+			rawImg := strings.TrimSpace(strings.TrimPrefix(cta, "img="))
+			if _, err = ValidateHTTPSURL(rawImg); err != nil {
+				return "", "", "", "", "", "", "", errors.New("hero image: " + err.Error())
+			}
+			imgURL = rawImg
+		} else if cta != "" {
 			eq := strings.IndexByte(cta, '=')
 			if eq <= 0 {
-				return "", "", "", "", "", "", errors.New("hero CTA must be formatted as Label=https://url")
+				return "", "", "", "", "", "", "", errors.New("hero CTA must be formatted as Label=https://url")
 			}
 			ctaLabel = strings.TrimSpace(cta[:eq])
 			ctaURL = strings.TrimSpace(cta[eq+1:])
 			if ctaLabel == "" {
-				return "", "", "", "", "", "", errors.New("hero CTA label cannot be empty")
+				return "", "", "", "", "", "", "", errors.New("hero CTA label cannot be empty")
 			}
 			ctaDomain, err = ValidateHTTPSURL(ctaURL)
 			if err != nil {
-				return "", "", "", "", "", "", errors.New("hero CTA: " + err.Error())
+				return "", "", "", "", "", "", "", errors.New("hero CTA: " + err.Error())
 			}
 		}
 	}
-	if len(parts) == 4 {
-		status = strings.TrimSpace(parts[3])
+	if len(parts) >= 4 {
+		p4 := strings.TrimSpace(parts[3])
+		if strings.HasPrefix(p4, "img=") {
+			rawImg := strings.TrimSpace(strings.TrimPrefix(p4, "img="))
+			if _, err = ValidateHTTPSURL(rawImg); err != nil {
+				return "", "", "", "", "", "", "", errors.New("hero image: " + err.Error())
+			}
+			imgURL = rawImg
+		} else {
+			status = p4
+		}
 	}
-	return headline, subtitle, ctaLabel, ctaURL, ctaDomain, status, nil
+	if len(parts) == 5 {
+		p5 := strings.TrimSpace(parts[4])
+		if !strings.HasPrefix(p5, "img=") {
+			return "", "", "", "", "", "", "", errors.New("5th hero section must be img=https://url")
+		}
+		rawImg := strings.TrimSpace(strings.TrimPrefix(p5, "img="))
+		if _, err = ValidateHTTPSURL(rawImg); err != nil {
+			return "", "", "", "", "", "", "", errors.New("hero image: " + err.Error())
+		}
+		imgURL = rawImg
+	}
+	return headline, subtitle, ctaLabel, ctaURL, ctaDomain, status, imgURL, nil
 }
 
 // --- 2. ShowcaseWidget ---
@@ -123,6 +156,7 @@ type showcaseItem struct {
 	Target string // domain or gno path
 	Status string
 	Desc   string
+	ImgURL string // optional https:// thumbnail
 }
 
 // ShowcaseWidget renders structured project or Gno realm cards.
@@ -185,6 +219,13 @@ func (ShowcaseWidget) Render(ctx RenderCtx) string {
 
 func writeShowcaseCard(b *strings.Builder, it showcaseItem) {
 	b.WriteString("<gno-frame>\n\n")
+	if it.ImgURL != "" {
+		b.WriteString("![")
+		b.WriteString(SanitizeInline(it.Title))
+		b.WriteString("](")
+		b.WriteString(it.ImgURL)
+		b.WriteString(")\n\n")
+	}
 	b.WriteString("**")
 	b.WriteString(SanitizeInline(it.Title))
 	b.WriteString("**")
@@ -241,12 +282,25 @@ func parseShowcaseCfg(cfg string) ([]showcaseItem, error) {
 		if err != nil {
 			return nil, errors.New("showcase '" + title + "': " + err.Error())
 		}
-		var status, desc string
+		var status, desc, imgURL string
 		if len(fields) >= 2 {
 			status = strings.TrimSpace(fields[1])
 		}
 		if len(fields) >= 3 {
-			desc = strings.TrimSpace(strings.Join(fields[2:], "|"))
+			var descParts []string
+			for _, f := range fields[2:] {
+				ft := strings.TrimSpace(f)
+				if strings.HasPrefix(ft, "img=") {
+					rawImg := strings.TrimSpace(strings.TrimPrefix(ft, "img="))
+					if _, err := ValidateHTTPSURL(rawImg); err != nil {
+						return nil, errors.New("showcase '" + title + "' image: " + err.Error())
+					}
+					imgURL = rawImg
+				} else if ft != "" {
+					descParts = append(descParts, ft)
+				}
+			}
+			desc = strings.Join(descParts, " | ")
 		}
 		items = append(items, showcaseItem{
 			Title:  title,
@@ -254,6 +308,7 @@ func parseShowcaseCfg(cfg string) ([]showcaseItem, error) {
 			Target: target,
 			Status: status,
 			Desc:   desc,
+			ImgURL: imgURL,
 		})
 	}
 	if len(items) == 0 {
@@ -756,4 +811,56 @@ func parseServicesCfg(cfg string) ([]serviceItem, error) {
 		return nil, errors.New("services requires at least one 'Title :: Description' entry")
 	}
 	return items, nil
+}
+
+// --- 9. ScheduleWidget (Compact Event Schedule & Tracks) ---
+
+// ScheduleWidget renders a compact 2-column event schedule & tracks/passes
+// section without "Working Experience" headings.
+// Config format: "18:00 Doors (Main Stage) ; 19:00 Demos (Hall A) [|| Pass 1 (Free RSVP) ; Track 2 (Live)]"
+type ScheduleWidget struct{}
+
+func (ScheduleWidget) Kind() string { return "schedule" }
+
+func (ScheduleWidget) Describe() string {
+	return "Compact event schedule & passes ('Time Item (Stage) ; ... || Pass (Detail) ; ...')"
+}
+
+func (ScheduleWidget) ValidateCfg(cfg string) error {
+	_, _, err := parseExperienceCfg(cfg)
+	return err
+}
+
+func (ScheduleWidget) Render(ctx RenderCtx) string {
+	left, right, err := parseExperienceCfg(ctx.Cfg)
+	if err != nil {
+		return "_Invalid schedule configuration._"
+	}
+	var b strings.Builder
+	if len(right) > 0 {
+		b.WriteString("<gno-columns>\n\n")
+		b.WriteString("### Event Schedule\n\n")
+		for _, item := range left {
+			b.WriteString("- ")
+			b.WriteString(formatResumeItem(item))
+			b.WriteByte('\n')
+		}
+		b.WriteString("\n<gno-columns-sep />\n\n")
+		b.WriteString("### Passes & Tracks\n\n")
+		for _, item := range right {
+			b.WriteString("- ")
+			b.WriteString(formatResumeItem(item))
+			b.WriteByte('\n')
+		}
+		b.WriteString("\n</gno-columns>\n")
+		return b.String()
+	}
+
+	b.WriteString("### Event Schedule\n\n")
+	for _, item := range left {
+		b.WriteString("- ")
+		b.WriteString(formatResumeItem(item))
+		b.WriteByte('\n')
+	}
+	return b.String()
 }

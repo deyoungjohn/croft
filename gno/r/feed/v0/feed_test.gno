@@ -94,3 +94,40 @@ func TestFeedPageScopedIsolation(cur realm, t *testing.T) {
 		t.Fatalf("feed leaked across page scopes:\n%s", projOut)
 	}
 }
+
+func TestTimelineLikesRepliesAndCommunityFeed(cur realm, t *testing.T) {
+	resetFeeds()
+	owner := testutils.TestAddress("comm-owner")
+	member := testutils.TestAddress("comm-member")
+	stranger := testutils.TestAddress("comm-stranger")
+
+	// Owner enables admin-curated Community Mode and approves member.
+	testing.SetRealm(testing.NewUserRealm(owner))
+	SetCommunityMode(cross(cur), "guild", true, false)
+	AddMember(cross(cur), "guild", member)
+
+	// Stranger cannot post when openPosting == false.
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	assertAborts(t, "stranger PostAsMember", func() {
+		PostAsMember(cross(cur), owner, "guild", "Spam")
+	})
+
+	// Approved member CAN post to Community Feed.
+	testing.SetRealm(testing.NewUserRealm(member))
+	PostAsMember(cross(cur), owner, "guild", "Shipping our new Gno realm today!")
+
+	// Stranger CAN like once (double-like panics) and reply.
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	Like(cross(cur), owner, "guild", 1)
+	assertAborts(t, "double Like", func() {
+		Like(cross(cur), owner, "guild", 1)
+	})
+	Reply(cross(cur), owner, "guild", 1, "Awesome work!")
+
+	out := Widget().Render(croftkit.RenderCtx{Owner: owner, PageID: "guild", Handle: "guild"})
+	for _, want := range []string{"### Community Feed", "Shipping our new Gno realm today!", "❤️ 1", "💬 1", "Awesome work"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("community feed render missing %q:\n%s", want, out)
+		}
+	}
+}
