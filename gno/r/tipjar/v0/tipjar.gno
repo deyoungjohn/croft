@@ -300,14 +300,30 @@ func Render(path string) string {
 // Widget returns the croftkit.Widget adapter for registration in the host realm
 // or in Mode B standalone realms.
 func Widget() croftkit.Widget {
-	return adapter{}
+	return adapter{donateMode: false}
 }
 
-type adapter struct{}
+// DonateWidget returns a project-friendly "donate" widget backed by the same
+// non-custodial tipjar engine (buttons: 1 GNOT, 5 GNOT, Donate privately).
+func DonateWidget() croftkit.Widget {
+	return adapter{donateMode: true}
+}
 
-func (adapter) Kind() string { return "tipjar" }
+type adapter struct {
+	donateMode bool
+}
 
-func (adapter) Describe() string {
+func (a adapter) Kind() string {
+	if a.donateMode {
+		return "donate"
+	}
+	return "tipjar"
+}
+
+func (a adapter) Describe() string {
+	if a.donateMode {
+		return "Non-custodial GNOT project donations (cfg: amounts=1,5)"
+	}
 	return "Non-custodial GNOT tip jar & funding goal (cfg: amounts=1,5 [; goal=100 ; label=Title])"
 }
 
@@ -316,7 +332,7 @@ func (adapter) ValidateCfg(cfg string) error {
 	return err
 }
 
-func (adapter) Render(ctx croftkit.RenderCtx) string {
+func (a adapter) Render(ctx croftkit.RenderCtx) string {
 	parsed, err := parseConfig(ctx.Cfg)
 	if err != nil {
 		parsed = jarConfig{Presets: defaultPresets()}
@@ -407,7 +423,8 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("</gno-frame>\n\n")
 		sb.WriteString("</gno-columns>\n\n")
 	} else {
-		if ctx.PageType == croftkit.PageTypeProject {
+		isDonate := a.donateMode || ctx.PageType == croftkit.PageTypeProject
+		if isDonate {
 			sb.WriteString("### Donate\n\n")
 		} else {
 			sb.WriteString("### Tip Jar\n\n")
@@ -419,9 +436,15 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			url := buildTipURL(ctx.Owner, pid, amt)
 			sb.WriteString(`<gno-button href="`)
 			sb.WriteString(url)
-			sb.WriteString(`" label="⚡ Tip `)
-			sb.WriteString(formatGnot(amt))
-			sb.WriteString(` GNOT" variant="`)
+			if isDonate {
+				sb.WriteString(`" label="`)
+				sb.WriteString(formatGnot(amt))
+				sb.WriteString(` GNOT" variant="`)
+			} else {
+				sb.WriteString(`" label="⚡ Tip `)
+				sb.WriteString(formatGnot(amt))
+				sb.WriteString(` GNOT" variant="`)
+			}
 			sb.WriteString(btnVariant)
 			sb.WriteString(`" />`)
 		}
@@ -431,7 +454,11 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			URL()
 		sb.WriteString(` <gno-button href="`)
 		sb.WriteString(privURL)
-		sb.WriteString(`" label="🕵️ Tip Privately" variant="outline" />`)
+		if isDonate {
+			sb.WriteString(`" label="🕵️ Donate privately" variant="outline" />`)
+		} else {
+			sb.WriteString(`" label="🕵️ Tip Privately" variant="outline" />`)
+		}
 		sb.WriteString("\n\n")
 	}
 
@@ -471,18 +498,32 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		top = top[:MaxTopRender]
 	}
 
-	// Render Top Tippers and Recent Tips side-by-side in 2 columns.
+	isDonate := a.donateMode || ctx.PageType == croftkit.PageTypeProject
+	topHdr := "**Top tippers:**\n\n"
+	recHdr := "**Recent tips:**\n\n"
+	verb := " tipped **"
+	if isDonate {
+		topHdr = "**Top donors:**\n\n"
+		recHdr = "**Recent donations:**\n\n"
+		verb = " donated **"
+	}
+
+	// Render Top Tippers/Donors and Recent Tips/Donations side-by-side in 2 columns.
 	sb.WriteString("<gno-columns>\n\n")
-	sb.WriteString("**Top tippers:**\n\n")
+	sb.WriteString(topHdr)
 	for _, t := range top {
-		sb.WriteString("- `")
-		sb.WriteString(shortAddr(t.addr))
-		sb.WriteString("` — **")
+		label, av := resolveTipper(ctx, address(t.addr))
+		sb.WriteString("- ")
+		if av != "" {
+			sb.WriteString("[![" + label + "](" + croftkit.SmallAvatarURL(av) + ")](" + ctx.PagePath + ") ")
+		}
+		sb.WriteString(label)
+		sb.WriteString(" — **")
 		sb.WriteString(formatGnot(t.amt))
 		sb.WriteString(" GNOT**\n")
 	}
 	sb.WriteString("\n<gno-columns-sep />\n\n")
-	sb.WriteString("**Recent tips:**\n\n")
+	sb.WriteString(recHdr)
 	shown := 0
 	for i := len(j.recent) - 1; i >= 0 && shown < MaxRecentRender; i-- {
 		rec := j.recent[i]
@@ -490,9 +531,13 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		if rec.Anonymous {
 			sb.WriteString("- _🕵️ Anonymous backer_ contributed **")
 		} else {
-			sb.WriteString("- `")
-			sb.WriteString(shortAddr(rec.Tipper.String()))
-			sb.WriteString("` tipped **")
+			label, av := resolveTipper(ctx, rec.Tipper)
+			sb.WriteString("- ")
+			if av != "" {
+				sb.WriteString("[![" + label + "](" + croftkit.SmallAvatarURL(av) + ")](" + ctx.PagePath + ") ")
+			}
+			sb.WriteString(label)
+			sb.WriteString(verb)
 		}
 		sb.WriteString(formatGnot(rec.Amount))
 		sb.WriteString(" GNOT**")
@@ -683,4 +728,14 @@ func padButtonLabel(label string, width int) string {
 		return label
 	}
 	return label + strings.Repeat("\u00a0", width-n)
+}
+
+func resolveTipper(ctx croftkit.RenderCtx, a address) (string, string) {
+	if ctx.LookupProfile != nil {
+		dn, av := ctx.LookupProfile(a)
+		if dn != "" {
+			return "**" + croftkit.SanitizeInline(dn) + "**", av
+		}
+	}
+	return "`" + shortAddr(a.String()) + "`", ""
 }

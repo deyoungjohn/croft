@@ -47,7 +47,7 @@ widget: links | GitHub=https://github.com/alice ; Blog=https://alice.dev
 	// Render page
 	pageOut := Render(handle)
 	for _, want := range []string{
-		"# 🌳 Alice — Go dev, Lagos",
+		"# Alice — Go dev, Lagos",
 		"Building tiny things on gno.land.",
 		"[GitHub](https://github.com/alice)",
 		"github.com",

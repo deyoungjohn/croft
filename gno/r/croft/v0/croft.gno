@@ -186,15 +186,17 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 		panic("invalid starter template: " + strings.Join(errs, "; "))
 	}
 
-	if t := strings.TrimSpace(title); t != "" {
-		if err := croftkit.CheckPrintableSingleLine(t); err != nil {
-			panic("invalid title: " + err.Error())
-		}
-		if utf8.RuneCountInString(t) > croftkit.MaxTitleChars {
-			panic("title exceeds max length of " + strconv.Itoa(croftkit.MaxTitleChars) + " characters")
-		}
-		spec.Title = t
+	t := strings.TrimSpace(title)
+	if t == "" {
+		panic("title is required — enter your page title")
 	}
+	if err := croftkit.CheckPrintableSingleLine(t); err != nil {
+		panic("invalid title: " + err.Error())
+	}
+	if utf8.RuneCountInString(t) > croftkit.MaxTitleChars {
+		panic("title exceeds max length of " + strconv.Itoa(croftkit.MaxTitleChars) + " characters")
+	}
+	spec.Title = t
 
 	avURL, err := croftkit.ResolveAvatarURL(avatar)
 	if err != nil {
@@ -207,23 +209,12 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 
 	// Determine a non-colliding handle without requiring a portfolio first.
 	cleanSlug := strings.TrimSpace(slug)
+	if cleanSlug == "" {
+		panic("slug is required — enter a short URL slug like 'my-guild' or 'demo-day'")
+	}
 	var handle string
 	setPrimary := !byOwner.Has(caller.String())
-	if cleanSlug == "" {
-		if setPrimary {
-			handle = makeAddressAlias(caller)
-		} else {
-			base := rootHandleOf(caller)
-			prefix := spec.Type
-			for n := 1; n <= MaxPagesPerOwner+10; n++ {
-				cand := base + "/" + prefix + "-" + strconv.Itoa(n)
-				if !pages.Has(cand) {
-					handle = cand
-					break
-				}
-			}
-		}
-	} else {
+	{
 		if err := validateHandleChars(cleanSlug); err != nil {
 			panic("invalid slug: " + err.Error())
 		}
@@ -427,6 +418,93 @@ func addSlotToPage(cur realm, page *Page, kind, cfg string) {
 	if k == "tipjar" {
 		tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, c)
 	}
+}
+
+// CreateBlankPage creates a clean, empty Croft page of any type (community,
+// event, project, campaign, portfolio) with no prefilled template slots so the
+// owner can add and customize widgets from scratch. Enforces slug & title.
+func CreateBlankPage(cur realm, pageType, slug, title, avatar, coverImgURL string) string {
+	caller := requireUserCaller(cur)
+	if len(ownerPages(caller)) >= MaxPagesPerOwner {
+		panic("owner already has max pages (" + strconv.Itoa(MaxPagesPerOwner) + ")")
+	}
+	rawType := strings.ToLower(strings.TrimSpace(pageType))
+	if rawType == "" {
+		rawType = croftkit.PageTypeCommunity
+	}
+	pt := croftkit.NormalizePageType(rawType)
+	if !croftkit.IsValidPageType(pt) {
+		panic("unknown page type: " + rawType + " (allowed: community, event, project, campaign, portfolio)")
+	}
+	t := strings.TrimSpace(title)
+	if t == "" {
+		panic("title is required — enter your page title")
+	}
+	if err := croftkit.CheckPrintableSingleLine(t); err != nil {
+		panic("invalid title: " + err.Error())
+	}
+	if utf8.RuneCountInString(t) > croftkit.MaxTitleChars {
+		panic("title exceeds max length of " + strconv.Itoa(croftkit.MaxTitleChars) + " characters")
+	}
+	cleanSlug := strings.TrimSpace(slug)
+	if cleanSlug == "" {
+		panic("slug is required — enter a short URL slug like 'my-guild' or 'my-project'")
+	}
+	if err := validateHandleChars(cleanSlug); err != nil {
+		panic("invalid slug: " + err.Error())
+	}
+	avURL, err := croftkit.ResolveAvatarURL(avatar)
+	if err != nil {
+		panic(err.Error())
+	}
+	cvURL, err := croftkit.ValidateCoverURL(coverImgURL)
+	if err != nil {
+		panic(err.Error())
+	}
+	setPrimary := !byOwner.Has(caller.String())
+	var handle string
+	if setPrimary && ownsNamespace(caller, cleanSlug) && !pages.Has(cleanSlug) {
+		handle = cleanSlug
+	} else {
+		handle = rootHandleOf(caller) + "/" + cleanSlug
+	}
+	if pages.Has(handle) {
+		panic("page handle already exists: " + handle)
+	}
+	page := createPage(caller, handle, setPrimary)
+	page.Type = pt
+	page.Title = t
+	page.AvatarURL = avURL
+	page.CoverURL = cvURL
+	recordAction(caller, "CreateBlankPage")
+	return handle
+}
+
+// EditSlotFor replaces the config string of an existing widget slot in place (owner or editor).
+func EditSlotFor(cur realm, handle string, index int, cfg string) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	if index < 0 || index >= len(page.Slots) {
+		panic("slot index out of range")
+	}
+	c := strings.TrimSpace(cfg)
+	if len(c) > croftkit.MaxSlotCfgBytes {
+		panic("widget config exceeds max size")
+	}
+	k := page.Slots[index].Kind
+	entry := getActiveKind(k)
+	if entry == nil {
+		panic("widget kind not found or disabled: " + k)
+	}
+	if err := entry.W.ValidateCfg(c); err != nil {
+		panic("invalid widget config: " + err.Error())
+	}
+	page.Slots[index].Cfg = c
+	page.Updated = runtime.ChainHeight()
+	if k == "tipjar" || k == "donate" {
+		tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, c)
+	}
+	recordAction(caller, "EditSlotFor")
 }
 
 // RemoveSlot removes the slot at index from the caller's primary page.
