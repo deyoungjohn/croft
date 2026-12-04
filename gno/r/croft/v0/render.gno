@@ -149,20 +149,21 @@ func renderPage(handle string) string {
 	} else {
 		avURL = croftkit.PageTypeIconURL(page.Type)
 	}
-	if avURL != "" {
-		b.WriteString("![Avatar](")
-		b.WriteString(avURL)
-		b.WriteString(")\n\n")
-	}
-
-	// Header: theme icon + sanitized title (or handle if title unset).
+	// Header: inline page icon/avatar + sanitized title on the same line (no fire/theme emoji).
 	heading := page.Handle
 	if page.Title != "" {
 		heading = croftkit.SanitizeInline(page.Title)
 	}
 	b.WriteString("# ")
-	b.WriteString(croftkit.ThemeIcon(page.Theme))
-	b.WriteString(" ")
+	if avURL != "" {
+		b.WriteString("[![Avatar](")
+		b.WriteString(avURL)
+		b.WriteString(")](")
+		b.WriteString(relativeRealmPath)
+		b.WriteString(":")
+		b.WriteString(page.Handle)
+		b.WriteString(") ")
+	}
 	b.WriteString(heading)
 	b.WriteString("\n\n")
 	if page.Type != "" && page.Type != croftkit.DefaultPageType || len(page.Tags) > 0 || authorName != "" {
@@ -251,7 +252,7 @@ func renderPage(handle string) string {
 	b.WriteString(relativeRealmPath)
 	b.WriteString(":source:")
 	b.WriteString(page.Handle)
-	b.WriteString(") · [Make yours](")
+	b.WriteString(") · [Edit page](" + relativeRealmPath + ":edit:" + page.Handle + ") · [Make yours](")
 	b.WriteString(relativeRealmPath)
 	b.WriteString(":build)\n")
 	return b.String()

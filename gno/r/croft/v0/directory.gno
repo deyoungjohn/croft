@@ -29,7 +29,7 @@ func renderDirectory(sub string) string {
 	mode := "recent"
 	filterType := ""
 	filterTag := ""
-	heading := "🧭 Croft Directory — Recently Updated"
+	heading := "Croft Directory — Recently Updated"
 
 	switch {
 	case s == "":
@@ -42,7 +42,7 @@ func renderDirectory(sub string) string {
 		heading = "🏷️ Croft Directory — #" + croftkit.SanitizeInline(filterTag)
 	case croftkit.IsValidPageType(s):
 		filterType = croftkit.NormalizePageType(s)
-		heading = "🧭 Croft Directory — " + croftkit.PageTypeLabel(filterType)
+		heading = "Croft Directory — " + croftkit.PageTypeLabel(filterType)
 	default:
 		return "# Directory filter not found\n\nUnknown directory filter `" + croftkit.SanitizeInline(s) + "`.\n\n[← Browse Directory](" + relativeRealmPath + ":dir)"
 	}

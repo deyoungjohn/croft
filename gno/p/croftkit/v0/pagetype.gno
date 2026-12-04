@@ -149,7 +149,7 @@ widget: roadmap | [done] Spatial audit & typography study ; [active] Brass fabri
 widget: links | Studio Archive=https://gno.land ; Design Notes=https://docs.gno.land
 widget: feed
 widget: guestbook | max=200
-widget: tipjar | amounts=1,5
+widget: donate | amounts=1,5
 `
 	case "research":
 		return `title: Watershed Atlas — Research Project
@@ -163,7 +163,7 @@ widget: roadmap | [done] Baseline sampling across 6 creeks ; [active] Q4 lab cro
 widget: poll
 widget: links | Field Protocol=https://docs.gno.land ; Open Data=https://gno.land
 widget: feed
-widget: tipjar | amounts=1,5
+widget: donate | amounts=1,5
 widget: guestbook | max=200
 `
 	default:
@@ -179,7 +179,7 @@ widget: roadmap | [done] Deterministic CRDT core & fuzz tests ; [active] Schema-
 widget: poll
 widget: links | Docs=https://docs.gno.land ; GitHub=https://github.com/gnolang/gno
 widget: feed
-widget: tipjar | amounts=1,5
+widget: donate | amounts=1,5
 `
 	}
 }

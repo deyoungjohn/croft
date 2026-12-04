@@ -134,3 +134,59 @@ func TestQARound2ProfilesInCommentsTypeIconsAndTimestamps(cur realm, t *testing.
 		t.Fatalf("guestbook must render UTC time, not block number:\n%s", portOut)
 	}
 }
+
+func TestQARound3InlineIconsDonateWidgetBlankPageAndEditSlot(cur realm, t *testing.T) {
+	owner := testutils.TestAddress("qa3-owner")
+	donor := testutils.TestAddress("qa3-donor")
+
+	// 1. QuickCreatePage must reject blank slug or blank title (0 gas wasted).
+	testing.SetRealm(testing.NewUserRealm(owner))
+	assertPanics(t, "blank slug in QuickCreatePage", func() {
+		QuickCreatePage(cross(cur), "portfolio", "", "My Title", "", "")
+	})
+	assertPanics(t, "blank title in QuickCreatePage", func() {
+		QuickCreatePage(cross(cur), "portfolio", "myslug", "", "", "")
+	})
+
+	// 2. CreateBlankPage creates an empty page with 0 prefilled slots, and EditSlotFor edits slots in place.
+	blankH := CreateBlankPage(cross(cur), "project", "custom-proj", "My Custom Project", "", "")
+	AddSlotFor(cross(cur), blankH, "bio", "Initial bio")
+	EditSlotFor(cross(cur), blankH, 0, "Edited to my taste!")
+	AddSlotFor(cross(cur), blankH, "donate", "amounts=1,5")
+
+	// Donor sets profile (no portfolio!) and donates 1 GNOT.
+	testing.IssueCoins(chain.PackageAddress("gno.land/r/nym-croft001/tipjar/v0"), chain.Coins{{Denom: "ugnot", Amount: 1_000_000}})
+	testing.SetRealm(testing.NewUserRealm(donor))
+	SetProfile(cross(cur), "Young", "mike")
+	testing.SetOriginCaller(donor)
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 1_000_000}})
+	tipjar.TipPage(cross(cur), owner, blankH, "Keep shipping!")
+
+	out := Render(blankH)
+	for _, want := range []string{
+		"Edited to my taste!",
+		"### Donate",
+		`label="1 GNOT"`,
+		`label="5 GNOT"`,
+		`label="🕵️ Donate privately"`,
+		"**Top donors:**",
+		"**Recent donations:**",
+		"**Young** donated **1 GNOT**",
+		"assets/avatars/sm/man-1.png",
+		"[![Avatar](" + croftkit.PageTypeIconURL("project") + ")](" + relativeRealmPath + ":" + blankH + ") My Custom Project",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected %q in custom project render:\n%s", want, out)
+		}
+	}
+
+	// Directory heading must not have compass emoji.
+	if strings.Contains(Render("dir"), "🧭") {
+		t.Fatalf("directory should not contain compass emoji")
+	}
+
+	// :edit page must expose EditSlotFor button.
+	if !strings.Contains(Render("edit:"+blankH), "EditSlotFor") {
+		t.Fatalf("expected EditSlotFor button on :edit page")
+	}
+}

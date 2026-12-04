@@ -42,7 +42,7 @@ func TestOnboardingProfileAndCommunityFirstQuickCreate(cur realm, t *testing.T) 
 		"Lagos Builders Guild",
 		"by **Ada Lovelace**",
 		"![Cover](https://example.com/lagos-cover.png)",
-		"![Avatar](" + croftkit.PresetAvatarURL("man-4") + ")",
+		"[![Avatar](" + croftkit.PresetAvatarURL("man-4") + ")](" + relativeRealmPath + ":" + commHandle + ") Lagos Builders Guild",
 	} {
 		if !strings.Contains(commOut, want) {
 			t.Fatalf("expected %q in community page render:\n%s", want, commOut)
@@ -59,7 +59,7 @@ func TestOnboardingProfileAndCommunityFirstQuickCreate(cur realm, t *testing.T) 
 	}
 	evOut := Render(evHandle)
 	// Falls back to owner's Profile avatar (woman-2) when page avatar is empty.
-	if !strings.Contains(evOut, "![Avatar]("+croftkit.PageTypeIconURL("event")+")") {
+	if !strings.Contains(evOut, "[![Avatar]("+croftkit.PageTypeIconURL("event")+")]("+relativeRealmPath+":"+evHandle+") Onyx Demo Day") {
 		t.Fatalf("expected event page to inherit profile avatar:\n%s", evOut)
 	}
 

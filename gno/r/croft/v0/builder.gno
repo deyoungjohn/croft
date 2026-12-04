@@ -112,6 +112,7 @@ func renderBuild() string {
 		{"code", "+ Code", "sh :: gno test ./..."},
 		{"guestbook", "+ Guestbook", "max=200"},
 		{"tipjar", "+ Tip jar", "amounts=1,5"},
+		{"donate", "+ Donate", "amounts=1,5"},
 		{"feed", "+ Feed", ""},
 		{"poll", "+ Poll", ""},
 		{"rsvp", "+ RSVP", ""},
@@ -158,6 +159,8 @@ func writeQuickCreateButtons(b *strings.Builder) {
 		u := txlink.NewLink("QuickCreatePage").AddArgs("pageType", "project:"+pv).URL()
 		b.WriteString(gnoButton(u, croftkit.ProjectTemplateLabel(pv), "outline"))
 	}
+	b.WriteString("\n\n**Or start completely blank (no prefilled template text):**\n\n")
+	b.WriteString(gnoButton(txlink.NewLink("CreateBlankPage").URL(), "✨ Create blank page", "outline"))
 }
 
 // renderEdit renders owner controls for a page (Blueprint §5.1).
@@ -235,6 +238,9 @@ func renderEdit(handle string) string {
 				b.WriteString(gnoButton(dnURL, "↓", "outline"))
 				b.WriteByte(' ')
 			}
+			edURL := txlink.NewLink("EditSlotFor").AddArgs("handle", page.Handle, "index", idxStr, "cfg", slot.Cfg).URL()
+			b.WriteString(gnoButton(edURL, "✏️ Edit", "outline"))
+			b.WriteByte(' ')
 			rmURL := txlink.NewLink("RemoveSlotFor").AddArgs("handle", page.Handle, "index", idxStr).URL()
 			b.WriteString(gnoButton(rmURL, "Remove", "caution outline"))
 			b.WriteByte('\n')

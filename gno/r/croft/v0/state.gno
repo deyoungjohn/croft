@@ -90,6 +90,7 @@ func init() {
 	registerCoreWidget(croftkit.CodeWidget{}, croftkitPkgPath)
 	registerCoreWidget(guestbook.Widget(), guestbookPkgPath)
 	registerCoreWidget(tipjar.Widget(), tipjarPkgPath)
+	registerCoreWidget(tipjar.DonateWidget(), tipjarPkgPath)
 	registerCoreWidget(feed.Widget(), feedPkgPath)
 	registerCoreWidget(poll.Widget(), pollPkgPath)
 	registerCoreWidget(rsvp.Widget(), rsvpPkgPath)
