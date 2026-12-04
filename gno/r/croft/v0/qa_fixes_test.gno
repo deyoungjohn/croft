@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"gno.land/p/nt/testutils/v0"
+	"gno.land/p/nym-croft001/croftkit/v0"
 	"gno.land/r/nym-croft001/feed/v0"
+	"gno.land/r/nym-croft001/guestbook/v0"
 	"gno.land/r/nym-croft001/poll/v0"
 	"gno.land/r/nym-croft001/rsvp/v0"
 	"gno.land/r/nym-croft001/tipjar/v0"
@@ -74,4 +76,61 @@ func TestQAFixesOwnerGuardsGoalCapDonateAndButtons(cur realm, t *testing.T) {
 	assertPanics(t, "visitor ConfigureForOwner", func() {
 		rsvp.ConfigureForOwner(cross(cur), owner, evHandle, "Hijack Event", 50)
 	})
+}
+
+func TestQARound2ProfilesInCommentsTypeIconsAndTimestamps(cur realm, t *testing.T) {
+	owner := testutils.TestAddress("qa2-owner")
+	commenter := testutils.TestAddress("qa2-commenter")
+
+	// 1. SetProfile must enforce non-empty display name.
+	testing.SetRealm(testing.NewUserRealm(commenter))
+	assertPanics(t, "empty displayName in SetProfile", func() {
+		SetProfile(cross(cur), "   ", "mike")
+	})
+
+	// 2. Commenter sets ONLY display name + avatar ("mike") with ZERO portfolio/pages.
+	SetProfile(cross(cur), "Young", "mike")
+	if PageOf(commenter.String()) != "" {
+		t.Fatalf("commenter should not need a page to have a profile")
+	}
+
+	// 3. Owner creates a Community page (no custom avatar -> enlarged community icon + Member updates)
+	//    and a Portfolio page with guestbook.
+	testing.SetRealm(testing.NewUserRealm(owner))
+	commH := QuickCreatePage(cross(cur), "community", "guild2", "Guild Two", "", "")
+	feed.SetCommunityMode(cross(cur), commH, true, false)
+	feed.PostPage(cross(cur), commH, "Hello builders!")
+
+	portH := QuickCreatePage(cross(cur), "portfolio", "port2", "Owner Portfolio", "jenny", "")
+
+	// Commenter replies on community post & signs portfolio guestbook.
+	testing.SetRealm(testing.NewUserRealm(commenter))
+	feed.Reply(cross(cur), owner, commH, 1, "Love this!")
+	guestbook.SignPage(cross(cur), owner, portH, "Great work!")
+
+	commOut := Render(commH)
+	for _, want := range []string{
+		croftkit.PageTypeIconURL("community"),
+		"### Member updates",
+		"**@Young**",
+		"assets/avatars/sm/man-1.png",
+	} {
+		if !strings.Contains(commOut, want) {
+			t.Fatalf("expected %q in community render:\n%s", want, commOut)
+		}
+	}
+
+	portOut := Render(portH)
+	for _, want := range []string{
+		"**Young**",
+		"assets/avatars/sm/man-1.png",
+		"UTC",
+	} {
+		if !strings.Contains(portOut, want) {
+			t.Fatalf("expected %q in portfolio guestbook render:\n%s", want, portOut)
+		}
+	}
+	if strings.Contains(portOut, "(block ") {
+		t.Fatalf("guestbook must render UTC time, not block number:\n%s", portOut)
+	}
 }
