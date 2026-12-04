@@ -54,8 +54,7 @@ func Render(path string) string {
 
 func renderLanding() string {
 	var b strings.Builder
-	b.WriteString("![Croft](" + croftkit.CroftIconURL + ")\n\n")
-	b.WriteString("# Croft\n\n")
+	b.WriteString("# " + inlineCroftIcon() + " Croft\n\n")
 	b.WriteString("<gno-frame>\n\n")
 	b.WriteString("On-chain spaces for **communities, events, projects, campaigns & portfolios** on Gno.land. Join and participate immediately — no portfolio required, zero hosting, source one click away, and third-party widgets sandboxed by tier.\n\n")
 
