@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"gno.land/p/nym-croft001/croftkit/v0"
+	"gno.land/r/nym-croft001/feed/v0"
 	"gno.land/r/nym-croft001/tipjar/v0"
 	susers "gno.land/r/sys/users"
 )
@@ -17,14 +18,16 @@ import (
 // in r/sys/users (or matches the caller's own address).
 func Claim(cur realm, handle string) {
 	caller := requireUserCaller(cur)
-	if byOwner.Has(caller.String()) {
-		panic("caller already owns a Croft page")
-	}
-
 	h := strings.TrimSpace(handle)
 	if h == "" {
+		if byOwner.Has(caller.String()) {
+			panic("caller already owns a Croft page")
+		}
 		h = makeAddressAlias(caller)
 	} else {
+		if len(ownerPages(caller)) >= MaxPagesPerOwner {
+			panic("owner already has max pages (" + strconv.Itoa(MaxPagesPerOwner) + ")")
+		}
 		if err := validateHandleChars(h); err != nil {
 			panic("invalid handle: " + err.Error())
 		}
@@ -108,8 +111,11 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 	page.CardStyle = spec.CardStyle
 	page.Slots = spec.Slots
 	page.Updated = runtime.ChainHeight()
+	if page.Type == croftkit.PageTypeCommunity {
+		feed.EnableCommunityFromHost(cross(cur), page.Owner, page.Handle)
+	}
 	for _, s := range spec.Slots {
-		if s.Kind == "tipjar" {
+		if s.Kind == "tipjar" || s.Kind == "donate" {
 			tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
 		}
 	}
@@ -163,7 +169,7 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 
 	rawType := strings.ToLower(strings.TrimSpace(pageType))
 	if rawType == "" {
-		rawType = croftkit.PageTypeCommunity
+		panic("pageType is required (community, event, project, campaign, portfolio)")
 	}
 	var tplSrc string
 	switch rawType {
@@ -430,7 +436,7 @@ func CreateBlankPage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 	}
 	rawType := strings.ToLower(strings.TrimSpace(pageType))
 	if rawType == "" {
-		rawType = croftkit.PageTypeCommunity
+		panic("pageType is required (community, event, project, campaign, portfolio)")
 	}
 	pt := croftkit.NormalizePageType(rawType)
 	if !croftkit.IsValidPageType(pt) {
@@ -476,6 +482,9 @@ func CreateBlankPage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 	page.Title = t
 	page.AvatarURL = avURL
 	page.CoverURL = cvURL
+	if pt == croftkit.PageTypeCommunity {
+		feed.EnableCommunityFromHost(cross(cur), page.Owner, page.Handle)
+	}
 	recordAction(caller, "CreateBlankPage")
 	return handle
 }

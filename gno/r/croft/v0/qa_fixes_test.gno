@@ -190,3 +190,36 @@ func TestQARound3InlineIconsDonateWidgetBlankPageAndEditSlot(cur realm, t *testi
 		t.Fatalf("expected EditSlotFor button on :edit page")
 	}
 }
+
+func TestQARound4CommunityAutoEnableBlankPageTypesTipsAndPageTargeting(cur realm, t *testing.T) {
+	owner := testutils.TestAddress("qa4-owner")
+	testing.SetRealm(testing.NewUserRealm(owner))
+
+	// 1. Creating a Community page from template MUST auto-enable community feed so PostAsMember works immediately.
+	commH := QuickCreatePage(cross(cur), "community", "open-comm", "Open Comm", "", "")
+	feed.PostAsMember(cross(cur), owner, commH, "First member update works right away!")
+	if !strings.Contains(Render(commH), "First member update works right away!") {
+		t.Fatalf("expected community PostAsMember update to render immediately")
+	}
+
+	// 2. CreateBlankPage must reject blank pageType (never silently default to community).
+	assertPanics(t, "blank pageType in CreateBlankPage", func() {
+		CreateBlankPage(cross(cur), "", "my-blank", "My Blank", "", "")
+	})
+
+	// 3. Blank portfolio renders helpful [!TIP] + direct Edit button, and :edit:<handle> prefills handle on AddSlotFor.
+	blankPort := CreateBlankPage(cross(cur), "portfolio", "my-port", "My Portfolio", "mike", "")
+	blankOut := Render(blankPort)
+	if !strings.Contains(blankOut, "[!TIP]") || !strings.Contains(blankOut, ":edit:"+blankPort) {
+		t.Fatalf("expected [!TIP] and direct edit button on blank page:\n%s", blankOut)
+	}
+	editOut := Render("edit:" + blankPort)
+	if !strings.Contains(editOut, "func=AddSlotFor&handle=") || !strings.Contains(editOut, "[!TIP]") {
+		t.Fatalf("expected prefilled AddSlotFor buttons and [!TIP] on :edit page:\n%s", editOut)
+	}
+
+	// 4. Empty Poll and RSVP render [!TIP] guides.
+	if !strings.Contains(Render(commH), "[!TIP]") {
+		t.Fatalf("expected [!TIP] guide on unconfigured poll")
+	}
+}

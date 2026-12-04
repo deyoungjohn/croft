@@ -75,6 +75,25 @@ func EngagementStats() (likes int, replies int, engagers int) {
 	return totalLikes, totalReplies, uniqueEngagers.Size()
 }
 
+const croftHostPkgPath = "gno.land/r/nym-croft001/croft/v0"
+
+// EnableCommunityFromHost automatically enables Community Feed mode (admin-curated
+// member updates; owner + approved members can post, everyone can like & reply)
+// whenever the Croft host realm creates or updates a Community page.
+func EnableCommunityFromHost(cur realm, owner address, pageID string) {
+	if cur.Previous().PkgPath() != croftHostPkgPath {
+		panic("unauthorized: EnableCommunityFromHost may only be called by croft host realm")
+	}
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
+	f := getOrCreateFeed(owner, pageID)
+	f.communityMode = true
+}
+
 // SetCommunityMode enables or disables multi-member Community Feed mode on the
 // caller's pageID. When openPosting is false, only the owner and AddMember-approved
 // addresses may post; when true, any user EOA may post.
