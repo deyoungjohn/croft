@@ -22,6 +22,8 @@ type Spec struct {
 	Type        string   // portfolio | project | event | community | campaign
 	Tags        []string // optional discovery tags (<= MaxTags)
 	Theme       string
+	Avatar      string // optional preset or https:// avatar URL
+	Cover       string // optional https:// cover image URL
 	ButtonStyle string // filled | outline
 	CardStyle   string // cards | compact
 	Slots       []Slot
@@ -56,6 +58,8 @@ func Parse(src string) (Spec, error) {
 	seenType := false
 	seenTags := false
 	seenTheme := false
+	seenAvatar := false
+	seenCover := false
 	seenButtons := false
 	seenCards := false
 
@@ -120,6 +124,28 @@ func Parse(src string) (Spec, error) {
 			}
 			spec.Theme = val
 
+		case "avatar":
+			if seenAvatar {
+				return Spec{}, lineErr(lineNum, "duplicate 'avatar' key")
+			}
+			seenAvatar = true
+			av, err := ResolveAvatarURL(val)
+			if err != nil {
+				return Spec{}, lineErr(lineNum, err.Error())
+			}
+			spec.Avatar = av
+
+		case "cover":
+			if seenCover {
+				return Spec{}, lineErr(lineNum, "duplicate 'cover' key")
+			}
+			seenCover = true
+			cv, err := ValidateCoverURL(val)
+			if err != nil {
+				return Spec{}, lineErr(lineNum, err.Error())
+			}
+			spec.Cover = cv
+
 		case "buttons":
 			if seenButtons {
 				return Spec{}, lineErr(lineNum, "duplicate 'buttons' key")
@@ -153,7 +179,7 @@ func Parse(src string) (Spec, error) {
 			spec.Slots = append(spec.Slots, slot)
 
 		default:
-			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, buttons, cards, widget)")
+			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, avatar, cover, buttons, cards, widget)")
 		}
 	}
 
@@ -198,6 +224,16 @@ func Format(s Spec) string {
 	b.WriteString("theme: ")
 	b.WriteString(theme)
 	b.WriteByte('\n')
+	if s.Avatar != "" {
+		b.WriteString("avatar: ")
+		b.WriteString(s.Avatar)
+		b.WriteByte('\n')
+	}
+	if s.Cover != "" {
+		b.WriteString("cover: ")
+		b.WriteString(s.Cover)
+		b.WriteByte('\n')
+	}
 	if s.ButtonStyle != "" && s.ButtonStyle != DefaultButtonStyle {
 		b.WriteString("buttons: ")
 		b.WriteString(s.ButtonStyle)

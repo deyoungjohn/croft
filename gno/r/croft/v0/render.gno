@@ -31,6 +31,8 @@ func Render(path string) string {
 	switch {
 	case path == "":
 		return renderLanding()
+	case path == "start":
+		return renderStart()
 	case path == "build":
 		return renderBuild()
 	case path == "dir":
@@ -52,13 +54,15 @@ func Render(path string) string {
 
 func renderLanding() string {
 	var b strings.Builder
-	b.WriteString("# 🔥 Croft\n\n")
+	b.WriteString("![Croft](" + croftkit.CroftIconURL + ")\n\n")
 	b.WriteString("<gno-frame>\n\n")
-	b.WriteString("Publish **any** on-chain page on Gno.land — personal pages, project hubs, events, communities & funding campaigns. Zero hosting, source one click away, and third-party widgets sandboxed by tier.\n\n")
+	b.WriteString("On-chain spaces for **communities, events, projects, campaigns & portfolios** on Gno.land. Join and participate immediately — no portfolio required, zero hosting, source one click away, and third-party widgets sandboxed by tier.\n\n")
 
-	b.WriteString(gnoButton(relativeRealmPath+":build", "Build a page", "tip"))
+	b.WriteString(gnoButton(relativeRealmPath+":start", "Get started", "tip"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":dir", "Explore directory", "outline"))
+	b.WriteByte(' ')
+	b.WriteString(gnoButton(relativeRealmPath+":build", "Build a page", "outline"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":catalog", "Widget catalog", "outline"))
 	b.WriteByte(' ')
@@ -125,6 +129,22 @@ func renderPage(handle string) string {
 	}
 
 	var b strings.Builder
+	// Optional page cover banner at top.
+	if page.CoverURL != "" {
+		b.WriteString("![Cover](")
+		b.WriteString(page.CoverURL)
+		b.WriteString(")\n\n")
+	}
+
+	// Optional page or owner profile PFP + display name.
+	avURL := effectiveAvatar(page)
+	authorName := DisplayNameOf(page.Owner.String())
+	if avURL != "" {
+		b.WriteString("![Avatar](")
+		b.WriteString(avURL)
+		b.WriteString(")\n\n")
+	}
+
 	// Header: theme icon + sanitized title (or handle if title unset).
 	heading := page.Handle
 	if page.Title != "" {
@@ -135,12 +155,27 @@ func renderPage(handle string) string {
 	b.WriteString(" ")
 	b.WriteString(heading)
 	b.WriteString("\n\n")
-	if page.Type != "" && page.Type != croftkit.DefaultPageType || len(page.Tags) > 0 {
-		b.WriteString(croftkit.PageTypeLabel(page.Type))
+	if page.Type != "" && page.Type != croftkit.DefaultPageType || len(page.Tags) > 0 || authorName != "" {
+		metaStarted := false
+		if authorName != "" {
+			b.WriteString("by **" + croftkit.SanitizeInline(authorName) + "**")
+			metaStarted = true
+		}
+		if page.Type != "" && page.Type != croftkit.DefaultPageType {
+			if metaStarted {
+				b.WriteString(" · ")
+			}
+			b.WriteString(croftkit.PageTypeLabel(page.Type))
+			metaStarted = true
+		}
 		for _, tag := range page.Tags {
-			b.WriteString(" · `#")
+			if metaStarted {
+				b.WriteString(" · ")
+			}
+			b.WriteString("`#")
 			b.WriteString(tag)
 			b.WriteByte('`')
+			metaStarted = true
 		}
 		b.WriteString("\n\n")
 	}
@@ -175,6 +210,8 @@ func renderPage(handle string) string {
 			ButtonStyle: page.ButtonStyle,
 			CardStyle:   page.CardStyle,
 			GoalReached: goalReached,
+			AvatarURL:   avURL,
+			AuthorName:  authorName,
 			PagePath:    pagePath,
 		}
 		raw := entry.W.Render(ctx)
