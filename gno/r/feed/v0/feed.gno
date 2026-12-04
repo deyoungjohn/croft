@@ -292,7 +292,7 @@ func (adapter) ValidateCfg(cfg string) error {
 func (adapter) Render(ctx croftkit.RenderCtx) string {
 	pid := strings.TrimSpace(ctx.PageID)
 	f := getFeed(ctx.Owner, pid)
-	isCommunity := f != nil && f.communityMode
+	isCommunity := (f != nil && f.communityMode) || ctx.PageType == croftkit.PageTypeCommunity
 	btnVariant := croftkit.PrimaryButtonVariant(ctx.ButtonStyle)
 	if ctx.ButtonStyle == "" {
 		btnVariant = "outline"
@@ -300,21 +300,16 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 
 	var sb strings.Builder
 	if isCommunity {
-		sb.WriteString("### Community Feed\n\n")
-		if f.openPosting {
-			sb.WriteString("`🌐 Open to all members` ")
-		} else {
-			sb.WriteString("`🔐 Admin-curated · " + strconv.Itoa(f.members.Size()+1) + " members` ")
-		}
+		sb.WriteString("### Member updates\n\n")
 		postURL := txlink.Realm(realmPath).NewLink("PostAsMember").
 			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
 			URL()
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(postURL)
-		sb.WriteString(`" label="✍️ New community post" variant="`)
+		sb.WriteString(`" label="✍️ Post member update" variant="`)
 		sb.WriteString(btnVariant)
 		sb.WriteString(`" />`)
-		sb.WriteString("\n\n")
+		sb.WriteString(" _Member updates · non-members can ❤️ like & 💬 reply below._\n\n")
 	} else {
 		sb.WriteString("### Timeline\n\n")
 		postURL := txlink.Realm(realmPath).NewLink("PostForOwner").
@@ -340,9 +335,13 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		}
 		p := val.(*PostItem)
 		shown++
-		author := shortAddr(p.Author.String())
-		if p.Author == ctx.Owner && strings.TrimSpace(ctx.Handle) != "" {
-			author = croftkit.SanitizeInline(strings.TrimSpace(ctx.Handle))
+		author, authorAv := resolveAuthor(ctx, p.Author)
+		if author == "" {
+			if p.Author == ctx.Owner && strings.TrimSpace(ctx.Handle) != "" {
+				author = croftkit.SanitizeInline(strings.TrimSpace(ctx.Handle))
+			} else {
+				author = shortAddr(p.Author.String())
+			}
 		}
 		ts := formatTimestamp(p.CreatedAt)
 		seqStr := strconv.FormatUint(p.Seq, 10)
@@ -369,6 +368,9 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		}
 
 		sb.WriteString("<gno-frame>\n\n")
+		if authorAv != "" {
+			sb.WriteString("[![" + author + "](" + croftkit.SmallAvatarURL(authorAv) + ")](" + ctx.PagePath + ") ")
+		}
 		sb.WriteString("**@")
 		sb.WriteString(author)
 		sb.WriteString("**\n\n")
@@ -388,8 +390,16 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			}
 			for i := start; i < len(p.Replies); i++ {
 				rep := p.Replies[i]
-				sb.WriteString("> - **@")
-				sb.WriteString(shortAddr(rep.Author.String()))
+				repName, repAv := resolveAuthor(ctx, rep.Author)
+				if repName == "" {
+					repName = shortAddr(rep.Author.String())
+				}
+				sb.WriteString("> - ")
+				if repAv != "" {
+					sb.WriteString("[![" + repName + "](" + croftkit.SmallAvatarURL(repAv) + ")](" + ctx.PagePath + ") ")
+				}
+				sb.WriteString("**@")
+				sb.WriteString(repName)
 				sb.WriteString("**: ")
 				sb.WriteString(croftkit.SanitizeInline(rep.Msg))
 				sb.WriteByte('\n')
@@ -460,4 +470,15 @@ func formatTimestamp(unixSec int64) string {
 		return "On-chain"
 	}
 	return time.Unix(unixSec, 0).UTC().Format("Jan 2, 2006 · 15:04 UTC")
+}
+
+func resolveAuthor(ctx croftkit.RenderCtx, a address) (string, string) {
+	if ctx.LookupProfile == nil {
+		return "", ""
+	}
+	name, av := ctx.LookupProfile(a)
+	if name != "" {
+		name = croftkit.SanitizeInline(name)
+	}
+	return name, av
 }

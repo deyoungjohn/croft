@@ -13,6 +13,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"gno.land/p/moul/txlink/v0"
 	"gno.land/p/nt/avl/v0"
@@ -30,12 +31,13 @@ const (
 
 // Entry is a single guestbook signature.
 type Entry struct {
-	Seq      uint64
-	Signer   address
-	Msg      string
-	Height   int64
-	Hidden   bool
-	HiddenAt int64
+	Seq       uint64
+	Signer    address
+	Msg       string
+	Height    int64
+	CreatedAt int64
+	Hidden    bool
+	HiddenAt  int64
 }
 
 type book struct {
@@ -104,7 +106,8 @@ func signPage(cur realm, owner address, pageID, msg string) {
 		Seq:    seq,
 		Signer: signer,
 		Msg:    m,
-		Height: now,
+		Height:    now,
+		CreatedAt: time.Now().Unix(),
 	})
 	b.lastSign.Set(signer.String(), now)
 	totalSigns++
@@ -298,10 +301,23 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		}
 		shown++
 		msg := croftkit.EnforceBudget(e.Msg, maxLen)
-		sb.WriteString("- **")
-		sb.WriteString(shortAddr(e.Signer))
-		sb.WriteString("** _(block ")
-		sb.WriteString(strconv.FormatInt(e.Height, 10))
+		signerLabel := shortAddr(e.Signer)
+		signerAv := ""
+		if ctx.LookupProfile != nil {
+			dn, av := ctx.LookupProfile(e.Signer)
+			if dn != "" {
+				signerLabel = croftkit.SanitizeInline(dn)
+			}
+			signerAv = av
+		}
+		sb.WriteString("- ")
+		if signerAv != "" {
+			sb.WriteString("[![" + signerLabel + "](" + croftkit.SmallAvatarURL(signerAv) + ")](" + ctx.PagePath + ") ")
+		}
+		sb.WriteString("**")
+		sb.WriteString(signerLabel)
+		sb.WriteString("** _(")
+		sb.WriteString(formatTimestamp(e.CreatedAt))
 		sb.WriteString(")_: ")
 		sb.WriteString(croftkit.SanitizeBlock(msg))
 		sb.WriteByte('\n')
@@ -370,4 +386,11 @@ func parseMaxCfg(cfg string) (int, error) {
 		return 0, errors.New("guestbook max must be between " + strconv.Itoa(MinCfgMaxBytes) + " and " + strconv.Itoa(MaxMsgBytes))
 	}
 	return n, nil
+}
+
+func formatTimestamp(unixSec int64) string {
+	if unixSec <= 0 {
+		return "On-chain"
+	}
+	return time.Unix(unixSec, 0).UTC().Format("Jan 2, 2006 · 15:04 UTC")
 }

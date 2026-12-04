@@ -10,6 +10,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"gno.land/p/moul/txlink/v0"
 	"gno.land/p/nt/avl/v0"
@@ -33,6 +34,7 @@ type Poll struct {
 	Voters      avl.Tree // voter address string -> int (option index)
 	Closed      bool
 	CloseHeight int64 // 0 = no block deadline
+	CloseUnix   int64 // estimated UTC close time (seconds)
 	Created     int64
 }
 
@@ -89,8 +91,10 @@ func createPoll(owner address, pageID, question, optionsList string, durationBlo
 
 	now := runtime.ChainHeight()
 	closeHeight := int64(0)
+	closeUnix := int64(0)
 	if durationBlocks > 0 {
 		closeHeight = now + durationBlocks
+		closeUnix = time.Now().Unix() + durationBlocks*5
 	}
 
 	polls.Set(croftkit.ScopeKey(owner, pageID), &Poll{
@@ -98,6 +102,7 @@ func createPoll(owner address, pageID, question, optionsList string, durationBlo
 		Options:     opts,
 		Counts:      make([]int, len(opts)),
 		CloseHeight: closeHeight,
+		CloseUnix:   closeUnix,
 		Created:     now,
 	})
 }
@@ -215,7 +220,11 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	if closed {
 		sb.WriteString(" _(closed)_")
 	} else if p.CloseHeight > 0 {
-		sb.WriteString(" _(open until block " + strconv.FormatInt(p.CloseHeight, 10) + ")_")
+		if p.CloseUnix > 0 {
+			sb.WriteString(" _(closes " + time.Unix(p.CloseUnix, 0).UTC().Format("Jan 2, 2006 · 15:04 UTC") + ")_")
+		} else {
+			sb.WriteString(" _(open)_")
+		}
 	}
 	sb.WriteString("\n\n")
 

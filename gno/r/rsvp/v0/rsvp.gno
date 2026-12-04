@@ -374,9 +374,14 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 				continue
 			}
 			shown++
-			sb.WriteString("- `")
-			sb.WriteString(shortAddr(a.Addr.String()))
-			sb.WriteByte('`')
+			attLabel := "`" + shortAddr(a.Addr.String()) + "`"
+			if ctx.LookupProfile != nil {
+				if dn, _ := ctx.LookupProfile(a.Addr); dn != "" {
+					attLabel = "**" + croftkit.SanitizeInline(dn) + "**"
+				}
+			}
+			sb.WriteString("- ")
+			sb.WriteString(attLabel)
 			if a.CheckedIn {
 				sb.WriteString(" ✅")
 			}

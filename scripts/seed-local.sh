@@ -29,24 +29,27 @@ call_tx() {
 
 echo "=== 2. Setting profile & creating all 5 page types ==="
 call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "SetProfile" \
-  -args "Ada Lovelace" -args "woman-2"
+  -args "Ada Lovelace" -args "jenny"
 
 call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" \
-  -args "community" -args "builders-guild" -args "Builders Guild Hub" -args "man-4" -args ""
+  -args "community" -args "builders-guild" -args "Builders Guild Hub" -args "" -args ""
 
 call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" \
-  -args "event" -args "luna-lights" -args "Luna Lights Fest" -args "woman-3" -args ""
+  -args "event" -args "luna-lights" -args "Luna Lights Fest" -args "" -args ""
 
 call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" \
-  -args "project:technical" -args "atlas-sync" -args "Atlas Sync — Technical Project" -args "man-1" -args ""
+  -args "project:technical" -args "atlas-sync" -args "Atlas Sync — Technical Project" -args "" -args ""
 
 call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" \
-  -args "campaign" -args "small-acts" -args "Small Acts, Immense Change" -args "woman-5" -args ""
+  -args "campaign" -args "small-acts" -args "Small Acts, Immense Change" -args "" -args ""
 
 call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" \
-  -args "portfolio" -args "ada" -args "Ada — Product Designer & Gno Builder" -args "woman-2" -args ""
+  -args "portfolio" -args "ada" -args "Ada — Product Designer & Gno Builder" -args "jenny" -args ""
 
 echo "=== 3. Populating live poll, RSVP, and community feed ==="
+call_tx -pkgpath "gno.land/r/nym-croft001/feed/v0" -func "SetCommunityMode" \
+  -args "$DEV_H/builders-guild" -args "true" -args "false"
+
 call_tx -pkgpath "gno.land/r/nym-croft001/feed/v0" -func "PostPage" \
   -args "$DEV_H/builders-guild" -args "Welcome to Builders Guild on Croft! Drop a reply or vote in the poll below."
 

@@ -28,21 +28,23 @@ func renderStart() string {
 	b.WriteString("### Built-in Avatars\n\n")
 	b.WriteString("<gno-columns>\n\n")
 	for _, id := range croftkit.MaleAvatarPresets() {
-		b.WriteString("![" + id + "](" + croftkit.PresetAvatarURL(id) + ")\n\n")
-		b.WriteString(gnoButton(txlink.NewLink("SetProfile").AddArgs("avatar", id).URL(), "Use "+id, "outline"))
+		lbl := croftkit.AvatarLabel(id)
+		b.WriteString("![" + lbl + "](" + croftkit.PresetAvatarURL(id) + ")\n\n")
+		b.WriteString(gnoButton(txlink.NewLink("SetProfile").AddArgs("avatar", strings.ToLower(lbl)).URL(), "Use "+lbl, "outline"))
 		b.WriteString("\n\n")
 	}
 	b.WriteString("<gno-columns-sep />\n\n")
 	for _, id := range croftkit.FemaleAvatarPresets() {
-		b.WriteString("![" + id + "](" + croftkit.PresetAvatarURL(id) + ")\n\n")
-		b.WriteString(gnoButton(txlink.NewLink("SetProfile").AddArgs("avatar", id).URL(), "Use "+id, "outline"))
+		lbl := croftkit.AvatarLabel(id)
+		b.WriteString("![" + lbl + "](" + croftkit.PresetAvatarURL(id) + ")\n\n")
+		b.WriteString(gnoButton(txlink.NewLink("SetProfile").AddArgs("avatar", strings.ToLower(lbl)).URL(), "Use "+lbl, "outline"))
 		b.WriteString("\n\n")
 	}
 	b.WriteString("</gno-columns>\n\n")
 
 	// Step 2: Launch any page type directly (no portfolio required, never overwrites)
 	b.WriteString("## 2. Launch a page in 1 transaction (optional)\n\n")
-	b.WriteString("Pick what you want to create — each button opens a form with fields for **slug**, **title**, **avatar** (preset like `man-1` / `woman-2` or custom `https://` URL), and **cover image** (`https://` URL). Creating a new page never overwrites your existing pages.\n\n")
+	b.WriteString("Pick what you want to create — each button opens a form with fields for **slug**, **title**, **avatar** (preset like `mike` / `jenny` or custom `https://` URL), and **cover image** (`https://` URL). Creating a new page never overwrites your existing pages.\n\n")
 	writeQuickCreateButtons(&b)
 	b.WriteString("\n\n")
 
@@ -70,7 +72,7 @@ func renderBuild() string {
 	// Quick-start 1-click creator with image/avatar inputs (never overwrites existing pages)
 	b.WriteString("### Quick Start — Create any page with title, avatar & cover image (1 transaction)\n\n")
 	writeQuickCreateButtons(&b)
-	b.WriteString("\n\n_Tip: In the `avatar` field, enter a built-in preset (`man-1`..`man-5`, `woman-1`..`woman-5`, `default`) or any `https://` image URL. In `coverImgURL`, paste any `https://` banner URL._\n\n")
+	b.WriteString("\n\n_Tip: In the `avatar` field, enter a built-in preset (`mike`, `daniel`, `marcus`, `leo`, `david`, `maya`, `jenny`, `sofia`, `clara`, `zara`, `default`) or any `https://` image URL. In `coverImgURL`, paste any `https://` banner URL._\n\n")
 
 	// Step 1
 	b.WriteString("### Step 1 — Claim a primary handle (or create a sub-page)\n\n")
@@ -205,8 +207,9 @@ func renderEdit(handle string) string {
 		if i > 0 {
 			b.WriteByte(' ')
 		}
-		u := txlink.NewLink("SetPageImagesFor").AddArgs("handle", page.Handle, "avatar", id, "coverImgURL", "").URL()
-		b.WriteString(gnoButton(u, id, "outline"))
+		lbl := croftkit.AvatarLabel(id)
+		u := txlink.NewLink("SetPageImagesFor").AddArgs("handle", page.Handle, "avatar", strings.ToLower(lbl), "coverImgURL", "").URL()
+		b.WriteString(gnoButton(u, lbl, "outline"))
 	}
 	b.WriteString("\n\n")
 

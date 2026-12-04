@@ -125,7 +125,7 @@ func TestTimelineLikesRepliesAndCommunityFeed(cur realm, t *testing.T) {
 	Reply(cross(cur), owner, "guild", 1, "Awesome work!")
 
 	out := Widget().Render(croftkit.RenderCtx{Owner: owner, PageID: "guild", Handle: "guild"})
-	for _, want := range []string{"### Community Feed", "Shipping our new Gno realm today!", "❤️ 1", "💬 1", "Awesome work"} {
+	for _, want := range []string{"### Member updates", "Shipping our new Gno realm today!", "❤️ 1", "💬 1", "Awesome work"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("community feed render missing %q:\n%s", want, out)
 		}

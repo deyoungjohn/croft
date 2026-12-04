@@ -122,13 +122,14 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 func SetProfile(cur realm, displayName, avatar string) {
 	caller := requireUserCaller(cur)
 	name := strings.TrimSpace(displayName)
-	if name != "" {
-		if err := croftkit.CheckPrintableSingleLine(name); err != nil {
-			panic("invalid display name: " + err.Error())
-		}
-		if utf8.RuneCountInString(name) > croftkit.MaxDisplayChars {
-			panic("display name exceeds max length of " + strconv.Itoa(croftkit.MaxDisplayChars) + " characters")
-		}
+	if name == "" {
+		panic("display name is required — please enter your preferred display name")
+	}
+	if err := croftkit.CheckPrintableSingleLine(name); err != nil {
+		panic("invalid display name: " + err.Error())
+	}
+	if utf8.RuneCountInString(name) > croftkit.MaxDisplayChars {
+		panic("display name exceeds max length of " + strconv.Itoa(croftkit.MaxDisplayChars) + " characters")
 	}
 	avURL, err := croftkit.ResolveAvatarURL(avatar)
 	if err != nil {

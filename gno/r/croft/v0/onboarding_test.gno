@@ -59,7 +59,7 @@ func TestOnboardingProfileAndCommunityFirstQuickCreate(cur realm, t *testing.T) 
 	}
 	evOut := Render(evHandle)
 	// Falls back to owner's Profile avatar (woman-2) when page avatar is empty.
-	if !strings.Contains(evOut, "![Avatar]("+croftkit.PresetAvatarURL("woman-2")+")") {
+	if !strings.Contains(evOut, "![Avatar]("+croftkit.PageTypeIconURL("event")+")") {
 		t.Fatalf("expected event page to inherit profile avatar:\n%s", evOut)
 	}
 
@@ -84,7 +84,7 @@ func TestOnboardingProfileAndCommunityFirstQuickCreate(cur realm, t *testing.T) 
 		"Welcome to Croft",
 		"SetProfile",
 		"QuickCreatePage",
-		"man-1", "man-5", "woman-1", "woman-5",
+		"Use Mike", "Use David", "Use Maya", "Use Zara",
 	} {
 		if !strings.Contains(startOut, want) {
 			t.Fatalf("expected %q in :start render", want)

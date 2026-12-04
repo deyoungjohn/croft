@@ -136,9 +136,19 @@ func renderPage(handle string) string {
 		b.WriteString(")\n\n")
 	}
 
-	// Optional page or owner profile PFP + display name.
-	avURL := effectiveAvatar(page)
+	// Page icon / avatar:
+	// - Portfolio pages show the owner's personal PFP.
+	// - Project / Community / Event / Campaign pages show an enlarged type icon
+	//   unless the owner explicitly set a custom page-specific avatar.
 	authorName := DisplayNameOf(page.Owner.String())
+	avURL := ""
+	if page.Type == "" || page.Type == croftkit.PageTypePortfolio {
+		avURL = effectiveAvatar(page)
+	} else if page.AvatarURL != "" {
+		avURL = page.AvatarURL
+	} else {
+		avURL = croftkit.PageTypeIconURL(page.Type)
+	}
 	if avURL != "" {
 		b.WriteString("![Avatar](")
 		b.WriteString(avURL)
@@ -212,7 +222,10 @@ func renderPage(handle string) string {
 			CardStyle:   page.CardStyle,
 			GoalReached: goalReached,
 			AvatarURL:   avURL,
-			AuthorName:  authorName,
+			AuthorName: authorName,
+			LookupProfile: func(a address) (string, string) {
+				return DisplayNameOf(a.String()), AvatarOf(a.String())
+			},
 			PagePath:    pagePath,
 		}
 		raw := entry.W.Render(ctx)

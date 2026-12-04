@@ -67,7 +67,8 @@ type RenderCtx struct {
 	CardStyle   string  // cards | compact
 	GoalReached bool    // true when a page's campaign/tipjar funding goal has been met
 	AvatarURL   string  // optional resolved https:// avatar URL for the page/owner
-	AuthorName  string  // optional display name for the page owner
+	AuthorName    string                                      // optional display name for the page owner
+	LookupProfile func(addr address) (displayName, avatarURL string) // optional host profile resolver (zero import cycles)
 	PagePath    string  // e.g. "gno.land/r/nym-croft001/croft/v0:alice"
 }
 
