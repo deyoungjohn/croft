@@ -205,6 +205,7 @@ func renderPage(handle string) string {
 			Owner:       page.Owner,
 			PageID:      page.Handle,
 			Handle:      page.Handle,
+			PageType:    page.Type,
 			Cfg:         slot.Cfg,
 			Theme:       page.Theme,
 			ButtonStyle: page.ButtonStyle,

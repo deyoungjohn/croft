@@ -50,7 +50,20 @@ func Stats() (votes int, voters int) {
 // Create creates (or replaces) a poll on the caller's page scoped by pageID.
 // optionsList is ';'-separated (2..5 options). durationBlocks == 0 means no deadline.
 func Create(cur realm, pageID, question, optionsList string, durationBlocks int64) {
-	owner := requireUserCaller(cur)
+	createPoll(requireUserCaller(cur), pageID, question, optionsList, durationBlocks)
+}
+
+// CreateForOwner creates or replaces a poll on (owner, pageID).
+// Rejects any non-owner caller outright in simulation (0 gas spent).
+func CreateForOwner(cur realm, owner address, pageID, question, optionsList string, durationBlocks int64) {
+	caller := requireUserCaller(cur)
+	if caller != owner {
+		panic("unauthorized: only the page owner can create a poll on this page")
+	}
+	createPoll(caller, pageID, question, optionsList, durationBlocks)
+}
+
+func createPoll(owner address, pageID, question, optionsList string, durationBlocks int64) {
 	if err := croftkit.ValidatePageID(pageID); err != nil {
 		panic("invalid pageID: " + err.Error())
 	}
@@ -184,7 +197,9 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 
 	p := getPoll(ctx.Owner, pid)
 	if p == nil {
-		createURL := txlink.Realm(realmPath).NewLink("Create").AddArgs("pageID", pid).URL()
+		createURL := txlink.Realm(realmPath).NewLink("CreateForOwner").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid, "durationBlocks", "0").
+			URL()
 		sb.WriteString("_No active poll yet._ ")
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(createURL)

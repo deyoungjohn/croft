@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"gno.land/p/nym-croft001/croftkit/v0"
+	"gno.land/r/nym-croft001/tipjar/v0"
 	susers "gno.land/r/sys/users"
 )
 
@@ -76,7 +77,7 @@ func ApplyCroftfile(cur realm, src string) {
 	}
 
 	page := getOrCreatePage(caller)
-	applySpecToPage(page, spec)
+	applySpecToPage(cur, page, spec)
 	recordAction(caller, "ApplyCroftfile")
 }
 
@@ -88,11 +89,11 @@ func ApplyCroftfileFor(cur realm, handle, src string) {
 	if len(errs) > 0 {
 		panic("invalid croftfile:\n" + strings.Join(errs, "\n"))
 	}
-	applySpecToPage(page, spec)
+	applySpecToPage(cur, page, spec)
 	recordAction(caller, "ApplyCroftfileFor")
 }
 
-func applySpecToPage(page *Page, spec croftkit.Spec) {
+func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 	page.Title = spec.Title
 	page.Type = spec.Type
 	page.Tags = spec.Tags
@@ -107,6 +108,11 @@ func applySpecToPage(page *Page, spec croftkit.Spec) {
 	page.CardStyle = spec.CardStyle
 	page.Slots = spec.Slots
 	page.Updated = runtime.ChainHeight()
+	for _, s := range spec.Slots {
+		if s.Kind == "tipjar" {
+			tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
+		}
+	}
 }
 
 // SetProfile sets or updates the caller's optional display name and avatar PFP.
@@ -206,7 +212,7 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 		if setPrimary {
 			handle = makeAddressAlias(caller)
 		} else {
-			base := PageOf(caller.String())
+			base := rootHandleOf(caller)
 			prefix := spec.Type
 			for n := 1; n <= MaxPagesPerOwner+10; n++ {
 				cand := base + "/" + prefix + "-" + strconv.Itoa(n)
@@ -223,10 +229,7 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 		if setPrimary && ownsNamespace(caller, cleanSlug) && !pages.Has(cleanSlug) {
 			handle = cleanSlug
 		} else {
-			base := PageOf(caller.String())
-			if base == "" {
-				base = makeAddressAlias(caller)
-			}
+			base := rootHandleOf(caller)
 			handle = base + "/" + cleanSlug
 		}
 	}
@@ -235,7 +238,7 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 	}
 
 	page := createPage(caller, handle, setPrimary)
-	applySpecToPage(page, spec)
+	applySpecToPage(cur, page, spec)
 	if avURL != "" {
 		page.AvatarURL = avURL
 		// Also populate owner's profile avatar if unset so PFP shows across Croft.
@@ -390,7 +393,7 @@ func setThemeOnPage(page *Page, theme string) {
 func AddSlot(cur realm, kind, cfg string) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPage(caller)
-	addSlotToPage(page, kind, cfg)
+	addSlotToPage(cur, page, kind, cfg)
 	recordAction(caller, "AddSlot")
 }
 
@@ -398,11 +401,11 @@ func AddSlot(cur realm, kind, cfg string) {
 func AddSlotFor(cur realm, handle, kind, cfg string) {
 	caller := requireUserCaller(cur)
 	page := requireEditablePage(caller, handle)
-	addSlotToPage(page, kind, cfg)
+	addSlotToPage(cur, page, kind, cfg)
 	recordAction(caller, "AddSlotFor")
 }
 
-func addSlotToPage(page *Page, kind, cfg string) {
+func addSlotToPage(cur realm, page *Page, kind, cfg string) {
 	if len(page.Slots) >= croftkit.MaxSlots {
 		panic("page already has max slots (" + strconv.Itoa(croftkit.MaxSlots) + ")")
 	}
@@ -420,6 +423,9 @@ func addSlotToPage(page *Page, kind, cfg string) {
 	}
 	page.Slots = append(page.Slots, croftkit.Slot{Kind: k, Cfg: c})
 	page.Updated = runtime.ChainHeight()
+	if k == "tipjar" {
+		tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, c)
+	}
 }
 
 // RemoveSlot removes the slot at index from the caller's primary page.
@@ -921,3 +927,14 @@ type simpleErr string
 
 func (e simpleErr) Error() string { return string(e) }
 func errMsg(s string) error       { return simpleErr(s) }
+
+func rootHandleOf(owner address) string {
+	base := PageOf(owner.String())
+	if base == "" {
+		return makeAddressAlias(owner)
+	}
+	if idx := strings.IndexByte(base, '/'); idx > 0 {
+		return base[:idx]
+	}
+	return base
+}

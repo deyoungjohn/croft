@@ -118,6 +118,16 @@ func PostPage(cur realm, pageID, text string) {
 	postInternal(cur, requireUserCaller(cur), pageID, text, false)
 }
 
+// PostForOwner publishes a status update on (owner, pageID)'s timeline.
+// Rejects any non-owner caller outright in simulation (0 gas spent).
+func PostForOwner(cur realm, owner address, pageID, text string) {
+	caller := requireUserCaller(cur)
+	if caller != owner {
+		panic("unauthorized: only the page owner can post to this timeline")
+	}
+	postInternal(cur, caller, pageID, text, false)
+}
+
 // PostAsMember publishes a post to (owner, pageID)'s Community Feed.
 // Requires Community Mode enabled and caller to be owner, an approved member,
 // or any user when openPosting is enabled.
@@ -307,12 +317,9 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("\n\n")
 	} else {
 		sb.WriteString("### Timeline\n\n")
-		var postURL string
-		if pid == "" {
-			postURL = txlink.Realm(realmPath).NewLink("Post").URL()
-		} else {
-			postURL = txlink.Realm(realmPath).NewLink("PostPage").AddArgs("pageID", pid).URL()
-		}
+		postURL := txlink.Realm(realmPath).NewLink("PostForOwner").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
+			URL()
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(postURL)
 		sb.WriteString(`" label="✍️ Post to timeline" variant="`)
