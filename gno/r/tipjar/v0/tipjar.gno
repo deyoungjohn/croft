@@ -121,6 +121,29 @@ func SetGoalCap(cur realm, pageID string, capUgnot int64) {
 	j.capUgnot = capUgnot
 }
 
+const croftHostPkgPath = "gno.land/r/nym-croft001/croft/v0"
+
+// SyncGoalCapFromHost synchronizes the on-chain hard funding cap (capUgnot) from
+// a Croft page's validated tipjar slot config whenever the Croft host realm
+// creates or updates a page. Strictly gated to the Croft host realm.
+func SyncGoalCapFromHost(cur realm, owner address, pageID, cfg string) {
+	if cur.Previous().PkgPath() != croftHostPkgPath {
+		panic("unauthorized: SyncGoalCapFromHost may only be called by croft host realm")
+	}
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
+	parsed, err := parseConfig(cfg)
+	if err != nil || parsed.GoalUgnot <= 0 {
+		return
+	}
+	j := getOrCreateJar(owner, pageID)
+	j.capUgnot = parsed.GoalUgnot
+}
+
 // SetClosed manually closes or reopens contributions on the caller's pageID.
 func SetClosed(cur realm, pageID string, closed bool) {
 	caller := cur.Previous()
@@ -358,9 +381,9 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 				url := buildTipURL(ctx.Owner, pid, amt)
 				sb.WriteString(`<gno-button href="`)
 				sb.WriteString(url)
-				sb.WriteString(`" label="⚡ Fund `)
-				sb.WriteString(formatGnot(amt))
-				sb.WriteString(` GNOT" variant="`)
+				sb.WriteString(`" label="`)
+				sb.WriteString(padButtonLabel("⚡ Fund "+formatGnot(amt)+" GNOT", 18))
+				sb.WriteString(`" variant="`)
 				sb.WriteString(btnVariant)
 				sb.WriteString(`" />` + "\n\n")
 			}
@@ -371,16 +394,24 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 				URL()
 			sb.WriteString(`<gno-button href="`)
 			sb.WriteString(customURL)
-			sb.WriteString(`" label="Custom Amount" variant="outline" /> `)
+			sb.WriteString(`" label="`)
+			sb.WriteString(padButtonLabel("⚡ Custom Amount", 18))
+			sb.WriteString(`" variant="outline" />` + "\n\n")
 			sb.WriteString(`<gno-button href="`)
 			sb.WriteString(privURL)
-			sb.WriteString(`" label="🕵️ Fund Privately" variant="outline" />`)
+			sb.WriteString(`" label="`)
+			sb.WriteString(padButtonLabel("🕵️ Fund Privately", 18))
+			sb.WriteString(`" variant="outline" />`)
 			sb.WriteString("\n\n_Tip: Gno amounts use `ugnot` (`1000000ugnot` = 1 GNOT). 🔒 100% Non-Custodial._\n\n")
 		}
 		sb.WriteString("</gno-frame>\n\n")
 		sb.WriteString("</gno-columns>\n\n")
 	} else {
-		sb.WriteString("### Tip Jar\n\n")
+		if ctx.PageType == croftkit.PageTypeProject {
+			sb.WriteString("### Donate\n\n")
+		} else {
+			sb.WriteString("### Tip Jar\n\n")
+		}
 		for i, amt := range parsed.Presets {
 			if i > 0 {
 				sb.WriteByte(' ')
@@ -641,4 +672,15 @@ func shortAddr(s string) string {
 		return s
 	}
 	return s[:8] + "…" + s[len(s)-4:]
+}
+
+func padButtonLabel(label string, width int) string {
+	n := 0
+	for range label {
+		n++
+	}
+	if n >= width {
+		return label
+	}
+	return label + strings.Repeat("\u00a0", width-n)
 }

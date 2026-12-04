@@ -57,7 +57,20 @@ func Stats() (rsvps int, attendees int) {
 
 // Configure creates or updates an event's title and capacity on the caller's pageID.
 func Configure(cur realm, pageID, title string, capacity int) {
-	owner := requireUserCaller(cur)
+	configureEvent(requireUserCaller(cur), pageID, title, capacity)
+}
+
+// ConfigureForOwner configures RSVP on (owner, pageID).
+// Rejects any non-owner caller outright in simulation (0 gas spent).
+func ConfigureForOwner(cur realm, owner address, pageID, title string, capacity int) {
+	caller := requireUserCaller(cur)
+	if caller != owner {
+		panic("unauthorized: only the page owner can configure RSVP on this page")
+	}
+	configureEvent(caller, pageID, title, capacity)
+}
+
+func configureEvent(owner address, pageID, title string, capacity int) {
 	if err := croftkit.ValidatePageID(pageID); err != nil {
 		panic("invalid pageID: " + err.Error())
 	}
@@ -272,7 +285,9 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 
 	ev := getEvent(ctx.Owner, pid)
 	if ev == nil {
-		cfgURL := txlink.Realm(realmPath).NewLink("Configure").AddArgs("pageID", pid).URL()
+		cfgURL := txlink.Realm(realmPath).NewLink("ConfigureForOwner").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid, "capacity", "50").
+			URL()
 		sb.WriteString("_Event not configured yet._ ")
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(cfgURL)

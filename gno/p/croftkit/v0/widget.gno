@@ -60,6 +60,7 @@ type RenderCtx struct {
 	Owner       address // page owner address
 	PageID      string  // page scope within owner ("" for default/Mode B standalone, or page handle/slug)
 	Handle      string  // page handle (namespace, address alias, or "<handle>/<slug>")
+	PageType    string  // portfolio | project | event | community | campaign
 	Cfg         string  // slot config (length-checked by host)
 	Theme       string  // page theme name (ember | oak | moss)
 	ButtonStyle string  // filled | outline
