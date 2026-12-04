@@ -14,14 +14,14 @@ trap 'rm -rf "$TMP_HOME"' EXIT
 DEFAULT_MNEMONIC="source bonus chronic canvas draft south burst lottery vacant surface solve popular case indicate oppose farm nothing bullet exhibit title speed wink action roast"
 
 echo "=== 1. Loading gnodev default test account into temp keystore ==="
-printf "\n\n%s\n" "$DEFAULT_MNEMONIC" | gnokey add devseed --recover --home "$TMP_HOME" --insecure-password-stdin >/dev/null 2>&1
+printf "%s\n\n\n" "$DEFAULT_MNEMONIC" | gnokey add devseed --recover --home "$TMP_HOME" --insecure-password-stdin >/dev/null
 DEV_ADDR=$(gnokey list --home "$TMP_HOME" | awk '/devseed/{for(i=1;i<=NF;i++) if($i=="addr:") print $(i+1)}')
 DEV_H="${DEV_ADDR:0:10}"
 echo "Seeding with $DEV_ADDR (handle prefix: $DEV_H)"
 
 call_tx() {
   printf "\n" | gnokey maketx call \
-    -gas-fee 1000000ugnot -gas-wanted 60000000 \
+    -gas-fee 1000000ugnot -gas-wanted 120000000 \
     -chainid "$CHAIN_ID" -remote "$RPC" -broadcast \
     --home "$TMP_HOME" --insecure-password-stdin \
     "$@" devseed >/dev/null
