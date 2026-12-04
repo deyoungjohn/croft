@@ -68,7 +68,7 @@ done
 call_tx() {
   local key="$1"; shift
   printf "\n" | gnokey maketx call \
-    -gas-fee 1000000ugnot -gas-wanted 40000000 \
+    -gas-fee 1000000ugnot -gas-wanted 60000000 \
     -chainid dev -remote "$RPC" -broadcast \
     --home "$TMP_KEYS" --insecure-password-stdin \
     "$@" "$key" >/dev/null
@@ -159,5 +159,20 @@ echo "$DIR_OUT" | grep -q "Alice — Go dev, Lagos"
 ACTIVE_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:dir/active")
 echo "$ACTIVE_OUT" | grep -q "Most Active"
 echo "$ACTIVE_OUT" | grep -q "4 actions"
+
+START_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:start")
+echo "$START_OUT" | grep -q "Welcome to Croft"
+echo "$START_OUT" | grep -q "croft-icon.svg"
+echo "$START_OUT" | grep -q "man-1"
+echo "$START_OUT" | grep -q "woman-5"
+
+call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "SetProfile" -args "Bob Builder" -args "man-2"
+call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" -args "community" -args "gno-guild" -args "Gno Builders Guild" -args "woman-3" -args "https://example.com/guild-cover.png"
+BOB_H="${BOB:0:10}"
+GUILD_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$BOB_H/gno-guild")
+echo "$GUILD_OUT" | grep -q "Gno Builders Guild"
+echo "$GUILD_OUT" | grep -q "by \*\*Bob Builder\*\*"
+echo "$GUILD_OUT" | grep -q "woman-3.png"
+echo "$GUILD_OUT" | grep -q "https://example.com/guild-cover.png"
 
 echo "PASS: Croft local gnodev e2e integration test succeeded!"

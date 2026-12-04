@@ -48,6 +48,7 @@ func renderDirectory(sub string) string {
 	}
 
 	var b strings.Builder
+	b.WriteString("![Croft](" + croftkit.CroftIconURL + ")\n\n")
 	b.WriteString("# " + heading + "\n\n")
 	b.WriteString(renderDirNav(s))
 	b.WriteString("\n\n")
@@ -124,6 +125,10 @@ func renderDirectory(sub string) string {
 			b.WriteString(p.Handle)
 			b.WriteString(")** · ")
 			b.WriteString(croftkit.PageTypeLabel(p.Type))
+			if dn := DisplayNameOf(p.Owner.String()); dn != "" {
+				b.WriteString(" · by ")
+				b.WriteString(croftkit.SanitizeInline(dn))
+			}
 			if e.activity > 0 {
 				b.WriteString(" · **")
 				b.WriteString(strconv.Itoa(e.activity))
@@ -168,11 +173,11 @@ func renderDirNav(active string) string {
 	}{
 		{"", "All"},
 		{"active", "🔥 Most Active"},
-		{"portfolio", "💼 Portfolios"},
-		{"project", "🚀 Projects"},
-		{"event", "📅 Events"},
 		{"community", "🏛️ Communities"},
+		{"event", "📅 Events"},
+		{"project", "🚀 Projects"},
 		{"campaign", "🎯 Campaigns"},
+		{"portfolio", "💼 Portfolios"},
 	}
 	for i, item := range links {
 		if i > 0 {

@@ -97,10 +97,187 @@ func applySpecToPage(page *Page, spec croftkit.Spec) {
 	page.Type = spec.Type
 	page.Tags = spec.Tags
 	page.Theme = spec.Theme
+	if spec.Avatar != "" {
+		page.AvatarURL = spec.Avatar
+	}
+	if spec.Cover != "" {
+		page.CoverURL = spec.Cover
+	}
 	page.ButtonStyle = spec.ButtonStyle
 	page.CardStyle = spec.CardStyle
 	page.Slots = spec.Slots
 	page.Updated = runtime.ChainHeight()
+}
+
+// SetProfile sets or updates the caller's optional display name and avatar PFP.
+// Works for any wallet without requiring a portfolio or any Croft page.
+// avatar accepts built-in presets ("man-1".."man-5", "woman-1".."woman-5", "default"),
+// a custom https:// image URL, or "" to keep/clear.
+func SetProfile(cur realm, displayName, avatar string) {
+	caller := requireUserCaller(cur)
+	name := strings.TrimSpace(displayName)
+	if name != "" {
+		if err := croftkit.CheckPrintableSingleLine(name); err != nil {
+			panic("invalid display name: " + err.Error())
+		}
+		if utf8.RuneCountInString(name) > croftkit.MaxDisplayChars {
+			panic("display name exceeds max length of " + strconv.Itoa(croftkit.MaxDisplayChars) + " characters")
+		}
+	}
+	avURL, err := croftkit.ResolveAvatarURL(avatar)
+	if err != nil {
+		panic(err.Error())
+	}
+	prof := getProfile(caller)
+	if prof == nil {
+		prof = &Profile{}
+	}
+	if name != "" {
+		prof.DisplayName = name
+	}
+	if strings.TrimSpace(avatar) != "" {
+		prof.AvatarURL = avURL
+	}
+	prof.Updated = runtime.ChainHeight()
+	profiles.Set(caller.String(), prof)
+	recordAction(caller, "SetProfile")
+}
+
+// QuickCreatePage creates any Croft page type (community, event, project,
+// project:technical, project:creative, project:research, campaign, portfolio)
+// in one transaction with optional avatar (preset or https://) and cover image URL.
+// Does NOT require claiming a portfolio or primary page first, and never
+// overwrites an existing page.
+func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL string) string {
+	caller := requireUserCaller(cur)
+	if len(ownerPages(caller)) >= MaxPagesPerOwner {
+		panic("owner already has max pages (" + strconv.Itoa(MaxPagesPerOwner) + ")")
+	}
+
+	rawType := strings.ToLower(strings.TrimSpace(pageType))
+	if rawType == "" {
+		rawType = croftkit.PageTypeCommunity
+	}
+	var tplSrc string
+	switch rawType {
+	case "project:technical":
+		tplSrc = croftkit.ProjectStarterTemplate("technical")
+	case "project:creative":
+		tplSrc = croftkit.ProjectStarterTemplate("creative")
+	case "project:research":
+		tplSrc = croftkit.ProjectStarterTemplate("research")
+	default:
+		pt := croftkit.NormalizePageType(rawType)
+		if !croftkit.IsValidPageType(pt) {
+			panic("unknown page type: " + rawType + " (allowed: community, event, project, campaign, portfolio)")
+		}
+		tplSrc = croftkit.StarterTemplate(pt)
+	}
+
+	spec, errs := validateSpec(tplSrc)
+	if len(errs) > 0 {
+		panic("invalid starter template: " + strings.Join(errs, "; "))
+	}
+
+	if t := strings.TrimSpace(title); t != "" {
+		if err := croftkit.CheckPrintableSingleLine(t); err != nil {
+			panic("invalid title: " + err.Error())
+		}
+		if utf8.RuneCountInString(t) > croftkit.MaxTitleChars {
+			panic("title exceeds max length of " + strconv.Itoa(croftkit.MaxTitleChars) + " characters")
+		}
+		spec.Title = t
+	}
+
+	avURL, err := croftkit.ResolveAvatarURL(avatar)
+	if err != nil {
+		panic(err.Error())
+	}
+	cvURL, err := croftkit.ValidateCoverURL(coverImgURL)
+	if err != nil {
+		panic(err.Error())
+	}
+
+	// Determine a non-colliding handle without requiring a portfolio first.
+	cleanSlug := strings.TrimSpace(slug)
+	var handle string
+	setPrimary := !byOwner.Has(caller.String())
+	if cleanSlug == "" {
+		if setPrimary {
+			handle = makeAddressAlias(caller)
+		} else {
+			base := PageOf(caller.String())
+			prefix := spec.Type
+			for n := 1; n <= MaxPagesPerOwner+10; n++ {
+				cand := base + "/" + prefix + "-" + strconv.Itoa(n)
+				if !pages.Has(cand) {
+					handle = cand
+					break
+				}
+			}
+		}
+	} else {
+		if err := validateHandleChars(cleanSlug); err != nil {
+			panic("invalid slug: " + err.Error())
+		}
+		if setPrimary && ownsNamespace(caller, cleanSlug) && !pages.Has(cleanSlug) {
+			handle = cleanSlug
+		} else {
+			base := PageOf(caller.String())
+			if base == "" {
+				base = makeAddressAlias(caller)
+			}
+			handle = base + "/" + cleanSlug
+		}
+	}
+	if handle == "" || pages.Has(handle) {
+		panic("page handle already exists: " + handle)
+	}
+
+	page := createPage(caller, handle, setPrimary)
+	applySpecToPage(page, spec)
+	if avURL != "" {
+		page.AvatarURL = avURL
+		// Also populate owner's profile avatar if unset so PFP shows across Croft.
+		prof := getProfile(caller)
+		if prof == nil {
+			profiles.Set(caller.String(), &Profile{
+				AvatarURL: avURL,
+				Updated:   runtime.ChainHeight(),
+			})
+		} else if prof.AvatarURL == "" {
+			prof.AvatarURL = avURL
+			prof.Updated = runtime.ChainHeight()
+		}
+	}
+	if cvURL != "" {
+		page.CoverURL = cvURL
+	}
+	recordAction(caller, "QuickCreatePage")
+	return handle
+}
+
+// SetPageImagesFor sets or updates the avatar (preset or https:// URL) and cover
+// image (https:// URL) for a specific page (owner or editor).
+func SetPageImagesFor(cur realm, handle, avatar, coverImgURL string) {
+	caller := requireUserCaller(cur)
+	page := requireEditablePage(caller, handle)
+	if strings.TrimSpace(avatar) != "" {
+		avURL, err := croftkit.ResolveAvatarURL(avatar)
+		if err != nil {
+			panic(err.Error())
+		}
+		page.AvatarURL = avURL
+	}
+	if strings.TrimSpace(coverImgURL) != "" {
+		cvURL, err := croftkit.ValidateCoverURL(coverImgURL)
+		if err != nil {
+			panic(err.Error())
+		}
+		page.CoverURL = cvURL
+	}
+	page.Updated = runtime.ChainHeight()
+	recordAction(caller, "SetPageImagesFor")
 }
 
 // SetStyleFor updates the button style (filled | outline) and card density
@@ -476,6 +653,34 @@ func PendingOwnerOf(handle string) string {
 	return page.PendingOwner.String()
 }
 
+// ProfileOf returns "displayName | avatarURL" for addr, or "" if no profile is set.
+func ProfileOf(addr string) string {
+	v := profiles.Get(strings.TrimSpace(addr))
+	if v == nil {
+		return ""
+	}
+	p := v.(*Profile)
+	return p.DisplayName + " | " + p.AvatarURL
+}
+
+// DisplayNameOf returns the optional display name for addr, or "".
+func DisplayNameOf(addr string) string {
+	v := profiles.Get(strings.TrimSpace(addr))
+	if v == nil {
+		return ""
+	}
+	return v.(*Profile).DisplayName
+}
+
+// AvatarOf returns the resolved avatar URL for addr, or "".
+func AvatarOf(addr string) string {
+	v := profiles.Get(strings.TrimSpace(addr))
+	if v == nil {
+		return ""
+	}
+	return v.(*Profile).AvatarURL
+}
+
 // IsEditor reports whether addr has editor permissions on handle.
 func IsEditor(handle, addr string) bool {
 	page := getPage(handle)
@@ -496,6 +701,8 @@ func Croftfile(handle string) string {
 		Type:        page.Type,
 		Tags:        page.Tags,
 		Theme:       page.Theme,
+		Avatar:      page.AvatarURL,
+		Cover:       page.CoverURL,
 		ButtonStyle: page.ButtonStyle,
 		CardStyle:   page.CardStyle,
 		Slots:       page.Slots,
@@ -546,6 +753,26 @@ func requireEditablePage(caller address, handle string) *Page {
 		panic("unauthorized: caller is not the page owner or an editor")
 	}
 	return page
+}
+
+func getProfile(addr address) *Profile {
+	v := profiles.Get(addr.String())
+	if v == nil {
+		return nil
+	}
+	return v.(*Profile)
+}
+
+func effectiveAvatar(page *Page) string {
+	if page != nil && page.AvatarURL != "" {
+		return page.AvatarURL
+	}
+	if page != nil {
+		if prof := getProfile(page.Owner); prof != nil && prof.AvatarURL != "" {
+			return prof.AvatarURL
+		}
+	}
+	return ""
 }
 
 func getPage(handle string) *Page {
@@ -665,7 +892,7 @@ func validateHandleChars(h string) error {
 	}
 	// Reserve built-in route prefixes so pages cannot shadow realm routes.
 	switch h {
-	case "build", "catalog", "metrics", "edit", "source", "dir":
+	case "start", "build", "catalog", "metrics", "edit", "source", "dir":
 		return errMsg("handle is reserved")
 	}
 	return nil

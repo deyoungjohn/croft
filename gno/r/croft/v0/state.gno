@@ -36,6 +36,8 @@ type Page struct {
 	Tags         []string // discovery tags (<= croftkit.MaxTags)
 	Title        string
 	Theme        string
+	AvatarURL    string // optional page-specific avatar (falls back to owner Profile.AvatarURL)
+	CoverURL     string // optional https:// cover banner URL
 	ButtonStyle  string // filled | outline
 	CardStyle    string // cards | compact
 	Slots        []croftkit.Slot
@@ -53,10 +55,19 @@ type KindEntry struct {
 	Disabled bool // maintainer kill switch
 }
 
+// Profile stores a user's optional display name and avatar across Croft.
+// Users can set a profile without ever creating a portfolio or any page.
+type Profile struct {
+	DisplayName string
+	AvatarURL   string // resolved preset URL or validated custom https:// URL
+	Updated     int64
+}
+
 var (
 	pages        avl.Tree // handle -> *Page
 	byOwner      avl.Tree // owner address string -> primary handle string
 	pagesByOwner avl.Tree // owner address string -> []string (all handles owned)
+	profiles     avl.Tree // address string -> *Profile
 	kinds        avl.Tree // kind -> *KindEntry
 	admins       avl.Tree // admin address string -> bool
 	pageOrder    []string // handles in creation order

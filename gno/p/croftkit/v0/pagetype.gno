@@ -23,11 +23,11 @@ const (
 // AllPageTypes returns the supported page types in canonical display order.
 func AllPageTypes() []string {
 	return []string{
-		PageTypePortfolio,
-		PageTypeProject,
-		PageTypeEvent,
 		PageTypeCommunity,
+		PageTypeEvent,
+		PageTypeProject,
 		PageTypeCampaign,
+		PageTypePortfolio,
 	}
 }
 
