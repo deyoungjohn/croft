@@ -92,7 +92,7 @@ func TestOnboardingProfileAndCommunityFirstQuickCreate(cur realm, t *testing.T) 
 	}
 
 	landingOut := Render("")
-	if !strings.Contains(landingOut, croftkit.CroftIconURL) || !strings.Contains(landingOut, "# Croft") || !strings.Contains(landingOut, ":start") {
+	if !strings.Contains(landingOut, "# [![Croft]("+croftkit.CroftIconURL+")]("+relativeRealmPath+") Croft") || !strings.Contains(landingOut, ":start") {
 		t.Fatalf("expected Croft icon and :start CTA on landing page:\n%s", landingOut)
 	}
 

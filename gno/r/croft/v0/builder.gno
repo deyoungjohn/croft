@@ -14,8 +14,7 @@ import (
 // or Portfolio) in 1 transaction with built-in avatar presets or custom https:// images.
 func renderStart() string {
 	var b strings.Builder
-	b.WriteString("![Croft](" + croftkit.CroftIconURL + ")\n\n")
-	b.WriteString("# Welcome to Croft\n\n")
+	b.WriteString("# " + inlineCroftIcon() + " Welcome to Croft\n\n")
 	b.WriteString("Croft is a community-first on-chain space on Gno.land. You **never** need to create a portfolio to participate — any Adena wallet can join communities, RSVP to events, vote in polls, sign guestbooks, and send tips right away.\n\n")
 
 	// Step 1: Optional Profile & Visual Avatar Picker (5 male + 5 female + custom URL)
@@ -65,8 +64,7 @@ func renderStart() string {
 // No AI agent or CLI required — every button opens gnoweb's $help form for Adena.
 func renderBuild() string {
 	var b strings.Builder
-	b.WriteString("![Croft](" + croftkit.CroftIconURL + ")\n\n")
-	b.WriteString("# Build your Croft\n\n")
+	b.WriteString("# " + inlineCroftIcon() + " Build your Croft\n\n")
 	b.WriteString("Publish any on-chain page in under 90 seconds using Adena — no portfolio required, no CLI or AI agent needed. New here? Try the [guided onboarding & avatar picker](" + relativeRealmPath + ":start).\n\n")
 
 	// Quick-start 1-click creator with image/avatar inputs (never overwrites existing pages)
@@ -277,8 +275,7 @@ func renderEdit(handle string) string {
 // renderCatalog renders all active widget kinds, their trust tiers, budgets, and source paths.
 func renderCatalog() string {
 	var b strings.Builder
-	b.WriteString("![Croft](" + croftkit.CroftIconURL + ")\n\n")
-	b.WriteString("# 🧩 Croft Widget Catalog\n\n")
+	b.WriteString("# " + inlineCroftIcon() + " Croft Widget Catalog\n\n")
 	b.WriteString("All registered widget kinds available in Croftfiles and the browser builder.\n\n")
 
 	b.WriteString("| Kind | Tier | Budget | Description | Source |\n")
@@ -307,4 +304,8 @@ func gnoButton(href, label, variant string) string {
 		return `<gno-button href="` + href + `" label="` + label + `" />`
 	}
 	return `<gno-button href="` + href + `" label="` + label + `" variant="` + variant + `" />`
+}
+
+func inlineCroftIcon() string {
+	return "[![Croft](" + croftkit.CroftIconURL + ")](" + relativeRealmPath + ")"
 }

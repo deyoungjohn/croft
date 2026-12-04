@@ -48,8 +48,7 @@ func renderDirectory(sub string) string {
 	}
 
 	var b strings.Builder
-	b.WriteString("![Croft](" + croftkit.CroftIconURL + ")\n\n")
-	b.WriteString("# " + heading + "\n\n")
+	b.WriteString("# " + inlineCroftIcon() + " " + heading + "\n\n")
 	b.WriteString(renderDirNav(s))
 	b.WriteString("\n\n")
 
