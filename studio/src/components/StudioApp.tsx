@@ -32,7 +32,7 @@ import {
 export default function StudioApp() {
   const [mode, setMode] = useState<"visual" | "prompt">("visual");
   const [network, setNetwork] = useState<NetworkId>("local");
-  const [page, setPage] = useState<StudioPage>(() => createStarterPage("community", false));
+  const [page, setPage] = useState<StudioPage>(() => createStarterPage("community", true));
   const [walletAddr, setWalletAddr] = useState<string>("");
   const [showCroftfile, setShowCroftfile] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -106,7 +106,7 @@ export default function StudioApp() {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#09090b] text-zinc-100">
+    <div className="flex h-screen flex-col overflow-hidden bg-background font-sans font-[450] text-foreground">
       {/* Top Studio Bar */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-950 px-4 py-2.5">
         <div className="flex items-center gap-3">
@@ -114,11 +114,11 @@ export default function StudioApp() {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold tracking-tight text-white">Croft Studio</span>
-              <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+              <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
                 gno.land/r/nym-croft001/croft/v0
               </span>
             </div>
-            <div className="text-[11px] text-zinc-500">
+            <div className="text-[11px] font-normal text-zinc-500">
               Visual Drag &amp; Drop + AI Prompt → 1-Tx On-Chain gnoweb Publish
             </div>
           </div>
@@ -129,7 +129,7 @@ export default function StudioApp() {
           <select
             value={network}
             onChange={(e) => setNetwork(e.target.value as NetworkId)}
-            className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 focus:border-emerald-500/70 focus:outline-none"
+            className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 focus:border-emerald-500/70 focus:outline-none"
           >
             <option value="local">Local gnodev (:8888)</option>
             <option value="onyx">Onyx Testnet (onyx-1)</option>
@@ -139,18 +139,18 @@ export default function StudioApp() {
           <button
             type="button"
             onClick={() => setShowCroftfile(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-600"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:border-zinc-600"
           >
             <Code2 className="h-3.5 w-3.5" />
             Croftfile
-            <span className="font-mono text-[10px] text-zinc-500">{bytes}B</span>
+            <span className="text-[10px] font-normal text-zinc-500">{bytes}B</span>
           </button>
 
           {/* Connect Adena */}
           <button
             type="button"
             onClick={handleConnect}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-zinc-600"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600"
           >
             <Wallet className="h-3.5 w-3.5 text-emerald-400" />
             {walletAddr ? `${walletAddr.slice(0, 8)}…${walletAddr.slice(-4)}` : "Connect Adena"}
@@ -172,7 +172,7 @@ export default function StudioApp() {
       {/* Validation / Publish Status Banner */}
       {(publishResult || errors.length > 0) && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs ${
+          className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs font-[450] ${
             publishResult?.ok
               ? "border-emerald-500/30 bg-emerald-950/50 text-emerald-200"
               : "border-amber-500/30 bg-amber-950/40 text-amber-200"
@@ -199,10 +199,10 @@ export default function StudioApp() {
         </div>
       )}
 
-      {/* Main Split-Screen Workspace */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-2">
-        {/* Left Pane: Builder (Visual Drag & Drop | AI Prompt & gnomcp) */}
-        <div className="flex min-h-0 flex-col border-r border-zinc-800">
+      {/* Main Split-Screen Workspace: 2/3 Create, 1/3 Preview on Desktop */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-3">
+        {/* Left Pane (2/3): Builder (Visual Drag & Drop | AI Prompt & gnomcp) */}
+        <div className="flex min-h-0 flex-col border-r border-zinc-800 lg:col-span-2">
           <div className="flex items-center gap-1 border-b border-zinc-800 bg-zinc-950/80 px-4 py-2">
             <button
               type="button"
@@ -243,8 +243,8 @@ export default function StudioApp() {
           </div>
         </div>
 
-        {/* Right Pane: Shared Live gnoweb Preview */}
-        <div className="min-h-0 overflow-hidden">
+        {/* Right Pane (1/3): Shared Live gnoweb Preview */}
+        <div className="min-h-0 overflow-hidden lg:col-span-1">
           <LivePreview page={page} walletAddress={walletAddr} />
         </div>
       </div>
@@ -256,8 +256,9 @@ export default function StudioApp() {
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-white">Compiled Croftfile ({bytes} / 4096 B)</h3>
-                <p className="text-xs text-zinc-400">
-                  Generated live in the background — signed in 1 tx via <code className="text-zinc-200">PublishCroftfile</code>.
+                <p className="text-xs font-normal text-zinc-400">
+                  Generated live in the background — signed in 1 tx via{" "}
+                  <code className="font-semibold text-zinc-200">PublishCroftfile</code>.
                 </p>
               </div>
               <button
@@ -269,7 +270,7 @@ export default function StudioApp() {
               </button>
             </div>
 
-            <pre className="max-h-64 overflow-auto rounded-xl border border-zinc-800 bg-black p-3 font-mono text-xs text-emerald-300">
+            <pre className="max-h-64 overflow-auto rounded-xl border border-zinc-800 bg-black p-3 text-xs font-[450] text-emerald-300">
               {croftfile}
             </pre>
 
@@ -277,7 +278,7 @@ export default function StudioApp() {
               <button
                 type="button"
                 onClick={copyCroftfile}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-zinc-500"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-zinc-500"
               >
                 {copiedCf ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedCf ? "Copied Croftfile" : "Copy Croftfile"}
@@ -296,7 +297,7 @@ export default function StudioApp() {
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                 gnokey CLI fallback ({NETWORKS[network].label})
               </div>
-              <pre className="max-h-32 overflow-auto rounded-lg border border-zinc-800 bg-zinc-900 p-2.5 font-mono text-[11px] text-zinc-300">
+              <pre className="max-h-32 overflow-auto rounded-lg border border-zinc-800 bg-zinc-900 p-2.5 text-[11px] font-normal text-zinc-300">
                 {buildGnokeyCommand(network, page.slug || "my-page", croftfile)}
               </pre>
             </div>
