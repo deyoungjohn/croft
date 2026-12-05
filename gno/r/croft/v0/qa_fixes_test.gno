@@ -223,3 +223,38 @@ func TestQARound4CommunityAutoEnableBlankPageTypesTipsAndPageTargeting(cur realm
 		t.Fatalf("expected [!TIP] guide on unconfigured poll")
 	}
 }
+
+func TestPublishCroftfileCreateUpdateAndPermissions(cur realm, t *testing.T) {
+	owner := testutils.TestAddress("pub-owner")
+	stranger := testutils.TestAddress("pub-stranger")
+	testing.SetRealm(testing.NewUserRealm(owner))
+
+	src1 := `title: Studio Launch Guild
+type: community
+tags: gno, studio
+theme: moss
+widget: hero | Studio Launch :: Built visually in Croft Studio :: Docs=https://docs.gno.land :: Live
+widget: feed
+widget: donate | amounts=1,5
+`
+	h := PublishCroftfile(cross(cur), "studio-guild", src1)
+	if !strings.HasSuffix(h, "/studio-guild") {
+		t.Fatalf("expected handle ending in /studio-guild, got %q", h)
+	}
+	feed.PostAsMember(cross(cur), owner, h, "Published from Croft Studio!")
+	out := Render(h)
+	if !strings.Contains(out, "Studio Launch Guild") || !strings.Contains(out, "Published from Croft Studio!") || !strings.Contains(out, "### Donate") {
+		t.Fatalf("unexpected PublishCroftfile render:\n%s", out)
+	}
+
+	src2 := strings.Replace(src1, "Studio Launch Guild", "Studio Launch Guild v2", 1)
+	h2 := PublishCroftfile(cross(cur), "studio-guild", src2)
+	if h2 != h || !strings.Contains(Render(h), "Studio Launch Guild v2") {
+		t.Fatalf("expected in-place update on same slug")
+	}
+
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	assertPanics(t, "stranger PublishCroftfile overwrite", func() {
+		PublishCroftfile(cross(cur), h, src2)
+	})
+}

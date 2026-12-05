@@ -84,6 +84,59 @@ func ApplyCroftfile(cur realm, src string) {
 	recordAction(caller, "ApplyCroftfile")
 }
 
+// PublishCroftfile creates or updates a named Croft page from a complete
+// Croftfile in a single transaction. Used by Croft Studio and gnomcp AI agents.
+// - If slug already matches an existing page owned/editable by caller, updates it.
+// - Otherwise creates <slug> (if owned Gno namespace) or <rootHandle>/<slug>.
+func PublishCroftfile(cur realm, slug, src string) string {
+	caller := requireUserCaller(cur)
+	cleanSlug := strings.TrimSpace(slug)
+	if cleanSlug == "" {
+		panic("slug is required — enter a short URL slug like 'my-guild' or 'demo-day'")
+	}
+	spec, errs := validateSpec(src)
+	if len(errs) > 0 {
+		panic("invalid croftfile:\n" + strings.Join(errs, "\n"))
+	}
+	if strings.TrimSpace(spec.Title) == "" {
+		panic("title is required in Croftfile")
+	}
+
+	var targetHandle string
+	if strings.Contains(cleanSlug, "/") {
+		targetHandle = cleanSlug
+	} else {
+		if err := validateHandleChars(cleanSlug); err != nil {
+			panic("invalid slug: " + err.Error())
+		}
+		if ownsNamespace(caller, cleanSlug) {
+			targetHandle = cleanSlug
+		} else {
+			targetHandle = rootHandleOf(caller) + "/" + cleanSlug
+		}
+	}
+
+	page := getPage(targetHandle)
+	if page != nil {
+		if page.Owner != caller && !page.Editors.Has(caller.String()) {
+			panic("unauthorized: caller is not the page owner or an editor")
+		}
+	} else {
+		if strings.Contains(cleanSlug, "/") {
+			panic("page not found: " + cleanSlug + " (pass a short slug without '/' to create a new page)")
+		}
+		if len(ownerPages(caller)) >= MaxPagesPerOwner {
+			panic("owner already has max pages (" + strconv.Itoa(MaxPagesPerOwner) + ")")
+		}
+		setPrimary := !byOwner.Has(caller.String())
+		page = createPage(caller, targetHandle, setPrimary)
+	}
+
+	applySpecToPage(cur, page, spec)
+	recordAction(caller, "PublishCroftfile")
+	return page.Handle
+}
+
 // ApplyCroftfileFor applies a Croftfile to a specific page (owner or editor).
 func ApplyCroftfileFor(cur realm, handle, src string) {
 	caller := requireUserCaller(cur)
