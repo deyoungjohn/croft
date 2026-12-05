@@ -1,10 +1,30 @@
-import { ButtonStyle, CardStyle, PageType, StudioPage, Theme, WidgetKind, WidgetSlot } from "./types";
+import {
+  AVATAR_PRESETS,
+  ButtonStyle,
+  CardStyle,
+  PageType,
+  StudioPage,
+  Theme,
+  WidgetKind,
+  WidgetSlot,
+} from "./types";
 
 export const MAX_FILE_BYTES = 4096;
 export const MAX_TITLE_CHARS = 80;
 export const MAX_SLOTS = 12;
 export const MAX_SLOT_CFG_BYTES = 512;
 export const MAX_TAGS = 5;
+export const MAX_TAG_CHARS = 24;
+
+const RESERVED_SLUGS = new Set([
+  "start",
+  "build",
+  "catalog",
+  "metrics",
+  "edit",
+  "source",
+  "dir",
+]);
 
 const VALID_TYPES = new Set<PageType>(["community", "event", "project", "campaign", "portfolio"]);
 const VALID_THEMES = new Set<Theme>(["ember", "oak", "moss"]);
@@ -26,6 +46,158 @@ export function slugify(raw: string): string {
     .replace(/[^a-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 40);
+}
+
+/**
+ * Live-typing sanitizer for slugs: converts spaces to '-', keeps lowercase/digits/'-'/'_',
+ * and preserves trailing hyphens while typing so multi-word slugs are effortless.
+ */
+export function sanitizeSlugInput(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9_-]/g, "")
+    .slice(0, 40);
+}
+
+export function validateDiscoveryTags(raw: string): { tags: string[]; error: string | null } {
+  if (!raw.trim()) return { tags: [], error: null };
+
+  const parts = raw
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
+
+  if (parts.length > MAX_TAGS) {
+    return {
+      tags: parts
+        .map((t) => t.toLowerCase().replace(/[^a-z0-9-]/g, ""))
+        .filter(Boolean)
+        .slice(0, MAX_TAGS),
+      error: `Maximum ${MAX_TAGS} tags allowed.`,
+    };
+  }
+
+  const seen = new Set<string>();
+  const valid: string[] = [];
+  for (const part of parts) {
+    if (/\s/.test(part)) {
+      return {
+        tags: valid,
+        error: `Tag "${part}" cannot contain spaces — separate tags with commas.`,
+      };
+    }
+    const lower = part.toLowerCase();
+    if (!/^[a-z0-9-]+$/.test(lower)) {
+      return {
+        tags: valid,
+        error: `Tag "${part}" may only use letters, numbers, and '-'.`,
+      };
+    }
+    if (lower.length > MAX_TAG_CHARS) {
+      return {
+        tags: valid,
+        error: `Tag "${lower}" exceeds ${MAX_TAG_CHARS} characters.`,
+      };
+    }
+    if (seen.has(lower)) {
+      return {
+        tags: valid,
+        error: `Duplicate tag "${lower}".`,
+      };
+    }
+    seen.add(lower);
+    valid.push(lower);
+  }
+
+  return { tags: valid, error: null };
+}
+
+export interface StudioFieldErrors {
+  title?: string;
+  slug?: string;
+  tags?: string;
+  cover?: string;
+  avatar?: string;
+  slots?: string;
+  slotErrors: Record<string, string>;
+  totalBytes?: string;
+}
+
+export function validateStudioFields(page: StudioPage, rawTags?: string): StudioFieldErrors {
+  const result: StudioFieldErrors = { slotErrors: {} };
+
+  const title = page.title.trim();
+  if (!title) {
+    result.title = "Page title is required.";
+  } else if (Array.from(title).length > MAX_TITLE_CHARS) {
+    result.title = `Title must be ${MAX_TITLE_CHARS} characters or fewer.`;
+  }
+
+  const slug = page.slug.trim();
+  if (!slug) {
+    result.slug = "URL slug is required (3–40 chars).";
+  } else if (slug.length < 3 || slug.length > 40 || !/^[a-z0-9_-]+$/.test(slug)) {
+    result.slug = "Use 3–40 lowercase letters, digits, '-' or '_'.";
+  } else if (slug.startsWith("-") || slug.endsWith("-")) {
+    result.slug = "Slug cannot start or end with '-'.";
+  } else if (RESERVED_SLUGS.has(slug)) {
+    result.slug = `"${slug}" is a reserved route name.`;
+  }
+
+  const tagCheck = validateDiscoveryTags(rawTags !== undefined ? rawTags : page.tags.join(", "));
+  if (tagCheck.error) {
+    result.tags = tagCheck.error;
+  }
+
+  const cover = page.cover.trim();
+  if (cover && !cover.startsWith("https://")) {
+    result.cover = "Cover URL must start with https://";
+  }
+
+  const avatar = page.avatar.trim();
+  if (avatar) {
+    const lower = avatar.toLowerCase();
+    const isPreset =
+      lower === "default" ||
+      AVATAR_PRESETS.some((a) => a.id === lower || a.file.replace(".png", "") === lower);
+    if (!isPreset && !avatar.startsWith("https://")) {
+      result.avatar = "Use a preset name or a valid https:// image URL.";
+    }
+  }
+
+  if (page.slots.length > MAX_SLOTS) {
+    result.slots = `At most ${MAX_SLOTS} widgets are allowed per page.`;
+  }
+
+  const encoder = new TextEncoder();
+  page.slots.forEach((slot: WidgetSlot) => {
+    const bytes = encoder.encode(slot.cfg.trim()).length;
+    if (bytes > MAX_SLOT_CFG_BYTES) {
+      result.slotErrors[slot.id] = `Exceeds ${MAX_SLOT_CFG_BYTES} bytes (${bytes} B).`;
+    }
+  });
+
+  const compiled = compileCroftfile(page);
+  const totalBytes = encoder.encode(compiled).length;
+  if (totalBytes > MAX_FILE_BYTES) {
+    result.totalBytes = `Croftfile (${totalBytes} B) exceeds ${MAX_FILE_BYTES} B limit.`;
+  }
+
+  return result;
+}
+
+export function hasFieldErrors(fe: StudioFieldErrors): boolean {
+  return Boolean(
+    fe.title ||
+      fe.slug ||
+      fe.tags ||
+      fe.cover ||
+      fe.avatar ||
+      fe.slots ||
+      fe.totalBytes ||
+      Object.keys(fe.slotErrors).length > 0
+  );
 }
 
 /**
@@ -131,44 +303,16 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
 /**
  * Validates a StudioPage + compiled Croftfile against croftkit/v0 on-chain limits.
  */
-export function validateStudioPage(page: StudioPage): string[] {
+export function validateStudioPage(page: StudioPage, rawTags?: string): string[] {
+  const fe = validateStudioFields(page, rawTags);
   const errs: string[] = [];
-  const slug = page.slug.trim();
-  if (!slug) {
-    errs.push("Slug is required (3–40 chars, lowercase letters, digits, '-', '_').");
-  } else if (slug.length < 3 || slug.length > 40 || !/^[a-z0-9_-]+$/.test(slug)) {
-    errs.push("Slug must be 3–40 lowercase letters, digits, '-' or '_'.");
-  } else if (["start", "build", "catalog", "metrics", "edit", "source", "dir"].includes(slug)) {
-    errs.push(`Slug "${slug}" is a reserved route name.`);
-  }
-
-  const title = page.title.trim();
-  if (!title) {
-    errs.push("Title is required.");
-  } else if (Array.from(title).length > MAX_TITLE_CHARS) {
-    errs.push(`Title exceeds ${MAX_TITLE_CHARS} characters.`);
-  }
-
-  if (page.cover.trim() && !page.cover.trim().startsWith("https://")) {
-    errs.push("Cover image must be a valid https:// URL.");
-  }
-
-  if (page.slots.length > MAX_SLOTS) {
-    errs.push(`At most ${MAX_SLOTS} widgets are allowed per page.`);
-  }
-
-  const encoder = new TextEncoder();
-  page.slots.forEach((slot: WidgetSlot, i: number) => {
-    const bytes = encoder.encode(slot.cfg.trim()).length;
-    if (bytes > MAX_SLOT_CFG_BYTES) {
-      errs.push(`Widget #${i + 1} (${slot.kind}) config exceeds ${MAX_SLOT_CFG_BYTES} bytes (${bytes} B).`);
-    }
-  });
-
-  const compiled = compileCroftfile(page);
-  const totalBytes = encoder.encode(compiled).length;
-  if (totalBytes > MAX_FILE_BYTES) {
-    errs.push(`Total Croftfile size (${totalBytes} B) exceeds ${MAX_FILE_BYTES} bytes.`);
-  }
+  if (fe.title) errs.push(fe.title);
+  if (fe.slug) errs.push(fe.slug);
+  if (fe.tags) errs.push(fe.tags);
+  if (fe.cover) errs.push(fe.cover);
+  if (fe.avatar) errs.push(fe.avatar);
+  if (fe.slots) errs.push(fe.slots);
+  Object.values(fe.slotErrors).forEach((e) => errs.push(e));
+  if (fe.totalBytes) errs.push(fe.totalBytes);
   return errs;
 }

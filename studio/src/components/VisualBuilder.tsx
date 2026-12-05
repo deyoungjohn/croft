@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ASSET_BASE,
@@ -10,7 +10,13 @@ import {
   Theme,
   WidgetKind,
 } from "@/lib/types";
-import { MAX_SLOTS, nextSlotId, slugify } from "@/lib/croftfile";
+import {
+  MAX_SLOTS,
+  nextSlotId,
+  sanitizeSlugInput,
+  StudioFieldErrors,
+  validateDiscoveryTags,
+} from "@/lib/croftfile";
 import {
   createStarterPage,
   getWidgetMeta,
@@ -40,27 +46,31 @@ import {
 
 interface Props {
   page: StudioPage;
+  rawTags: string;
+  onRawTagsChange: (raw: string) => void;
   onChange: (next: StudioPage) => void;
+  fieldErrors: StudioFieldErrors;
+  showAllErrors: boolean;
 }
 
-export default function VisualBuilder({ page, onChange }: Props) {
+export default function VisualBuilder({
+  page,
+  rawTags,
+  onRawTagsChange,
+  onChange,
+  fieldErrors,
+  showAllErrors,
+}: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [selectedKinds, setSelectedKinds] = useState<WidgetKind[]>([]);
-  const [tagsText, setTagsText] = useState(page.tags.join(", "));
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    const normalized = page.tags.join(", ");
-    const currentNormalized = tagsText
-      .split(",")
-      .map((t) => t.trim().toLowerCase().replace(/[^a-z0-9-]/g, ""))
-      .filter(Boolean)
-      .slice(0, 5)
-      .join(", ");
-    if (normalized !== currentNormalized) {
-      setTagsText(normalized);
-    }
-  }, [page.tags]);
+  const markTouched = (field: string) =>
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+
+  const showErr = (field: keyof Omit<StudioFieldErrors, "slotErrors">) =>
+    showAllErrors || touched[field] ? fieldErrors[field] : undefined;
 
   const patch = (partial: Partial<StudioPage>) => onChange({ ...page, ...partial });
 
@@ -110,7 +120,7 @@ export default function VisualBuilder({ page, onChange }: Props) {
   };
 
   const hasContent =
-    Boolean(page.title || page.slug || page.cover || page.avatar) ||
+    Boolean(page.title || page.slug || page.cover || page.avatar || rawTags.trim()) ||
     page.tags.length > 0 ||
     page.slots.length > 0;
 
@@ -129,7 +139,8 @@ export default function VisualBuilder({ page, onChange }: Props) {
                 onClick={() => {
                   const blank = createStarterPage(page.type, true);
                   onChange(blank);
-                  setTagsText("");
+                  onRawTagsChange("");
+                  setTouched({});
                   setExpandedId(null);
                 }}
                 className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
@@ -143,7 +154,8 @@ export default function VisualBuilder({ page, onChange }: Props) {
               onClick={() => {
                 const tpl = createStarterPage(page.type, false);
                 onChange(tpl);
-                setTagsText(tpl.tags.join(", "));
+                onRawTagsChange(tpl.tags.join(", "));
+                setTouched({});
                 setExpandedId(tpl.slots[0]?.id || null);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:border-emerald-400/70 hover:bg-emerald-500/20"
@@ -164,7 +176,8 @@ export default function VisualBuilder({ page, onChange }: Props) {
                 onClick={() => {
                   const next = createStarterPage(pt.id, true);
                   onChange(next);
-                  setTagsText("");
+                  onRawTagsChange("");
+                  setTouched({});
                   setExpandedId(null);
                 }}
                 className={cn(
@@ -197,7 +210,8 @@ export default function VisualBuilder({ page, onChange }: Props) {
                 onClick={() => {
                   const next = createStarterPage(tpl, false);
                   onChange(next);
-                  setTagsText(next.tags.join(", "));
+                  onRawTagsChange(next.tags.join(", "));
+                  setTouched({});
                   setExpandedId(next.slots[0]?.id || null);
                 }}
                 className="rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-zinc-300 transition hover:border-zinc-600 hover:text-white"
@@ -210,45 +224,62 @@ export default function VisualBuilder({ page, onChange }: Props) {
       </section>
 
       {/* 2. Page Identity & Visuals */}
-      <section className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+      <section className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
           2. Page Identity &amp; Style
         </h2>
 
-        <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-1 pt-1 sm:grid-cols-2">
           <FloatingLabelInput
+            id="field-page-title"
             label="Page Title *"
             hint="e.g. Lagos Gno Builders Guild"
             value={page.title}
-            onChange={(e) => patch({ title: e.target.value })}
-          />
-          <FloatingLabelInput
-            label="URL Slug *"
-            hint="e.g. lagos-builders"
-            value={page.slug}
-            onChange={(e) => patch({ slug: slugify(e.target.value) })}
-          />
-          <FloatingLabelInput
-            label="Discovery Tags (up to 5, comma-separated)"
-            hint="e.g. gno, dao, builders"
-            value={tagsText}
+            error={showErr("title")}
+            onBlur={() => markTouched("title")}
             onChange={(e) => {
-              const raw = e.target.value;
-              setTagsText(raw);
-              patch({
-                tags: raw
-                  .split(",")
-                  .map((t) => t.trim().toLowerCase().replace(/[^a-z0-9-]/g, ""))
-                  .filter(Boolean)
-                  .slice(0, 5),
-              });
+              markTouched("title");
+              patch({ title: e.target.value });
             }}
           />
           <FloatingLabelInput
+            id="field-page-slug"
+            label="URL Slug *"
+            hint="e.g. lagos-builders"
+            value={page.slug}
+            error={showErr("slug")}
+            onBlur={() => markTouched("slug")}
+            onChange={(e) => {
+              markTouched("slug");
+              patch({ slug: sanitizeSlugInput(e.target.value) });
+            }}
+          />
+          <FloatingLabelInput
+            id="field-page-tags"
+            label="Discovery Tags (up to 5, comma-separated)"
+            hint="e.g. gno, dao, builders"
+            value={rawTags}
+            error={showErr("tags")}
+            onBlur={() => markTouched("tags")}
+            onChange={(e) => {
+              markTouched("tags");
+              const raw = e.target.value;
+              onRawTagsChange(raw);
+              const { tags } = validateDiscoveryTags(raw);
+              patch({ tags });
+            }}
+          />
+          <FloatingLabelInput
+            id="field-page-cover"
             label="Cover Banner URL (optional https://)"
             hint="https://..."
             value={page.cover}
-            onChange={(e) => patch({ cover: e.target.value })}
+            error={showErr("cover")}
+            onBlur={() => markTouched("cover")}
+            onChange={(e) => {
+              markTouched("cover");
+              patch({ cover: e.target.value.replace(/\s+/g, "") });
+            }}
           />
         </div>
 
@@ -356,10 +387,16 @@ export default function VisualBuilder({ page, onChange }: Props) {
               })}
             </div>
             <FloatingLabelInput
+              id="field-page-avatar"
               label="Custom Avatar URL (optional https://)"
               hint="Or type preset name like mike, jenny"
               value={page.avatar}
-              onChange={(e) => patch({ avatar: e.target.value })}
+              error={showErr("avatar")}
+              onBlur={() => markTouched("avatar")}
+              onChange={(e) => {
+                markTouched("avatar");
+                patch({ avatar: e.target.value.replace(/\s+/g, "") });
+              }}
             />
           </div>
         )}
@@ -367,7 +404,7 @@ export default function VisualBuilder({ page, onChange }: Props) {
 
       {/* 3. BeUI Sortable Stack Widgets */}
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-1 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               3. Widgets ({page.slots.length}/{MAX_SLOTS})
@@ -385,6 +422,15 @@ export default function VisualBuilder({ page, onChange }: Props) {
             <Plus className="h-3.5 w-3.5" /> Add Widget
           </button>
         </div>
+
+        {/* Reserved zero-shift error line for section-level widget errors */}
+        <p
+          role={fieldErrors.slots ? "alert" : undefined}
+          aria-live="polite"
+          className="mb-2 h-4 truncate text-[11px] font-normal leading-4 text-red-400"
+        >
+          {fieldErrors.slots || "\u00A0"}
+        </p>
 
         {page.slots.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 py-10 text-center">
@@ -410,11 +456,15 @@ export default function VisualBuilder({ page, onChange }: Props) {
                   {items.map((slot) => {
                     const meta = getWidgetMeta(slot.kind);
                     const isOpen = expandedId === slot.id;
+                    const slotErr = fieldErrors.slotErrors[slot.id];
                     return (
                       <SortableListItem
                         key={slot.id}
                         id={slot.id}
-                        className="rounded-xl border border-zinc-800 bg-zinc-950/85 p-0 shadow-none"
+                        className={cn(
+                          "rounded-xl border bg-zinc-950/85 p-0 shadow-none",
+                          slotErr ? "border-red-500/60" : "border-zinc-800"
+                        )}
                       >
                         <SortableListItemContent className="w-full">
                           <div className="flex items-center gap-2 px-3 py-2.5">
@@ -437,6 +487,11 @@ export default function VisualBuilder({ page, onChange }: Props) {
                               <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
                                 {slot.kind}
                               </span>
+                              {slotErr && !isOpen && (
+                                <span className="ml-auto truncate text-[11px] font-normal text-red-400">
+                                  {slotErr}
+                                </span>
+                              )}
                             </button>
                             <button
                               type="button"
@@ -461,6 +516,7 @@ export default function VisualBuilder({ page, onChange }: Props) {
                                 <div className="border-t border-zinc-800/80 px-3.5 py-3.5">
                                   <WidgetForm
                                     slot={slot}
+                                    slotError={slotErr}
                                     onChange={(cfg) => updateSlotCfg(slot.id, cfg)}
                                   />
                                 </div>
