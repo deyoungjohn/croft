@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CROFT_ICON_URL, NetworkId, StudioPage } from "@/lib/types";
 import { createStarterPage } from "@/lib/templates";
@@ -35,12 +35,16 @@ import {
   Code2,
   Copy,
   ExternalLink,
+  GripVertical,
   Layers,
   Rocket,
   Sparkles,
   Wallet,
   X,
 } from "lucide-react";
+
+const MIN_CANVAS_PCT = 50; // Canvas minimum width: 50%
+const MAX_CANVAS_PCT = 70; // Live Preview minimum width: 30% (100 - 70)
 
 export default function StudioApp() {
   const [mode, setMode] = useState<"visual" | "prompt">("visual");
@@ -57,6 +61,49 @@ export default function StudioApp() {
     url?: string;
   } | null>(null);
   const [copiedCf, setCopiedCf] = useState(false);
+
+  // Resizable desktop split state (default 50/50, clamped 50%–70% for canvas / 30%–50% for preview)
+  const [canvasPct, setCanvasPct] = useState<number>(50);
+  const [draggingSplit, setDraggingSplit] = useState<boolean>(false);
+  const [isDesktop, setIsDesktop] = useState<boolean>(true);
+  const splitRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const updateSplitFromClientX = useCallback((clientX: number) => {
+    const rect = splitRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const rawPct = ((clientX - rect.left) / rect.width) * 100;
+    const clamped = Math.min(MAX_CANVAS_PCT, Math.max(MIN_CANVAS_PCT, rawPct));
+    setCanvasPct(Math.round(clamped * 10) / 10);
+  }, []);
+
+  useEffect(() => {
+    if (!draggingSplit) return;
+    const onMove = (e: PointerEvent) => {
+      e.preventDefault();
+      updateSplitFromClientX(e.clientX);
+    };
+    const onUp = () => setDraggingSplit(false);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [draggingSplit, updateSplitFromClientX]);
 
   const croftfile = useMemo(() => compileCroftfile(page), [page]);
   const fieldErrors = useMemo(() => validateStudioFields(page, rawTags), [page, rawTags]);
@@ -233,10 +280,16 @@ export default function StudioApp() {
         </div>
       </header>
 
-      {/* Main Split-Screen Workspace: 50/50 between Canvas and Live Preview */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-2">
-        {/* Left Pane (50%): Builder */}
-        <div className="flex min-h-0 flex-col border-r border-zinc-800">
+      {/* Main Split-Screen Workspace: Slidable Divider (Canvas >= 50%, Preview >= 30%) */}
+      <div
+        ref={splitRef}
+        className="flex min-h-0 flex-1 flex-col lg:flex-row"
+      >
+        {/* Left Pane: Builder Canvas */}
+        <div
+          style={isDesktop ? { width: `${canvasPct}%` } : undefined}
+          className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-none"
+        >
           <div className="flex items-center gap-1 border-b border-zinc-800 bg-zinc-950/80 px-4 py-2">
             <button
               type="button"
@@ -284,8 +337,56 @@ export default function StudioApp() {
           </div>
         </div>
 
-        {/* Right Pane (50%): Shared Live gnoweb Preview */}
-        <div className="min-h-0 overflow-hidden">
+        {/* Adjustable Slidable Divider (Desktop only) */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize canvas and live preview"
+          aria-valuemin={MIN_CANVAS_PCT}
+          aria-valuemax={MAX_CANVAS_PCT}
+          aria-valuenow={Math.round(canvasPct)}
+          tabIndex={0}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            setDraggingSplit(true);
+          }}
+          onDoubleClick={() => setCanvasPct(50)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              setCanvasPct((p) => Math.max(MIN_CANVAS_PCT, p - 2));
+            } else if (e.key === "ArrowRight") {
+              e.preventDefault();
+              setCanvasPct((p) => Math.min(MAX_CANVAS_PCT, p + 2));
+            } else if (e.key === "Home") {
+              e.preventDefault();
+              setCanvasPct(MIN_CANVAS_PCT);
+            } else if (e.key === "End") {
+              e.preventDefault();
+              setCanvasPct(MAX_CANVAS_PCT);
+            }
+          }}
+          title="Drag to resize (double-click to reset 50/50)"
+          className={cn(
+            "group relative hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-zinc-800/80 transition-colors hover:bg-emerald-500/50 focus:bg-emerald-500/60 focus:outline-none lg:flex",
+            draggingSplit && "bg-emerald-500"
+          )}
+        >
+          <div
+            className={cn(
+              "flex h-10 w-3.5 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-500 shadow-sm transition group-hover:border-emerald-500/70 group-hover:text-emerald-300",
+              draggingSplit && "border-emerald-400 text-emerald-300"
+            )}
+          >
+            <GripVertical className="h-3.5 w-3.5" />
+          </div>
+        </div>
+
+        {/* Right Pane: Shared Live gnoweb Preview */}
+        <div
+          style={isDesktop ? { width: `${100 - canvasPct}%` } : undefined}
+          className="min-h-0 min-w-0 flex-1 overflow-hidden border-t border-zinc-800 lg:flex-none lg:border-t-0"
+        >
           <LivePreview page={page} walletAddress={walletAddr} />
         </div>
       </div>
