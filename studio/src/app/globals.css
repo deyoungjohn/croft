@@ -2,6 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+.dark {
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 96%;
+  --card: 240 6% 7%;
+  --muted: 240 5% 14%;
+  --muted-foreground: 240 5% 60%;
+  --secondary: 160 84% 39%;
+  --border: 240 5% 17%;
+  --input: 240 5% 20%;
+  --ring: 160 84% 39%;
+  --destructive: 0 72% 51%;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+    font-weight: 450;
+  }
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: #27272a transparent;

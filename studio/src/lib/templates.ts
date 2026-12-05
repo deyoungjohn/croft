@@ -18,41 +18,50 @@ export const WIDGET_CATALOG: WidgetMeta[] = [
   { kind: "guestbook", label: "Guestbook", category: "Interactive", desc: "Public visitor notes with fair deposit retraction", defaultCfg: "max=200", stateful: true },
   { kind: "donate", label: "Donate (Projects)", category: "Interactive", desc: "Non-custodial 1/5 GNOT + private project donations", defaultCfg: "amounts=1,5", stateful: true },
   { kind: "tipjar", label: "Tip Jar / Funding Goal", category: "Interactive", desc: "Non-custodial tips or capped crowdfunding goal", defaultCfg: "amounts=1,5", stateful: true },
-  // Content & layout pure widgets
-  { kind: "hero", label: "Hero Banner", category: "Layout", desc: "Two-column headline, subtitle, status badge & CTA", defaultCfg: "Welcome :: Building verifiable on-chain spaces on Gno.land. :: Explore=https://gno.land :: Active" },
-  { kind: "bio", label: "Bio / Intro", category: "Content", desc: "Clean markdown introduction paragraph", defaultCfg: "Tell visitors what this page is about." },
-  { kind: "links", label: "Links", category: "Content", desc: "Up to 8 verified https:// links with domain badges", defaultCfg: "GitHub=https://github.com/gnolang/gno ; Docs=https://docs.gno.land" },
-  { kind: "showcase", label: "Selected Works / Showcase", category: "Layout", desc: "2-column cards for projects, repos, or Gno realms", defaultCfg: "Croft Platform=/r/nym-croft001/croft/v0 | live | Composable on-chain page platform" },
-  { kind: "schedule", label: "Event Schedule & Passes", category: "Layout", desc: "Event agenda alongside pass/track highlights", defaultCfg: "18:00 Doors Open (Main Hall) ; 19:00 Live Demos (Stage A) || General Pass (Free RSVP)" },
-  { kind: "experience", label: "Experience & Awards", category: "Layout", desc: "Work history & awards split for portfolios", defaultCfg: "Lead Builder @ Croft (2025 - Present) || Gnome Tavern Finalist (2026)" },
-  { kind: "services", label: "Services / Pillars", category: "Content", desc: "Structured capability or problem/solution blocks", defaultCfg: "Gno Architecture :: End-to-end Interrealm v2 realms with zero hosting." },
-  { kind: "roadmap", label: "Roadmap / Milestones", category: "Content", desc: "Status checklist ([done], [active], [goal], [planned])", defaultCfg: "[done] MVP ; [active] Testnet launch ; [planned] Mainnet" },
-  { kind: "faq", label: "FAQ", category: "Content", desc: "Question & answer list for visitors", defaultCfg: "Do I need GNOT? :: Grab free testnet GNOT from the Onyx faucet." },
-  { kind: "callout", label: "Callout Box", category: "Content", desc: "Highlighted announcement or warning card", defaultCfg: "tip :: Submissions close 18 Dec 2026!" },
-  { kind: "code", label: "Code Snippet", category: "Content", desc: "Fenced CLI or Gno code block", defaultCfg: "sh :: gno test ./..." },
+  // Content & layout pure widgets (start blank so inputs show placeholders)
+  { kind: "hero", label: "Hero Banner", category: "Layout", desc: "Two-column headline, subtitle, status badge & CTA", defaultCfg: "" },
+  { kind: "bio", label: "Bio / Intro", category: "Content", desc: "Clean markdown introduction paragraph", defaultCfg: "" },
+  { kind: "links", label: "Links", category: "Content", desc: "Up to 8 verified https:// links with domain badges", defaultCfg: "" },
+  { kind: "showcase", label: "Selected Works / Showcase", category: "Layout", desc: "2-column cards for projects, repos, or Gno realms", defaultCfg: "" },
+  { kind: "schedule", label: "Event Schedule & Passes", category: "Layout", desc: "Event agenda alongside pass/track highlights", defaultCfg: "" },
+  { kind: "experience", label: "Experience & Awards", category: "Layout", desc: "Work history & awards split for portfolios", defaultCfg: "" },
+  { kind: "services", label: "Services / Pillars", category: "Content", desc: "Structured capability or problem/solution blocks", defaultCfg: "" },
+  { kind: "roadmap", label: "Roadmap / Milestones", category: "Content", desc: "Status checklist ([done], [active], [goal], [planned])", defaultCfg: "" },
+  { kind: "faq", label: "FAQ", category: "Content", desc: "Question & answer list for visitors", defaultCfg: "" },
+  { kind: "callout", label: "Callout Box", category: "Content", desc: "Highlighted announcement or warning card", defaultCfg: "tip :: " },
+  { kind: "code", label: "Code Snippet", category: "Content", desc: "Fenced CLI or Gno code block", defaultCfg: "" },
 ];
+
+export const PAGE_WIDGET_MAP: Record<PageType, WidgetKind[]> = {
+  community: ["hero", "feed", "poll", "links", "bio", "callout", "faq", "roadmap", "guestbook", "tipjar"],
+  event: ["hero", "rsvp", "schedule", "faq", "links", "callout", "bio", "feed", "poll", "guestbook"],
+  project: ["hero", "services", "showcase", "roadmap", "code", "donate", "poll", "feed", "links", "faq", "callout", "bio"],
+  campaign: ["tipjar", "hero", "roadmap", "feed", "faq", "links", "callout", "bio", "guestbook"],
+  portfolio: ["hero", "bio", "experience", "services", "showcase", "links", "feed", "guestbook", "tipjar", "code", "faq", "callout"],
+};
 
 export function getWidgetMeta(kind: WidgetKind): WidgetMeta {
   return WIDGET_CATALOG.find((w) => w.kind === kind) || WIDGET_CATALOG[0];
 }
 
-export function createStarterPage(templateId: PageType | "project:creative" | "project:research", blank = false): StudioPage {
+export function getWidgetsForPageType(pageType: PageType): WidgetMeta[] {
+  const allowed = PAGE_WIDGET_MAP[pageType] || PAGE_WIDGET_MAP.community;
+  return allowed.map((kind) => getWidgetMeta(kind));
+}
+
+export function createStarterPage(
+  templateId: PageType | "project:creative" | "project:research",
+  blank = true
+): StudioPage {
   if (blank) {
     const pt: PageType = templateId.startsWith("project") ? "project" : (templateId as PageType);
-    const labelMap: Record<PageType, string> = {
-      community: "My Community",
-      event: "My Event",
-      project: "My Project",
-      campaign: "My Campaign",
-      portfolio: "My Portfolio",
-    };
     return {
-      slug: `my-${pt}`,
-      title: labelMap[pt],
+      slug: "",
+      title: "",
       type: pt,
-      tags: ["gno"],
+      tags: [],
       theme: pt === "community" ? "moss" : "ember",
-      avatar: pt === "portfolio" ? "mike" : "",
+      avatar: "",
       cover: "",
       buttons: "filled",
       cards: "cards",

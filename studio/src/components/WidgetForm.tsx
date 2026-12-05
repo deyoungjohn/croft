@@ -2,6 +2,10 @@
 
 import React from "react";
 import { WidgetSlot } from "@/lib/types";
+import {
+  FloatingLabelInput,
+  FloatingLabelTextarea,
+} from "@/components/spectrumui/floating-label-input";
 import { Plus, Trash2 } from "lucide-react";
 
 interface Props {
@@ -9,22 +13,18 @@ interface Props {
   onChange: (cfg: string) => void;
 }
 
-const inputCls =
-  "w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500/70 focus:outline-none";
-const labelCls = "block text-xs font-medium text-zinc-400 mb-1";
-
 export default function WidgetForm({ slot, onChange }: Props) {
   const { kind, cfg } = slot;
 
   // Stateful widgets with no Croftfile config
   if (kind === "feed" || kind === "poll" || kind === "rsvp") {
     const hints: Record<string, string> = {
-      feed: "On-chain Timeline / Member Updates. Community pages auto-enable Member Updates on publish!",
-      poll: "On-chain 1-address-1-vote Poll. After publishing, open the page and click 'Create poll' to set your question & options.",
-      rsvp: "Capacity-capped Event RSVP with private seats & deposit-fair cancellation. Configure seats on-chain after publishing.",
+      feed: "On-chain Timeline / Member Updates. Community pages auto-enable Member Updates on publish.",
+      poll: "On-chain 1-address-1-vote Poll. After publishing, open the page and click 'Create poll' to set your question and options.",
+      rsvp: "Capacity-capped Event RSVP with private seats and deposit-fair cancellation. Configure seats on-chain after publishing.",
     };
     return (
-      <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2.5 text-xs text-zinc-400">
+      <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2.5 text-xs font-normal text-zinc-400">
         {hints[kind]}
       </div>
     );
@@ -33,22 +33,19 @@ export default function WidgetForm({ slot, onChange }: Props) {
   // Bio
   if (kind === "bio") {
     return (
-      <div>
-        <label className={labelCls}>Bio / Intro text</label>
-        <textarea
-          rows={3}
-          className={inputCls}
-          value={cfg}
-          onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}
-          placeholder="Tell visitors who you are or what this page is about..."
-        />
-      </div>
+      <FloatingLabelTextarea
+        rows={3}
+        label="Bio / Intro text"
+        hint="Tell visitors who you are or what this page is about..."
+        value={cfg}
+        onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}
+      />
     );
   }
 
   // Hero: Headline :: Subtitle :: CTA Label=https://url :: Status :: img=https://url
   if (kind === "hero") {
-    const parts = cfg.split("::").map((p) => p.trim());
+    const parts = cfg ? cfg.split("::").map((p) => p.trim()) : [];
     const headline = parts[0] || "";
     const subtitle = parts[1] || "";
     let ctaLabel = "";
@@ -58,7 +55,7 @@ export default function WidgetForm({ slot, onChange }: Props) {
     for (let i = 2; i < parts.length; i++) {
       const p = parts[i];
       if (p.startsWith("img=")) imgURL = p.slice(4);
-      else if (p.includes("=https://")) {
+      else if (p.includes("=https://") || p.includes("=http://")) {
         const eq = p.indexOf("=");
         ctaLabel = p.slice(0, eq).trim();
         ctaURL = p.slice(eq + 1).trim();
@@ -67,87 +64,117 @@ export default function WidgetForm({ slot, onChange }: Props) {
       }
     }
     const emit = (h: string, sub: string, cl: string, cu: string, st: string, im: string) => {
-      const out = [h || "Headline"];
-      if (sub || cl || st || im) out.push(sub);
-      if (cl && cu) out.push(`${cl}=${cu}`);
+      if (!h && !sub && !cl && !cu && !st && !im) {
+        onChange("");
+        return;
+      }
+      const out = [h];
+      if (sub || cl || cu || st || im) out.push(sub);
+      if (cl || cu) out.push(`${cl}=${cu}`);
       if (st) out.push(st);
       if (im) out.push(`img=${im}`);
       onChange(out.join(" :: "));
     };
     return (
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <div>
-          <label className={labelCls}>Headline</label>
-          <input className={inputCls} value={headline} onChange={(e) => emit(e.target.value, subtitle, ctaLabel, ctaURL, status, imgURL)} placeholder="Hello! I'm Ada" />
-        </div>
-        <div>
-          <label className={labelCls}>Status badge (optional)</label>
-          <input className={inputCls} value={status} onChange={(e) => emit(headline, subtitle, ctaLabel, ctaURL, e.target.value, imgURL)} placeholder="🟢 Available for work" />
-        </div>
-        <div className="sm:col-span-2">
-          <label className={labelCls}>Subtitle / Pitch</label>
-          <input className={inputCls} value={subtitle} onChange={(e) => emit(headline, e.target.value, ctaLabel, ctaURL, status, imgURL)} placeholder="Short description..." />
-        </div>
-        <div>
-          <label className={labelCls}>CTA Button label (optional)</label>
-          <input className={inputCls} value={ctaLabel} onChange={(e) => emit(headline, subtitle, e.target.value, ctaURL, status, imgURL)} placeholder="GitHub Repo" />
-        </div>
-        <div>
-          <label className={labelCls}>CTA URL (https://)</label>
-          <input className={inputCls} value={ctaURL} onChange={(e) => emit(headline, subtitle, ctaLabel, e.target.value, status, imgURL)} placeholder="https://github.com/..." />
-        </div>
-        <div className="sm:col-span-2">
-          <label className={labelCls}>Hero cover image URL (optional https://)</label>
-          <input className={inputCls} value={imgURL} onChange={(e) => emit(headline, subtitle, ctaLabel, ctaURL, status, e.target.value)} placeholder="https://..." />
-        </div>
+      <div className="grid grid-cols-1 gap-3.5 pt-1 sm:grid-cols-2">
+        <FloatingLabelInput
+          label="Headline"
+          hint="e.g. Hello! I'm Ada"
+          value={headline}
+          onChange={(e) => emit(e.target.value, subtitle, ctaLabel, ctaURL, status, imgURL)}
+        />
+        <FloatingLabelInput
+          label="Status badge (optional)"
+          hint="e.g. 🟢 Available for work"
+          value={status}
+          onChange={(e) => emit(headline, subtitle, ctaLabel, ctaURL, e.target.value, imgURL)}
+        />
+        <FloatingLabelInput
+          containerClassName="sm:col-span-2"
+          label="Subtitle / Pitch"
+          hint="Short description of your space or work..."
+          value={subtitle}
+          onChange={(e) => emit(headline, e.target.value, ctaLabel, ctaURL, status, imgURL)}
+        />
+        <FloatingLabelInput
+          label="CTA Button label (optional)"
+          hint="e.g. GitHub Repo"
+          value={ctaLabel}
+          onChange={(e) => emit(headline, subtitle, e.target.value, ctaURL, status, imgURL)}
+        />
+        <FloatingLabelInput
+          label="CTA URL (https://)"
+          hint="https://github.com/..."
+          value={ctaURL}
+          onChange={(e) => emit(headline, subtitle, ctaLabel, e.target.value, status, imgURL)}
+        />
+        <FloatingLabelInput
+          containerClassName="sm:col-span-2"
+          label="Hero cover image URL (optional https://)"
+          hint="https://..."
+          value={imgURL}
+          onChange={(e) => emit(headline, subtitle, ctaLabel, ctaURL, status, e.target.value)}
+        />
       </div>
     );
   }
 
-  // Links: Label=https://url ; Label2=https://url2
+  // Links: two equal-line inputs (Link text | Link URL) + delete button
   if (kind === "links") {
     const rows = cfg
       ? cfg.split(";").map((pair) => {
           const eq = pair.indexOf("=");
           return eq >= 0
             ? { label: pair.slice(0, eq).trim(), url: pair.slice(eq + 1).trim() }
-            : { label: pair.trim(), url: "https://" };
+            : { label: pair.trim(), url: "" };
         })
-      : [{ label: "Gno.land", url: "https://gno.land" }];
+      : [{ label: "", url: "" }];
     const emit = (next: { label: string; url: string }[]) => {
-      onChange(next.filter((r) => r.label || r.url).map((r) => `${r.label}=${r.url}`).join(" ; "));
+      if (next.length === 0) {
+        onChange("");
+        return;
+      }
+      onChange(next.map((r) => `${r.label}=${r.url}`).join(" ; "));
     };
     return (
-      <div className="space-y-2">
+      <div className="space-y-3 pt-1">
         {rows.map((r, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <input
-              className={`${inputCls} w-1/3`}
+          <div
+            key={i}
+            className="grid grid-cols-1 items-center gap-2.5 sm:grid-cols-[1fr_1.4fr_auto]"
+          >
+            <FloatingLabelInput
+              label="Link text"
+              hint="e.g. GitHub"
               value={r.label}
-              onChange={(e) => emit(rows.map((x, idx) => (idx === i ? { ...x, label: e.target.value } : x)))}
-              placeholder="Label"
+              onChange={(e) =>
+                emit(rows.map((x, idx) => (idx === i ? { ...x, label: e.target.value } : x)))
+              }
             />
-            <input
-              className={`${inputCls} flex-1`}
+            <FloatingLabelInput
+              label="Link URL"
+              hint="https://github.com/..."
               value={r.url}
-              onChange={(e) => emit(rows.map((x, idx) => (idx === i ? { ...x, url: e.target.value } : x)))}
-              placeholder="https://..."
+              onChange={(e) =>
+                emit(rows.map((x, idx) => (idx === i ? { ...x, url: e.target.value } : x)))
+              }
             />
             <button
               type="button"
               onClick={() => emit(rows.filter((_, idx) => idx !== i))}
-              className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-red-400"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400"
               title="Remove link"
+              aria-label="Remove link"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-4 w-4" />
             </button>
           </div>
         ))}
         {rows.length < 8 && (
           <button
             type="button"
-            onClick={() => emit([...rows, { label: "Website", url: "https://gno.land" }])}
-            className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300"
+            onClick={() => emit([...rows, { label: "", url: "" }])}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
           >
             <Plus className="h-3.5 w-3.5" /> Add link
           </button>
@@ -158,7 +185,7 @@ export default function WidgetForm({ slot, onChange }: Props) {
 
   // Donate / Tipjar: amounts=1,5 [; goal=50 ; label=Title]
   if (kind === "donate" || kind === "tipjar") {
-    let amounts = "1,5";
+    let amounts = "";
     let goal = "";
     let label = "";
     for (const part of cfg.split(";")) {
@@ -168,27 +195,35 @@ export default function WidgetForm({ slot, onChange }: Props) {
       else if (p.startsWith("label=")) label = p.slice(6).trim();
     }
     const emit = (a: string, g: string, l: string) => {
-      const segs = [`amounts=${a || "1,5"}`];
+      const segs: string[] = [];
+      if (a.trim()) segs.push(`amounts=${a.trim()}`);
       if (kind === "tipjar" && g.trim()) segs.push(`goal=${g.trim()}`);
       if (kind === "tipjar" && l.trim()) segs.push(`label=${l.trim()}`);
       onChange(segs.join(" ; "));
     };
     return (
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <div>
-          <label className={labelCls}>Preset amounts in GNOT (1–3 comma-separated)</label>
-          <input className={inputCls} value={amounts} onChange={(e) => emit(e.target.value, goal, label)} placeholder="1,5" />
-        </div>
+      <div className="grid grid-cols-1 gap-3.5 pt-1 sm:grid-cols-2">
+        <FloatingLabelInput
+          label="Preset amounts in GNOT"
+          hint="e.g. 1, 5"
+          value={amounts}
+          onChange={(e) => emit(e.target.value, goal, label)}
+        />
         {kind === "tipjar" && (
           <>
-            <div>
-              <label className={labelCls}>Funding goal in GNOT (optional, caps contributions)</label>
-              <input className={inputCls} value={goal} onChange={(e) => emit(amounts, e.target.value, label)} placeholder="50" />
-            </div>
-            <div className="sm:col-span-2">
-              <label className={labelCls}>Campaign headline (optional)</label>
-              <input className={inputCls} value={label} onChange={(e) => emit(amounts, goal, e.target.value)} placeholder="Small Acts, Immense Change." />
-            </div>
+            <FloatingLabelInput
+              label="Funding goal in GNOT (optional)"
+              hint="e.g. 50"
+              value={goal}
+              onChange={(e) => emit(amounts, e.target.value, label)}
+            />
+            <FloatingLabelInput
+              containerClassName="sm:col-span-2"
+              label="Campaign headline (optional)"
+              hint="e.g. Small Acts, Immense Change."
+              value={label}
+              onChange={(e) => emit(amounts, goal, e.target.value)}
+            />
           </>
         )}
       </div>
@@ -198,17 +233,17 @@ export default function WidgetForm({ slot, onChange }: Props) {
   // Guestbook: max=200
   if (kind === "guestbook") {
     const maxMatch = cfg.match(/max=(\d+)/);
-    const maxVal = maxMatch ? maxMatch[1] : "200";
+    const maxVal = maxMatch ? maxMatch[1] : "";
     return (
-      <div>
-        <label className={labelCls}>Max message length (bytes, 1–280)</label>
-        <input
+      <div className="pt-1">
+        <FloatingLabelInput
           type="number"
           min={20}
           max={280}
-          className={inputCls}
+          label="Max message length (bytes, 20–280)"
+          hint="200"
           value={maxVal}
-          onChange={(e) => onChange(`max=${e.target.value || "200"}`)}
+          onChange={(e) => onChange(e.target.value ? `max=${e.target.value}` : "")}
         />
       </div>
     );
@@ -221,44 +256,53 @@ export default function WidgetForm({ slot, onChange }: Props) {
           const m = item.trim().match(/^\[(done|active|goal|planned)\]\s*(.*)$/i);
           return m ? { status: m[1].toLowerCase(), text: m[2] } : { status: "planned", text: item.trim() };
         })
-      : [{ status: "done", text: "MVP" }];
+      : [{ status: "planned", text: "" }];
     const emit = (next: { status: string; text: string }[]) => {
+      if (next.length === 0) {
+        onChange("");
+        return;
+      }
       onChange(next.map((r) => `[${r.status}] ${r.text}`).join(" ; "));
     };
     return (
-      <div className="space-y-2">
+      <div className="space-y-3 pt-1">
         {rows.map((r, i) => (
-          <div key={i} className="flex items-center gap-2">
+          <div key={i} className="grid grid-cols-1 items-center gap-2.5 sm:grid-cols-[110px_1fr_auto]">
             <select
-              className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-200 focus:border-emerald-500/70 focus:outline-none"
+              className="h-10 rounded-lg border border-input bg-zinc-950 px-2.5 text-xs font-semibold text-zinc-200 focus:border-emerald-500/70 focus:outline-none"
               value={r.status}
-              onChange={(e) => emit(rows.map((x, idx) => (idx === i ? { ...x, status: e.target.value } : x)))}
+              onChange={(e) =>
+                emit(rows.map((x, idx) => (idx === i ? { ...x, status: e.target.value } : x)))
+              }
             >
               <option value="done">done</option>
               <option value="active">active</option>
               <option value="goal">goal</option>
               <option value="planned">planned</option>
             </select>
-            <input
-              className={`${inputCls} flex-1`}
+            <FloatingLabelInput
+              label="Milestone description"
+              hint="e.g. Launch on Onyx testnet"
               value={r.text}
-              onChange={(e) => emit(rows.map((x, idx) => (idx === i ? { ...x, text: e.target.value } : x)))}
-              placeholder="Milestone description"
+              onChange={(e) =>
+                emit(rows.map((x, idx) => (idx === i ? { ...x, text: e.target.value } : x)))
+              }
             />
             <button
               type="button"
               onClick={() => emit(rows.filter((_, idx) => idx !== i))}
-              className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-red-400"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400"
+              aria-label="Remove milestone"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-4 w-4" />
             </button>
           </div>
         ))}
         {rows.length < 10 && (
           <button
             type="button"
-            onClick={() => emit([...rows, { status: "planned", text: "Next milestone" }])}
-            className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300"
+            onClick={() => emit([...rows, { status: "planned", text: "" }])}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
           >
             <Plus className="h-3.5 w-3.5" /> Add milestone
           </button>
@@ -276,37 +320,49 @@ export default function WidgetForm({ slot, onChange }: Props) {
         })
       : [{ q: "", a: "" }];
     const emit = (next: { q: string; a: string }[]) => {
+      if (next.length === 0) {
+        onChange("");
+        return;
+      }
       onChange(next.map((r) => `${r.q} :: ${r.a}`).join(" ; "));
     };
     return (
-      <div className="space-y-2">
+      <div className="space-y-3 pt-1">
         {rows.map((r, i) => (
-          <div key={i} className="grid grid-cols-1 gap-1.5 rounded-lg border border-zinc-800/70 bg-zinc-950/50 p-2 sm:grid-cols-[1fr_1.4fr_auto]">
-            <input
-              className={inputCls}
+          <div
+            key={i}
+            className="grid grid-cols-1 items-center gap-2.5 sm:grid-cols-[1fr_1.4fr_auto]"
+          >
+            <FloatingLabelInput
+              label={kind === "faq" ? "Question" : "Title"}
+              hint={kind === "faq" ? "e.g. Do I need GNOT?" : "e.g. Smart Contract Architecture"}
               value={r.q}
-              onChange={(e) => emit(rows.map((x, idx) => (idx === i ? { ...x, q: e.target.value } : x)))}
-              placeholder={kind === "faq" ? "Question?" : "Title"}
+              onChange={(e) =>
+                emit(rows.map((x, idx) => (idx === i ? { ...x, q: e.target.value } : x)))
+              }
             />
-            <input
-              className={inputCls}
+            <FloatingLabelInput
+              label={kind === "faq" ? "Answer" : "Description"}
+              hint={kind === "faq" ? "e.g. Grab free testnet GNOT from the faucet." : "Short summary..."}
               value={r.a}
-              onChange={(e) => emit(rows.map((x, idx) => (idx === i ? { ...x, a: e.target.value } : x)))}
-              placeholder={kind === "faq" ? "Answer" : "Description"}
+              onChange={(e) =>
+                emit(rows.map((x, idx) => (idx === i ? { ...x, a: e.target.value } : x)))
+              }
             />
             <button
               type="button"
               onClick={() => emit(rows.filter((_, idx) => idx !== i))}
-              className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-red-400"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400"
+              aria-label="Remove item"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-4 w-4" />
             </button>
           </div>
         ))}
         <button
           type="button"
-          onClick={() => emit([...rows, { q: kind === "faq" ? "New question?" : "New item", a: "Details here." }])}
-          className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300"
+          onClick={() => emit([...rows, { q: "", a: "" }])}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
         >
           <Plus className="h-3.5 w-3.5" /> Add {kind === "faq" ? "Q&A" : "item"}
         </button>
@@ -320,11 +376,11 @@ export default function WidgetForm({ slot, onChange }: Props) {
     const tone = ["tip", "note", "info", "warning", "caution"].includes(toneRaw.trim().toLowerCase())
       ? toneRaw.trim().toLowerCase()
       : "tip";
-    const msg = rest.length > 0 ? rest.join("::").trim() : cfg;
+    const msg = rest.length > 0 ? rest.join("::").trim() : cfg === "tip ::" ? "" : cfg;
     return (
-      <div className="flex gap-2">
+      <div className="grid grid-cols-1 items-center gap-2.5 pt-1 sm:grid-cols-[110px_1fr]">
         <select
-          className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 focus:border-emerald-500/70 focus:outline-none"
+          className="h-10 rounded-lg border border-input bg-zinc-950 px-2.5 text-xs font-semibold text-zinc-200 focus:border-emerald-500/70 focus:outline-none"
           value={tone}
           onChange={(e) => onChange(`${e.target.value} :: ${msg}`)}
         >
@@ -334,11 +390,11 @@ export default function WidgetForm({ slot, onChange }: Props) {
           <option value="warning">warning</option>
           <option value="caution">caution</option>
         </select>
-        <input
-          className={`${inputCls} flex-1`}
+        <FloatingLabelInput
+          label="Callout announcement"
+          hint="e.g. Submissions close 18 Dec 2026!"
           value={msg}
           onChange={(e) => onChange(`${tone} :: ${e.target.value}`)}
-          placeholder="Callout announcement text..."
         />
       </div>
     );
@@ -346,45 +402,47 @@ export default function WidgetForm({ slot, onChange }: Props) {
 
   // Code: lang :: snippet
   if (kind === "code") {
+    const hasSep = cfg.includes("::");
     const [langRaw, ...rest] = cfg.split("::");
-    const lang = rest.length > 0 ? langRaw.trim() : "sh";
-    const body = rest.length > 0 ? rest.join("::").trim() : cfg;
+    const lang = hasSep ? langRaw.trim() : "";
+    const body = hasSep ? rest.join("::").trim() : cfg;
     return (
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <label className="text-xs text-zinc-400">Language:</label>
-          <input
-            className={`${inputCls} w-28`}
-            value={lang}
-            onChange={(e) => onChange(`${e.target.value || "text"} :: ${body}`)}
-            placeholder="go / sh"
-          />
-        </div>
-        <input
-          className={`${inputCls} font-mono text-xs`}
+      <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-[120px_1fr]">
+        <FloatingLabelInput
+          label="Language"
+          hint="go / sh"
+          value={lang}
+          onChange={(e) => onChange(`${e.target.value} :: ${body}`)}
+        />
+        <FloatingLabelInput
+          label="Code snippet"
+          hint="gno test ./..."
           value={body}
-          onChange={(e) => onChange(`${lang} :: ${e.target.value}`)}
-          placeholder="gno test ./..."
+          onChange={(e) => onChange(`${lang || "sh"} :: ${e.target.value}`)}
         />
       </div>
     );
   }
 
   // Generic clean editor for showcase / schedule / experience
-  const placeholders: Record<string, string> = {
+  const hints: Record<string, string> = {
     showcase: "Title=https://url | status | Short description ; Second=/r/ns/pkg | live | Desc",
     schedule: "18:00 Doors (Hall A) ; 19:00 Demos (Stage) || General Pass (Free RSVP)",
     experience: "Role @ Org (2024 - Present) || Award or Highlight (2026)",
   };
+  const labels: Record<string, string> = {
+    showcase: "Showcase items",
+    schedule: "Event schedule & passes",
+    experience: "Experience & awards",
+  };
   return (
-    <div>
-      <label className={labelCls}>Widget content</label>
-      <textarea
+    <div className="pt-1">
+      <FloatingLabelTextarea
         rows={2}
-        className={inputCls}
+        label={labels[kind] || "Widget content"}
+        hint={hints[kind] || "Enter widget details..."}
         value={cfg}
         onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}
-        placeholder={placeholders[kind] || "Widget configuration"}
       />
     </div>
   );

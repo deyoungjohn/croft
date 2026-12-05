@@ -1,27 +1,41 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ASSET_BASE,
   AVATAR_PRESETS,
   PAGE_TYPES,
-  PageType,
   StudioPage,
   Theme,
   WidgetKind,
 } from "@/lib/types";
 import { MAX_SLOTS, nextSlotId, slugify } from "@/lib/croftfile";
-import { createStarterPage, getWidgetMeta, WIDGET_CATALOG } from "@/lib/templates";
+import {
+  createStarterPage,
+  getWidgetMeta,
+  getWidgetsForPageType,
+} from "@/lib/templates";
+import { cn } from "@/lib/utils";
+import { FloatingLabelInput } from "@/components/spectrumui/floating-label-input";
+import {
+  SortableStack,
+  SortableListGroup,
+  SortableListItem,
+  SortableListHandle,
+  SortableListItemContent,
+  SortableListUndo,
+} from "@/components/motion/sortable-stack";
 import WidgetForm from "./WidgetForm";
 import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
+  Check,
   ChevronRight,
-  GripVertical,
   Plus,
+  RotateCcw,
   Sparkles,
   Trash2,
+  Wand2,
+  X,
 } from "lucide-react";
 
 interface Props {
@@ -30,67 +44,114 @@ interface Props {
 }
 
 export default function VisualBuilder({ page, onChange }: Props) {
-  const [expandedId, setExpandedId] = useState<string | null>(page.slots[0]?.id || null);
-  const [showPicker, setShowPicker] = useState(false);
-  const [dragIdx, setDragIdx] = useState<number | null>(null);
-  const [overIdx, setOverIdx] = useState<number | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [selectedKinds, setSelectedKinds] = useState<WidgetKind[]>([]);
+  const [tagsText, setTagsText] = useState(page.tags.join(", "));
+
+  useEffect(() => {
+    const normalized = page.tags.join(", ");
+    const currentNormalized = tagsText
+      .split(",")
+      .map((t) => t.trim().toLowerCase().replace(/[^a-z0-9-]/g, ""))
+      .filter(Boolean)
+      .slice(0, 5)
+      .join(", ");
+    if (normalized !== currentNormalized) {
+      setTagsText(normalized);
+    }
+  }, [page.tags]);
 
   const patch = (partial: Partial<StudioPage>) => onChange({ ...page, ...partial });
 
-  const addWidget = (kind: WidgetKind) => {
-    if (page.slots.length >= MAX_SLOTS) return;
-    const meta = getWidgetMeta(kind);
-    const id = nextSlotId();
-    patch({ slots: [...page.slots, { id, kind, cfg: meta.defaultCfg }] });
-    setExpandedId(id);
-    setShowPicker(false);
+  const availableWidgets = getWidgetsForPageType(page.type);
+  const remainingSlots = Math.max(0, MAX_SLOTS - page.slots.length);
+  const currentPageMeta = PAGE_TYPES.find((p) => p.id === page.type) || PAGE_TYPES[0];
+
+  const openWidgetModal = () => {
+    setSelectedKinds([]);
+    setShowModal(true);
   };
 
-  const removeWidget = (idx: number) => {
-    patch({ slots: page.slots.filter((_, i) => i !== idx) });
-  };
-
-  const moveWidget = (from: number, to: number) => {
-    if (to < 0 || to >= page.slots.length || from === to) return;
-    const copy = [...page.slots];
-    const [moved] = copy.splice(from, 1);
-    copy.splice(to, 0, moved);
-    patch({ slots: copy });
-  };
-
-  const updateSlotCfg = (idx: number, cfg: string) => {
-    patch({
-      slots: page.slots.map((s, i) => (i === idx ? { ...s, cfg } : s)),
+  const toggleKind = (kind: WidgetKind) => {
+    setSelectedKinds((prev) => {
+      if (prev.includes(kind)) {
+        return prev.filter((k) => k !== kind);
+      }
+      if (prev.length >= remainingSlots) return prev;
+      return [...prev, kind];
     });
   };
 
-  const handleDrop = (targetIdx: number) => {
-    if (dragIdx !== null && dragIdx !== targetIdx) {
-      moveWidget(dragIdx, targetIdx);
+  const commitSelectedWidgets = () => {
+    if (selectedKinds.length === 0) {
+      setShowModal(false);
+      return;
     }
-    setDragIdx(null);
-    setOverIdx(null);
+    const newSlots = selectedKinds.slice(0, remainingSlots).map((kind) => {
+      const meta = getWidgetMeta(kind);
+      return { id: nextSlotId(), kind, cfg: meta.defaultCfg };
+    });
+    patch({ slots: [...page.slots, ...newSlots] });
+    if (newSlots[0]) setExpandedId(newSlots[0].id);
+    setSelectedKinds([]);
+    setShowModal(false);
   };
+
+  const removeWidget = (id: string) => {
+    patch({ slots: page.slots.filter((s) => s.id !== id) });
+    if (expandedId === id) setExpandedId(null);
+  };
+
+  const updateSlotCfg = (id: string, cfg: string) => {
+    patch({
+      slots: page.slots.map((s) => (s.id === id ? { ...s, cfg } : s)),
+    });
+  };
+
+  const hasContent =
+    Boolean(page.title || page.slug || page.cover || page.avatar) ||
+    page.tags.length > 0 ||
+    page.slots.length > 0;
 
   return (
     <div className="space-y-5 pb-12">
-      {/* 1. Page Type & Starter Templates */}
+      {/* 1. Page Type & Template Actions */}
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            1. Page Type & Starter
+            1. Page Type
           </h2>
-          <button
-            type="button"
-            onClick={() => {
-              const blank = createStarterPage(page.type, true);
-              onChange(blank);
-              setExpandedId(null);
-            }}
-            className="text-xs font-medium text-emerald-400 hover:text-emerald-300"
-          >
-            Start blank ({page.type})
-          </button>
+          <div className="flex items-center gap-2">
+            {hasContent && (
+              <button
+                type="button"
+                onClick={() => {
+                  const blank = createStarterPage(page.type, true);
+                  onChange(blank);
+                  setTagsText("");
+                  setExpandedId(null);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Start blank
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const tpl = createStarterPage(page.type, false);
+                onChange(tpl);
+                setTagsText(tpl.tags.join(", "));
+                setExpandedId(tpl.slots[0]?.id || null);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:border-emerald-400/70 hover:bg-emerald-500/20"
+            >
+              <Wand2 className="h-3.5 w-3.5" />
+              Use template
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -101,15 +162,17 @@ export default function VisualBuilder({ page, onChange }: Props) {
                 key={pt.id}
                 type="button"
                 onClick={() => {
-                  const next = createStarterPage(pt.id, false);
+                  const next = createStarterPage(pt.id, true);
                   onChange(next);
-                  setExpandedId(next.slots[0]?.id || null);
+                  setTagsText("");
+                  setExpandedId(null);
                 }}
-                className={`flex flex-col items-start rounded-lg border px-2.5 py-2 text-left transition ${
+                className={cn(
+                  "flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition",
                   active
                     ? "border-emerald-500/70 bg-emerald-500/10 text-white"
                     : "border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700"
-                }`}
+                )}
               >
                 <span className="text-base">{pt.emoji}</span>
                 <span className="mt-1 text-xs font-semibold">{pt.label}</span>
@@ -119,8 +182,8 @@ export default function VisualBuilder({ page, onChange }: Props) {
         </div>
 
         {page.type === "project" && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-zinc-500">Project presets:</span>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-normal text-zinc-500">Project templates:</span>
             {(
               [
                 ["project", "⚙️ Technical"],
@@ -134,9 +197,10 @@ export default function VisualBuilder({ page, onChange }: Props) {
                 onClick={() => {
                   const next = createStarterPage(tpl, false);
                   onChange(next);
+                  setTagsText(next.tags.join(", "));
                   setExpandedId(next.slots[0]?.id || null);
                 }}
-                className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-300 hover:border-zinc-600"
+                className="rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-zinc-300 transition hover:border-zinc-600 hover:text-white"
               >
                 {lbl}
               </button>
@@ -146,76 +210,63 @@ export default function VisualBuilder({ page, onChange }: Props) {
       </section>
 
       {/* 2. Page Identity & Visuals */}
-      <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3.5">
+      <section className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-          2. Page Identity & Style
+          2. Page Identity &amp; Style
         </h2>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-zinc-400">Page Title *</label>
-            <input
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-emerald-500/70 focus:outline-none"
-              value={page.title}
-              onChange={(e) => patch({ title: e.target.value })}
-              placeholder="e.g. Lagos Gno Builders Guild"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-zinc-400">URL Slug *</label>
-            <input
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100 focus:border-emerald-500/70 focus:outline-none"
-              value={page.slug}
-              onChange={(e) => patch({ slug: slugify(e.target.value) })}
-              placeholder="e.g. lagos-builders"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-zinc-400">
-              Discovery Tags (up to 5, comma-separated)
-            </label>
-            <input
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100 focus:border-emerald-500/70 focus:outline-none"
-              value={page.tags.join(", ")}
-              onChange={(e) =>
-                patch({
-                  tags: e.target.value
-                    .split(",")
-                    .map((t) => t.trim().toLowerCase().replace(/[^a-z0-9-]/g, ""))
-                    .filter(Boolean)
-                    .slice(0, 5),
-                })
-              }
-              placeholder="gno, dao, builders"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-zinc-400">
-              Cover Banner URL (optional https://)
-            </label>
-            <input
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100 focus:border-emerald-500/70 focus:outline-none"
-              value={page.cover}
-              onChange={(e) => patch({ cover: e.target.value })}
-              placeholder="https://..."
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2">
+          <FloatingLabelInput
+            label="Page Title *"
+            hint="e.g. Lagos Gno Builders Guild"
+            value={page.title}
+            onChange={(e) => patch({ title: e.target.value })}
+          />
+          <FloatingLabelInput
+            label="URL Slug *"
+            hint="e.g. lagos-builders"
+            value={page.slug}
+            onChange={(e) => patch({ slug: slugify(e.target.value) })}
+          />
+          <FloatingLabelInput
+            label="Discovery Tags (up to 5, comma-separated)"
+            hint="e.g. gno, dao, builders"
+            value={tagsText}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setTagsText(raw);
+              patch({
+                tags: raw
+                  .split(",")
+                  .map((t) => t.trim().toLowerCase().replace(/[^a-z0-9-]/g, ""))
+                  .filter(Boolean)
+                  .slice(0, 5),
+              });
+            }}
+          />
+          <FloatingLabelInput
+            label="Cover Banner URL (optional https://)"
+            hint="https://..."
+            value={page.cover}
+            onChange={(e) => patch({ cover: e.target.value })}
+          />
         </div>
 
         {/* Theme & Style row */}
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-zinc-400">Theme:</span>
+            <span className="text-xs font-normal text-zinc-400">Theme:</span>
             {(["ember", "oak", "moss"] as Theme[]).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => patch({ theme: t })}
-                className={`rounded-md border px-2 py-1 text-xs capitalize ${
+                className={cn(
+                  "rounded-md border px-2.5 py-1 text-xs font-semibold capitalize transition",
                   page.theme === t
                     ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-200"
                     : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
-                }`}
+                )}
               >
                 {t === "ember" ? "🔥" : t === "oak" ? "🌳" : "🌿"} {t}
               </button>
@@ -223,17 +274,18 @@ export default function VisualBuilder({ page, onChange }: Props) {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-zinc-400">Buttons:</span>
+            <span className="text-xs font-normal text-zinc-400">Buttons:</span>
             {(["filled", "outline"] as const).map((bs) => (
               <button
                 key={bs}
                 type="button"
                 onClick={() => patch({ buttons: bs })}
-                className={`rounded-md border px-2 py-1 text-xs capitalize ${
+                className={cn(
+                  "rounded-md border px-2.5 py-1 text-xs font-semibold capitalize transition",
                   page.buttons === bs
                     ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-200"
-                    : "border-zinc-800 bg-zinc-950 text-zinc-400"
-                }`}
+                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                )}
               >
                 {bs}
               </button>
@@ -241,17 +293,18 @@ export default function VisualBuilder({ page, onChange }: Props) {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-zinc-400">Density:</span>
+            <span className="text-xs font-normal text-zinc-400">Density:</span>
             {(["cards", "compact"] as const).map((cs) => (
               <button
                 key={cs}
                 type="button"
                 onClick={() => patch({ cards: cs })}
-                className={`rounded-md border px-2 py-1 text-xs capitalize ${
+                className={cn(
+                  "rounded-md border px-2.5 py-1 text-xs font-semibold capitalize transition",
                   page.cards === cs
                     ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-200"
-                    : "border-zinc-800 bg-zinc-950 text-zinc-400"
-                }`}
+                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                )}
               >
                 {cs}
               </button>
@@ -259,202 +312,303 @@ export default function VisualBuilder({ page, onChange }: Props) {
           </div>
         </div>
 
-        {/* Visual Avatar Picker */}
-        <div className="pt-1">
-          <div className="mb-1.5 flex items-center justify-between">
-            <label className="text-xs font-medium text-zinc-400">
-              Page Avatar / Icon{" "}
-              {page.type !== "portfolio" && (
-                <span className="font-normal text-zinc-500">
-                  (leave blank for default enlarged {page.type} icon)
-                </span>
-              )}
-            </label>
-            {page.avatar && (
-              <button
-                type="button"
-                onClick={() => patch({ avatar: "" })}
-                className="text-xs text-zinc-500 hover:text-zinc-300"
-              >
-                Reset to default
-              </button>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {AVATAR_PRESETS.map((av) => {
-              const selected = page.avatar.toLowerCase() === av.id;
-              return (
+        {/* Human Avatar Picker — strictly visible only for Portfolio pages */}
+        {page.type === "portfolio" && (
+          <div className="space-y-3 border-t border-zinc-800/80 pt-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-300">
+                Portfolio Avatar
+              </span>
+              {page.avatar && (
                 <button
-                  key={av.id}
                   type="button"
-                  onClick={() => patch({ avatar: av.id })}
-                  title={av.label}
-                  className={`flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2 text-xs transition ${
-                    selected
-                      ? "border-emerald-500 bg-emerald-500/15 text-white"
-                      : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-600"
-                  }`}
+                  onClick={() => patch({ avatar: "" })}
+                  className="text-xs font-semibold text-zinc-400 transition hover:text-zinc-200"
                 >
-                  <img
-                    src={`${ASSET_BASE}/avatars/${av.file}`}
-                    alt={av.label}
-                    className="h-5 w-5 rounded-full object-cover"
-                  />
-                  <span>{av.label}</span>
+                  Clear avatar
                 </button>
-              );
-            })}
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {AVATAR_PRESETS.map((av) => {
+                const selected = page.avatar.toLowerCase() === av.id;
+                return (
+                  <button
+                    key={av.id}
+                    type="button"
+                    onClick={() => patch({ avatar: av.id })}
+                    title={av.label}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs font-semibold transition",
+                      selected
+                        ? "border-emerald-500 bg-emerald-500/15 text-white"
+                        : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200"
+                    )}
+                  >
+                    <img
+                      src={`${ASSET_BASE}/avatars/${av.file}`}
+                      alt={av.label}
+                      className="h-5 w-5 rounded-full object-cover"
+                    />
+                    <span>{av.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <FloatingLabelInput
+              label="Custom Avatar URL (optional https://)"
+              hint="Or type preset name like mike, jenny"
+              value={page.avatar}
+              onChange={(e) => patch({ avatar: e.target.value })}
+            />
           </div>
-          <input
-            className="mt-2 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-emerald-500/70 focus:outline-none"
-            value={page.avatar}
-            onChange={(e) => patch({ avatar: e.target.value })}
-            placeholder="Or paste custom https:// avatar URL (or preset name like mike, jenny)"
-          />
-        </div>
+        )}
       </section>
 
-      {/* 3. Drag & Drop Widgets */}
+      {/* 3. BeUI Sortable Stack Widgets */}
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               3. Widgets ({page.slots.length}/{MAX_SLOTS})
             </h2>
-            <p className="text-xs text-zinc-500">Drag handles to reorder · click any block to edit</p>
+            <p className="text-xs font-normal text-zinc-500">
+              Drag handles or use arrow keys to reorder · click any block to edit
+            </p>
           </div>
           <button
             type="button"
             disabled={page.slots.length >= MAX_SLOTS}
-            onClick={() => setShowPicker((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+            onClick={openWidgetModal}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
           >
             <Plus className="h-3.5 w-3.5" /> Add Widget
           </button>
         </div>
 
-        {/* Categorized Widget Picker */}
-        {showPicker && (
-          <div className="mb-4 rounded-xl border border-emerald-500/30 bg-zinc-950 p-3">
-            {(["Interactive", "Layout", "Content"] as const).map((cat) => (
-              <div key={cat} className="mb-3 last:mb-0">
-                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  {cat}
-                </div>
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                  {WIDGET_CATALOG.filter((w) => w.category === cat).map((w) => (
-                    <button
-                      key={w.kind}
-                      type="button"
-                      onClick={() => addWidget(w.kind)}
-                      className="flex items-start justify-between rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-2 text-left transition hover:border-emerald-500/60 hover:bg-zinc-900"
-                    >
-                      <div>
-                        <div className="text-xs font-semibold text-zinc-100">{w.label}</div>
-                        <div className="text-[11px] text-zinc-400">{w.desc}</div>
-                      </div>
-                      <Plus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Sortable Slot Cards */}
         {page.slots.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 py-8 text-center">
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 py-10 text-center">
             <Sparkles className="mb-2 h-5 w-5 text-zinc-500" />
-            <p className="text-sm text-zinc-400">Blank canvas — click &ldquo;Add Widget&rdquo; to snap in blocks.</p>
+            <p className="text-sm font-[450] text-zinc-400">
+              Blank {currentPageMeta.label.toLowerCase()} canvas — click &ldquo;Add Widget&rdquo; to pick blocks.
+            </p>
+            <p className="mt-1 text-xs font-normal text-zinc-500">
+              Or click &ldquo;Use template&rdquo; above to start from a curated layout.
+            </p>
           </div>
         ) : (
-          <div className="space-y-2">
-            {page.slots.map((slot, idx) => {
-              const meta = getWidgetMeta(slot.kind);
-              const isOpen = expandedId === slot.id;
-              const isOver = overIdx === idx && dragIdx !== idx;
-              return (
-                <div
-                  key={slot.id}
-                  draggable
-                  onDragStart={() => setDragIdx(idx)}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setOverIdx(idx);
-                  }}
-                  onDragLeave={() => setOverIdx(null)}
-                  onDrop={() => handleDrop(idx)}
-                  onDragEnd={() => {
-                    setDragIdx(null);
-                    setOverIdx(null);
-                  }}
-                  className={`rounded-xl border transition ${
-                    isOver
-                      ? "border-emerald-400 bg-emerald-950/20"
-                      : "border-zinc-800 bg-zinc-950/80"
-                  }`}
-                >
-                  <div className="flex items-center gap-2 px-3 py-2">
-                    <span className="cursor-grab text-zinc-500 hover:text-zinc-300" title="Drag to reorder">
-                      <GripVertical className="h-4 w-4" />
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setExpandedId(isOpen ? null : slot.id)}
-                      className="flex flex-1 items-center gap-2 text-left"
-                    >
-                      {isOpen ? (
-                        <ChevronDown className="h-4 w-4 text-zinc-400" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4 text-zinc-400" />
-                      )}
-                      <span className="text-sm font-semibold text-zinc-100">{meta.label}</span>
-                      <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-                        {slot.kind}
-                      </span>
-                    </button>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => moveWidget(idx, idx - 1)}
-                        className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-30"
-                        title="Move up"
+          <SortableStack
+            items={page.slots}
+            onItemsChange={(next) => patch({ slots: next })}
+            getItemLabel={(slot) => getWidgetMeta(slot.kind).label}
+            label={`${currentPageMeta.label} page widgets`}
+            className="space-y-2"
+          >
+            {(items) => (
+              <>
+                <SortableListGroup className="space-y-2">
+                  {items.map((slot) => {
+                    const meta = getWidgetMeta(slot.kind);
+                    const isOpen = expandedId === slot.id;
+                    return (
+                      <SortableListItem
+                        key={slot.id}
+                        id={slot.id}
+                        className="rounded-xl border border-zinc-800 bg-zinc-950/85 p-0 shadow-none"
                       >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === page.slots.length - 1}
-                        onClick={() => moveWidget(idx, idx + 1)}
-                        className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-30"
-                        title="Move down"
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeWidget(idx)}
-                        className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-red-400"
-                        title="Remove widget"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
+                        <SortableListItemContent className="w-full">
+                          <div className="flex items-center gap-2 px-3 py-2.5">
+                            <SortableListHandle className="text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200" />
+                            <button
+                              type="button"
+                              onClick={() => setExpandedId(isOpen ? null : slot.id)}
+                              className="flex flex-1 items-center gap-2 text-left"
+                              aria-expanded={isOpen}
+                            >
+                              <ChevronRight
+                                className={cn(
+                                  "h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 ease-out",
+                                  isOpen && "rotate-90 text-emerald-400"
+                                )}
+                              />
+                              <span className="text-sm font-semibold text-zinc-100">
+                                {meta.label}
+                              </span>
+                              <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
+                                {slot.kind}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeWidget(slot.id)}
+                              className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-900 hover:text-red-400"
+                              title="Remove widget"
+                              aria-label={`Remove ${meta.label}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
 
-                  {isOpen && (
-                    <div className="border-t border-zinc-800/80 px-3 py-3">
-                      <WidgetForm slot={slot} onChange={(cfg) => updateSlotCfg(idx, cfg)} />
-                    </div>
-                  )}
+                          <AnimatePresence initial={false}>
+                            {isOpen && (
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: "auto", opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                                className="overflow-hidden"
+                              >
+                                <div className="border-t border-zinc-800/80 px-3.5 py-3.5">
+                                  <WidgetForm
+                                    slot={slot}
+                                    onChange={(cfg) => updateSlotCfg(slot.id, cfg)}
+                                  />
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </SortableListItemContent>
+                      </SortableListItem>
+                    );
+                  })}
+                </SortableListGroup>
+                <div className="flex justify-end pt-1">
+                  <SortableListUndo className="text-xs font-semibold text-zinc-400 hover:text-zinc-200" />
                 </div>
-              );
-            })}
-          </div>
+              </>
+            )}
+          </SortableStack>
         )}
       </section>
+
+      {/* State-Aware Add Widget Modal */}
+      <AnimatePresence>
+        {showModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setShowModal(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+                <div>
+                  <h3 className="text-base font-bold text-white">
+                    Add Widgets for {currentPageMeta.emoji} {currentPageMeta.label}
+                  </h3>
+                  <p className="mt-0.5 text-xs font-normal text-zinc-400">
+                    Select one or more widgets to add ({remainingSlots} slot{remainingSlots === 1 ? "" : "s"} remaining).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+                  aria-label="Close modal"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="flex-1 space-y-5 overflow-y-auto p-5">
+                {(["Interactive", "Layout", "Content"] as const).map((cat) => {
+                  const catItems = availableWidgets.filter((w) => w.category === cat);
+                  if (catItems.length === 0) return null;
+                  return (
+                    <div key={cat}>
+                      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        {cat}
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {catItems.map((w) => {
+                          const checked = selectedKinds.includes(w.kind);
+                          const disabled = !checked && selectedKinds.length >= remainingSlots;
+                          return (
+                            <button
+                              key={w.kind}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => toggleKind(w.kind)}
+                              className={cn(
+                                "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition",
+                                checked
+                                  ? "border-emerald-500/80 bg-emerald-500/10 text-white"
+                                  : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
+                                disabled && "cursor-not-allowed opacity-40"
+                              )}
+                            >
+                              <div>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-semibold text-zinc-100">
+                                    {w.label}
+                                  </span>
+                                  <span className="rounded bg-zinc-950/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
+                                    {w.kind}
+                                  </span>
+                                </div>
+                                <p className="mt-1 text-xs font-normal text-zinc-400">
+                                  {w.desc}
+                                </p>
+                              </div>
+                              <span
+                                className={cn(
+                                  "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition",
+                                  checked
+                                    ? "border-emerald-500 bg-emerald-500 text-zinc-950"
+                                    : "border-zinc-700 bg-zinc-950 text-transparent"
+                                )}
+                              >
+                                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-between border-t border-zinc-800 bg-zinc-950/95 px-5 py-3.5">
+                <span className="text-xs font-normal text-zinc-400">
+                  {selectedKinds.length === 0
+                    ? "No widgets selected"
+                    : `${selectedKinds.length} widget${selectedKinds.length === 1 ? "" : "s"} selected`}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowModal(false)}
+                    className="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedKinds.length === 0}
+                    onClick={commitSelectedWidgets}
+                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+                  >
+                    OK{selectedKinds.length > 0 ? ` (${selectedKinds.length})` : ""}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
