@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { WidgetSlot } from "@/lib/types";
+import { PageType, WidgetSlot } from "@/lib/types";
 import { validateRealHttpsURL, validateStrictTime } from "@/lib/croftfile";
 import {
   FloatingLabelInput,
@@ -18,6 +18,7 @@ import { Plus, Trash2 } from "lucide-react";
 
 interface Props {
   slot: WidgetSlot;
+  pageType: PageType;
   onChange: (cfg: string) => void;
   slotError?: string;
 }
@@ -83,6 +84,7 @@ function PollForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
       <FloatingLabelInput
         label="Poll Question"
         hint="e.g. Which feature should we ship next?"
+        tooltip="Up to 140 characters. Published on-chain in the same transaction."
         value={st.question}
         error={qErr}
         onChange={(e) => update({ ...st, question: e.target.value })}
@@ -235,16 +237,17 @@ function ScheduleForm({ cfg, onChange }: { cfg: string; onChange: (c: string) =>
     <div className="space-y-3 pt-1">
       <div className="space-y-1">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-          Agenda Sessions (Strict 24h HH:MM)
+          Agenda Sessions (24h HH:MM)
         </div>
         {st.sessions.map((s, i) => (
           <div
             key={i}
-            className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[110px_1.2fr_1fr_auto]"
+            className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[105px_1.2fr_1fr_auto]"
           >
             <FloatingLabelInput
               label="Time *"
               hint="18:00"
+              tooltip="Strict 24-hour format (00:00 to 23:59)."
               maxLength={5}
               value={s.time}
               error={validateStrictTime(s.time)}
@@ -268,8 +271,9 @@ function ScheduleForm({ cfg, onChange }: { cfg: string; onChange: (c: string) =>
               }
             />
             <FloatingLabelInput
-              label="Stage / Room"
+              label="Location"
               hint="e.g. Main Stage"
+              tooltip="Optional stage, room, or hall name."
               value={s.location}
               onChange={(e) =>
                 update(
@@ -310,7 +314,7 @@ function ScheduleForm({ cfg, onChange }: { cfg: string; onChange: (c: string) =>
 
       <div className="space-y-1 border-t border-zinc-800/80 pt-3">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-          Passes &amp; Tracks (optional)
+          Passes &amp; Tracks
         </div>
         {st.passes.map((p, i) => (
           <div
@@ -318,7 +322,7 @@ function ScheduleForm({ cfg, onChange }: { cfg: string; onChange: (c: string) =>
             className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[1fr_1.2fr_auto]"
           >
             <FloatingLabelInput
-              label="Pass / Track name"
+              label="Pass name"
               hint="e.g. General Admission"
               value={p.name}
               onChange={(e) =>
@@ -329,8 +333,9 @@ function ScheduleForm({ cfg, onChange }: { cfg: string; onChange: (c: string) =>
               }
             />
             <FloatingLabelInput
-              label="Details (optional)"
+              label="Details"
               hint="e.g. Free RSVP"
+              tooltip="Optional short note shown in parentheses next to the pass."
               value={p.detail}
               onChange={(e) =>
                 update(
@@ -360,7 +365,7 @@ function ScheduleForm({ cfg, onChange }: { cfg: string; onChange: (c: string) =>
             onClick={() => update(st.sessions, [...st.passes, { name: "", detail: "" }])}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
           >
-            <Plus className="h-3.5 w-3.5" /> Add pass / track
+            <Plus className="h-3.5 w-3.5" /> Add pass
           </button>
         )}
       </div>
@@ -369,7 +374,7 @@ function ScheduleForm({ cfg, onChange }: { cfg: string; onChange: (c: string) =>
 }
 
 /* -------------------------------------------------------------------------- */
-/* HeroForm: local structured state so spaces & CTA fields never clobber      */
+/* HeroForm: local structured state + concise labels & tooltips               */
 /* -------------------------------------------------------------------------- */
 interface HeroState {
   headline: string;
@@ -449,35 +454,39 @@ function HeroForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
         onChange={(e) => update({ headline: e.target.value })}
       />
       <FloatingLabelInput
-        label="Status badge (optional)"
+        label="Status badge"
         hint="e.g. 🟢 Available for work"
+        tooltip="Optional short status pill shown below your headline."
         value={st.status}
         onChange={(e) => update({ status: e.target.value })}
       />
       <FloatingLabelInput
         containerClassName="sm:col-span-2"
-        label="Subtitle / Pitch"
-        hint="Short description of your space or work..."
+        label="Subtitle"
+        hint="Short pitch or overview..."
         value={st.subtitle}
         onChange={(e) => update({ subtitle: e.target.value })}
       />
       <FloatingLabelInput
-        label="CTA Button label (optional)"
+        label="CTA Label"
         hint="e.g. GitHub Repo"
+        tooltip="Optional button text paired with a CTA URL."
         value={st.ctaLabel}
         onChange={(e) => update({ ctaLabel: e.target.value })}
       />
       <FloatingLabelInput
-        label="CTA URL (https://)"
+        label="CTA URL"
         hint="https://github.com/..."
+        tooltip="Must be a valid https:// link."
         value={st.ctaURL}
         error={validateRealHttpsURL(st.ctaURL)}
         onChange={(e) => update({ ctaURL: stripSpaces(e.target.value) })}
       />
       <FloatingLabelInput
         containerClassName="sm:col-span-2"
-        label="Hero cover image URL (optional https://)"
+        label="Hero Image URL"
         hint="https://example.com/banner.png"
+        tooltip="Optional https:// cover image rendered above your hero banner."
         value={st.imgURL}
         error={validateRealHttpsURL(st.imgURL)}
         onChange={(e) => update({ imgURL: stripSpaces(e.target.value) })}
@@ -580,7 +589,7 @@ function LinksForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => vo
 }
 
 /* -------------------------------------------------------------------------- */
-/* DonateForm: local state so spaces work in Campaign headline & amounts      */
+/* DonateForm: short crisp labels + tooltips (never covers input values!)     */
 /* -------------------------------------------------------------------------- */
 function parseDonateCfg(cfg: string) {
   let amounts = "";
@@ -639,8 +648,9 @@ function DonateForm({
   return (
     <div className="grid grid-cols-1 gap-x-3 gap-y-1 pt-1 sm:grid-cols-2">
       <FloatingLabelInput
-        label="Preset amounts in GNOT"
-        hint="e.g. 1, 5"
+        label="Amounts (GNOT)"
+        hint="e.g. 1, 5, 10"
+        tooltip="1–3 comma-separated preset GNOT amounts shown as quick buttons."
         value={st.amounts}
         error={amountsErr}
         onChange={(e) => update({ amounts: e.target.value })}
@@ -648,16 +658,18 @@ function DonateForm({
       {kind === "tipjar" && (
         <>
           <FloatingLabelInput
-            label="Funding goal in GNOT (optional)"
+            label="Funding goal"
             hint="e.g. 50"
+            tooltip="Optional GNOT target. Once reached, the contract automatically caps further contributions."
             value={st.goal}
             error={goalErr}
             onChange={(e) => update({ goal: stripSpaces(e.target.value) })}
           />
           <FloatingLabelInput
             containerClassName="sm:col-span-2"
-            label="Campaign headline (optional)"
+            label="Headline"
             hint="e.g. Small Acts, Immense Change."
+            tooltip="Optional headline displayed above the funding progress bar."
             value={st.label}
             onChange={(e) => update({ label: e.target.value })}
           />
@@ -724,7 +736,7 @@ function RoadmapForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => 
             </MorphSelectContent>
           </MorphSelect>
           <FloatingLabelInput
-            label="Milestone description"
+            label="Milestone"
             hint="e.g. Launch on Onyx testnet"
             value={r.text}
             onChange={(e) =>
@@ -889,7 +901,7 @@ function CalloutForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => 
         </MorphSelectContent>
       </MorphSelect>
       <FloatingLabelInput
-        label="Callout announcement"
+        label="Announcement"
         hint="e.g. Submissions close 18 Dec 2026!"
         value={st.msg}
         onChange={(e) => update({ msg: e.target.value })}
@@ -936,7 +948,7 @@ function CodeForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
     <div className="grid grid-cols-1 items-start gap-2.5 pt-1 sm:grid-cols-[120px_1fr]">
       <FloatingLabelInput
         label="Language"
-        hint="go / sh"
+        hint="go, sh, ts"
         value={st.lang}
         onChange={(e) => update({ lang: stripSpaces(e.target.value) })}
       />
@@ -953,13 +965,16 @@ function CodeForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
 /* -------------------------------------------------------------------------- */
 /* Main WidgetForm Router                                                     */
 /* -------------------------------------------------------------------------- */
-export default function WidgetForm({ slot, onChange, slotError }: Props) {
+export default function WidgetForm({ slot, pageType, onChange, slotError }: Props) {
   const { kind, cfg } = slot;
 
   const renderInner = () => {
     if (kind === "feed" || kind === "rsvp") {
       const hints: Record<string, string> = {
-        feed: "On-chain Timeline / Member Updates. Community pages auto-enable Member Updates on publish.",
+        feed:
+          pageType === "community"
+            ? "On-chain Member Updates. Community pages auto-enable member posting on publish."
+            : "On-chain Updates feed. Visitors can like and reply to your posts.",
         rsvp: "Capacity-capped Event RSVP with private seats and deposit-fair cancellation. Configure seats on-chain after publishing.",
       };
       return (
@@ -976,7 +991,7 @@ export default function WidgetForm({ slot, onChange, slotError }: Props) {
       return (
         <FloatingLabelTextarea
           rows={3}
-          label="Bio / Intro text"
+          label={pageType === "portfolio" ? "Bio" : "Intro"}
           hint="Tell visitors who you are or what this page is about..."
           value={cfg}
           error={slotError}
@@ -1004,8 +1019,9 @@ export default function WidgetForm({ slot, onChange, slotError }: Props) {
             type="number"
             min={20}
             max={280}
-            label="Max message length (bytes, 20–280)"
+            label="Max length"
             hint="200"
+            tooltip="Maximum guestbook note length in bytes (20–280)."
             value={maxVal}
             error={maxErr}
             onChange={(e) => onChange(e.target.value ? `max=${stripSpaces(e.target.value)}` : "")}
@@ -1025,8 +1041,8 @@ export default function WidgetForm({ slot, onChange, slotError }: Props) {
       experience: "Role @ Org (2024 - Present) || Award or Highlight (2026)",
     };
     const labels: Record<string, string> = {
-      showcase: "Showcase items",
-      experience: "Experience & awards",
+      showcase: pageType === "portfolio" ? "Selected Works" : "Showcase",
+      experience: "Experience",
     };
     return (
       <div className="pt-1">

@@ -1,52 +1,65 @@
 import { PageType, StudioPage, WidgetKind } from "./types";
 import { nextSlotId } from "./croftfile";
+import pageWidgetsData from "./page-widgets.json";
 
 export interface WidgetMeta {
   kind: WidgetKind;
   label: string;
   category: "Interactive" | "Content" | "Layout";
   desc: string;
+  features: string[];
   defaultCfg: string;
   stateful?: boolean;
 }
 
-export const WIDGET_CATALOG: WidgetMeta[] = [
-  // Interactive on-chain stateful widgets
-  { kind: "feed", label: "Timeline / Member Updates", category: "Interactive", desc: "On-chain posts with ❤️ likes & 💬 replies", defaultCfg: "", stateful: true },
-  { kind: "poll", label: "On-Chain Poll", category: "Interactive", desc: "1-address-1-vote signaling with live bar chart", defaultCfg: "", stateful: true },
-  { kind: "rsvp", label: "Event RSVP", category: "Interactive", desc: "Capacity-capped seats, private RSVP & check-ins", defaultCfg: "", stateful: true },
-  { kind: "guestbook", label: "Guestbook", category: "Interactive", desc: "Public visitor notes with fair deposit retraction", defaultCfg: "max=200", stateful: true },
-  { kind: "donate", label: "Donate (Projects)", category: "Interactive", desc: "Non-custodial 1/5 GNOT + private project donations", defaultCfg: "amounts=1,5", stateful: true },
-  { kind: "tipjar", label: "Tip Jar / Funding Goal", category: "Interactive", desc: "Non-custodial tips or capped crowdfunding goal", defaultCfg: "amounts=1,5", stateful: true },
-  // Content & layout pure widgets (start blank so inputs show placeholders)
-  { kind: "hero", label: "Hero Banner", category: "Layout", desc: "Two-column headline, subtitle, status badge & CTA", defaultCfg: "" },
-  { kind: "bio", label: "Bio / Intro", category: "Content", desc: "Clean markdown introduction paragraph", defaultCfg: "" },
-  { kind: "links", label: "Links", category: "Content", desc: "Up to 8 verified https:// links with domain badges", defaultCfg: "" },
-  { kind: "showcase", label: "Selected Works / Showcase", category: "Layout", desc: "2-column cards for projects, repos, or Gno realms", defaultCfg: "" },
-  { kind: "schedule", label: "Event Schedule & Passes", category: "Layout", desc: "Event agenda alongside pass/track highlights", defaultCfg: "" },
-  { kind: "experience", label: "Experience & Awards", category: "Layout", desc: "Work history & awards split for portfolios", defaultCfg: "" },
-  { kind: "services", label: "Services / Pillars", category: "Content", desc: "Structured capability or problem/solution blocks", defaultCfg: "" },
-  { kind: "roadmap", label: "Roadmap / Milestones", category: "Content", desc: "Status checklist ([done], [active], [goal], [planned])", defaultCfg: "" },
-  { kind: "faq", label: "FAQ", category: "Content", desc: "Question & answer list for visitors", defaultCfg: "" },
-  { kind: "callout", label: "Callout Box", category: "Content", desc: "Highlighted announcement or warning card", defaultCfg: "tip :: " },
-  { kind: "code", label: "Code Snippet", category: "Content", desc: "Fenced CLI or Gno code block", defaultCfg: "" },
-];
-
-export const PAGE_WIDGET_MAP: Record<PageType, WidgetKind[]> = {
-  community: ["hero", "feed", "poll", "links", "bio", "callout", "faq", "roadmap", "guestbook", "tipjar"],
-  event: ["hero", "rsvp", "schedule", "faq", "links", "callout", "bio", "feed", "poll", "guestbook"],
-  project: ["hero", "services", "showcase", "roadmap", "code", "donate", "poll", "feed", "links", "faq", "callout", "bio"],
-  campaign: ["tipjar", "hero", "roadmap", "feed", "faq", "links", "callout", "bio", "guestbook"],
-  portfolio: ["hero", "bio", "experience", "services", "showcase", "links", "feed", "guestbook", "tipjar", "code", "faq", "callout"],
+type RawWidgetEntry = Omit<WidgetMeta, "kind"> & {
+  kind: string;
+  actualKind?: string;
 };
 
-export function getWidgetMeta(kind: WidgetKind): WidgetMeta {
-  return WIDGET_CATALOG.find((w) => w.kind === kind) || WIDGET_CATALOG[0];
-}
+const RAW_BY_PAGE = pageWidgetsData as Record<PageType, RawWidgetEntry[]>;
+
+export const PAGE_WIDGETS: Record<PageType, WidgetMeta[]> = {
+  community: RAW_BY_PAGE.community.map((w) => ({
+    ...w,
+    kind: (w.actualKind || w.kind) as WidgetKind,
+  })),
+  event: RAW_BY_PAGE.event.map((w) => ({
+    ...w,
+    kind: (w.actualKind || w.kind) as WidgetKind,
+  })),
+  project: RAW_BY_PAGE.project.map((w) => ({
+    ...w,
+    kind: (w.actualKind || w.kind) as WidgetKind,
+  })),
+  campaign: RAW_BY_PAGE.campaign.map((w) => ({
+    ...w,
+    kind: (w.actualKind || w.kind) as WidgetKind,
+  })),
+  portfolio: RAW_BY_PAGE.portfolio.map((w) => ({
+    ...w,
+    kind: (w.actualKind || w.kind) as WidgetKind,
+  })),
+};
+
+const ALL_WIDGETS: WidgetMeta[] = [
+  ...PAGE_WIDGETS.portfolio,
+  ...PAGE_WIDGETS.project,
+  ...PAGE_WIDGETS.event,
+  ...PAGE_WIDGETS.community,
+  ...PAGE_WIDGETS.campaign,
+];
 
 export function getWidgetsForPageType(pageType: PageType): WidgetMeta[] {
-  const allowed = PAGE_WIDGET_MAP[pageType] || PAGE_WIDGET_MAP.community;
-  return allowed.map((kind) => getWidgetMeta(kind));
+  return PAGE_WIDGETS[pageType] || PAGE_WIDGETS.community;
+}
+
+export function getWidgetMeta(kind: WidgetKind, pageType?: PageType): WidgetMeta {
+  if (pageType) {
+    const match = (PAGE_WIDGETS[pageType] || []).find((w) => w.kind === kind);
+    if (match) return match;
+  }
+  return ALL_WIDGETS.find((w) => w.kind === kind) || PAGE_WIDGETS.community[0];
 }
 
 export function createStarterPage(
@@ -84,7 +97,7 @@ export function createStarterPage(
         slots: [
           { id: nextSlotId(), kind: "hero", cfg: "Builders Guild :: Open community coordinating packages, reviews, and discussions on Gno.land. :: Docs=https://docs.gno.land :: 🏛️ Member Feed Active" },
           { id: nextSlotId(), kind: "feed", cfg: "" },
-          { id: nextSlotId(), kind: "poll", cfg: "" },
+          { id: nextSlotId(), kind: "poll", cfg: "Next community call topic? :: Interrealm v2 ; Croft Widgets ; Onyx Deploy" },
           { id: nextSlotId(), kind: "links", cfg: "Docs=https://docs.gno.land ; GitHub=https://github.com/gnolang/gno" },
         ],
       };
@@ -161,7 +174,7 @@ export function createStarterPage(
         slots: [
           { id: nextSlotId(), kind: "hero", cfg: "Watershed Atlas :: Community water clarity tracking and open datasets across six urban creeks. :: Open Dataset=https://gno.land :: 🔬 Research Project" },
           { id: nextSlotId(), kind: "services", cfg: "The Method :: Volunteer field sampling paired with quarterly lab verification. ; What Changed :: 18 months of calibrated open data used in 3 local policy briefs." },
-          { id: nextSlotId(), kind: "poll", cfg: "" },
+          { id: nextSlotId(), kind: "poll", cfg: "Next creek to sample? :: North Fork ; Cedar Basin ; East Marsh" },
           { id: nextSlotId(), kind: "donate", cfg: "amounts=1,5" },
           { id: nextSlotId(), kind: "feed", cfg: "" },
         ],
@@ -184,7 +197,7 @@ export function createStarterPage(
           { id: nextSlotId(), kind: "showcase", cfg: "Deterministic Merge=/r/nym-croft001/croft/v0 | core | Pure state reducer ; Schema Adapters=https://docs.gno.land | v0.4 | Typed storage bindings" },
           { id: nextSlotId(), kind: "code", cfg: "go :: engine := sync.New(schema)" },
           { id: nextSlotId(), kind: "roadmap", cfg: "[done] CRDT core & fuzz tests ; [active] Onyx demo ; [planned] v1.0 release" },
-          { id: nextSlotId(), kind: "poll", cfg: "" },
+          { id: nextSlotId(), kind: "poll", cfg: "Priority adapter? :: React Hooks ; Gno Realm Sync ; CLI Mirror" },
           { id: nextSlotId(), kind: "donate", cfg: "amounts=1,5" },
           { id: nextSlotId(), kind: "feed", cfg: "" },
         ],

@@ -99,7 +99,7 @@ export default function VisualBuilder({
       return;
     }
     const newSlots = selectedKinds.slice(0, remainingSlots).map((kind) => {
-      const meta = getWidgetMeta(kind);
+      const meta = getWidgetMeta(kind, page.type);
       return { id: nextSlotId(), kind, cfg: meta.defaultCfg };
     });
     patch({ slots: [...page.slots, ...newSlots] });
@@ -246,6 +246,7 @@ export default function VisualBuilder({
             id="field-page-slug"
             label="URL Slug *"
             hint="e.g. lagos-builders"
+            tooltip="3–40 lowercase letters, digits, '-' or '_'. Spaces convert to a single '-'."
             value={page.slug}
             error={showErr("slug")}
             onBlur={() => markTouched("slug")}
@@ -256,8 +257,9 @@ export default function VisualBuilder({
           />
           <FloatingLabelInput
             id="field-page-tags"
-            label="Discovery Tags (up to 5, comma-separated)"
-            hint="e.g. gno, dao, builders"
+            label="Discovery Tags"
+            hint="gno, dao, builders"
+            tooltip="Up to 5 comma-separated lowercase tags for the Croft directory."
             value={rawTags}
             error={showErr("tags")}
             onBlur={() => markTouched("tags")}
@@ -271,8 +273,9 @@ export default function VisualBuilder({
           />
           <FloatingLabelInput
             id="field-page-cover"
-            label="Cover Banner URL (optional https://)"
-            hint="https://..."
+            label="Cover Banner URL"
+            hint="https://example.com/cover.png"
+            tooltip="Optional https:// image displayed at the top of your published page."
             value={page.cover}
             error={showErr("cover")}
             onBlur={() => markTouched("cover")}
@@ -388,8 +391,9 @@ export default function VisualBuilder({
             </div>
             <FloatingLabelInput
               id="field-page-avatar"
-              label="Custom Avatar URL (optional https://)"
-              hint="Or type preset name like mike, jenny"
+              label="Custom Avatar URL"
+              hint="https://... or preset name"
+              tooltip="Optional https:// image URL or built-in preset name (e.g. mike, jenny)."
               value={page.avatar}
               error={showErr("avatar")}
               onBlur={() => markTouched("avatar")}
@@ -446,7 +450,7 @@ export default function VisualBuilder({
           <SortableStack
             items={page.slots}
             onItemsChange={(next) => patch({ slots: next })}
-            getItemLabel={(slot) => getWidgetMeta(slot.kind).label}
+            getItemLabel={(slot) => getWidgetMeta(slot.kind, page.type).label}
             label={`${currentPageMeta.label} page widgets`}
             className="space-y-2"
           >
@@ -454,7 +458,7 @@ export default function VisualBuilder({
               <>
                 <SortableListGroup className="space-y-2">
                   {items.map((slot) => {
-                    const meta = getWidgetMeta(slot.kind);
+                    const meta = getWidgetMeta(slot.kind, page.type);
                     const isOpen = expandedId === slot.id;
                     const slotErr = fieldErrors.slotErrors[slot.id];
                     return (
@@ -516,6 +520,7 @@ export default function VisualBuilder({
                                 <div className="border-t border-zinc-800/80 px-3.5 py-3.5">
                                   <WidgetForm
                                     slot={slot}
+                                    pageType={page.type}
                                     slotError={slotErr}
                                     onChange={(cfg) => updateSlotCfg(slot.id, cfg)}
                                   />
@@ -586,7 +591,7 @@ export default function VisualBuilder({
                       <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                         {cat}
                       </div>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         {catItems.map((w) => {
                           const checked = selectedKinds.includes(w.kind);
                           const disabled = !checked && selectedKinds.length >= remainingSlots;
@@ -604,7 +609,7 @@ export default function VisualBuilder({
                                 disabled && "cursor-not-allowed opacity-40"
                               )}
                             >
-                              <div>
+                              <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
                                   <span className="text-xs font-semibold text-zinc-100">
                                     {w.label}
@@ -616,6 +621,18 @@ export default function VisualBuilder({
                                 <p className="mt-1 text-xs font-normal text-zinc-400">
                                   {w.desc}
                                 </p>
+                                {w.features.length > 0 && (
+                                  <div className="mt-2 flex flex-wrap gap-1">
+                                    {w.features.map((feat) => (
+                                      <span
+                                        key={feat}
+                                        className="rounded bg-zinc-950/80 px-1.5 py-0.5 text-[10px] font-normal text-zinc-400"
+                                      >
+                                        {feat}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                               <span
                                 className={cn(
