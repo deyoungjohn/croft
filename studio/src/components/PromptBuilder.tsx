@@ -15,20 +15,30 @@ interface Props {
 
 export default function PromptBuilder({ page, onApplyPage, onSwitchToVisual }: Props) {
   const [prompt, setPrompt] = useState("");
+  const [promptError, setPromptError] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<string>("");
   const [pasteMode, setPasteMode] = useState(false);
   const [rawCroftfile, setRawCroftfile] = useState("");
+  const [croftfileError, setCroftfileError] = useState<string | undefined>(undefined);
   const [copiedMcp, setCopiedMcp] = useState(false);
 
   const handleGenerate = () => {
-    if (!prompt.trim()) return;
+    if (!prompt.trim()) {
+      setPromptError("Describe the page you want to generate first.");
+      return;
+    }
+    setPromptError(undefined);
     const generated = generatePageFromPrompt(prompt);
     onApplyPage(generated);
     setStatus(`Generated "${generated.title}" (${generated.slots.length} widgets) — inspect in Live Preview or refine visually.`);
   };
 
   const handleImportCroftfile = () => {
-    if (!rawCroftfile.trim()) return;
+    if (!rawCroftfile.trim()) {
+      setCroftfileError("Paste a Croftfile before loading into preview.");
+      return;
+    }
+    setCroftfileError(undefined);
     const parsed = parseCroftfile(rawCroftfile, page.slug || "agent-page");
     onApplyPage(parsed);
     setStatus(`Loaded Croftfile into Live Preview (${parsed.slots.length} widgets). Ready to publish!`);
@@ -46,7 +56,7 @@ export default function PromptBuilder({ page, onApplyPage, onSwitchToVisual }: P
   return (
     <div className="space-y-5 pb-12">
       {/* Option 2A: Instant Prompt -> Croftfile -> Live Preview */}
-      <section className="space-y-3.5 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+      <section className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
             <Sparkles className="h-3.5 w-3.5" /> Prompt to Croftfile
@@ -66,16 +76,19 @@ export default function PromptBuilder({ page, onApplyPage, onSwitchToVisual }: P
             label="Describe your page"
             hint="e.g. Create a Lagos Gno Meetup event page with RSVP, schedule, FAQ, and links..."
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
+            error={promptError}
+            onChange={(e) => {
+              setPrompt(e.target.value);
+              if (promptError && e.target.value.trim()) setPromptError(undefined);
+            }}
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={!prompt.trim()}
             onClick={handleGenerate}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
           >
             <Wand2 className="h-3.5 w-3.5" /> Generate Croftfile &amp; Preview
           </button>
@@ -88,20 +101,25 @@ export default function PromptBuilder({ page, onApplyPage, onSwitchToVisual }: P
           </button>
         </div>
 
-        {status && (
-          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-[450] text-emerald-200">
-            {status}
-          </div>
-        )}
+        {/* Reserved zero-shift status slot */}
+        <p
+          aria-live="polite"
+          className="h-5 truncate text-xs font-[450] leading-5 text-emerald-300"
+        >
+          {status || "\u00A0"}
+        </p>
 
-        <div className="pt-1">
+        <div>
           <div className="mb-1.5 text-[11px] font-normal text-zinc-500">Try an example prompt:</div>
           <div className="space-y-1.5">
             {EXAMPLE_PROMPTS.map((ex, i) => (
               <button
                 key={i}
                 type="button"
-                onClick={() => setPrompt(ex)}
+                onClick={() => {
+                  setPrompt(ex);
+                  setPromptError(undefined);
+                }}
                 className="block w-full rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-1.5 text-left text-xs font-[450] text-zinc-300 transition hover:border-emerald-500/50 hover:text-white"
               >
                 &ldquo;{ex}&rdquo;
@@ -145,13 +163,17 @@ export default function PromptBuilder({ page, onApplyPage, onSwitchToVisual }: P
         </div>
 
         {pasteMode && (
-          <div className="space-y-3 pt-2">
+          <div className="space-y-2 pt-2">
             <FloatingLabelTextarea
               rows={6}
               label="Paste Croftfile from gnomcp agent"
               hint={"title: My Page\ntype: community\ntheme: moss\nwidget: feed"}
               value={rawCroftfile}
-              onChange={(e) => setRawCroftfile(e.target.value)}
+              error={croftfileError}
+              onChange={(e) => {
+                setRawCroftfile(e.target.value);
+                if (croftfileError && e.target.value.trim()) setCroftfileError(undefined);
+              }}
             />
             <button
               type="button"
