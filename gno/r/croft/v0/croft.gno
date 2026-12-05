@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"gno.land/p/nym-croft001/croftkit/v0"
+	"gno.land/r/nym-croft001/feed/v0"
 	"gno.land/r/nym-croft001/tipjar/v0"
 	susers "gno.land/r/sys/users"
 )
@@ -17,14 +18,16 @@ import (
 // in r/sys/users (or matches the caller's own address).
 func Claim(cur realm, handle string) {
 	caller := requireUserCaller(cur)
-	if byOwner.Has(caller.String()) {
-		panic("caller already owns a Croft page")
-	}
-
 	h := strings.TrimSpace(handle)
 	if h == "" {
+		if byOwner.Has(caller.String()) {
+			panic("caller already owns a Croft page")
+		}
 		h = makeAddressAlias(caller)
 	} else {
+		if len(ownerPages(caller)) >= MaxPagesPerOwner {
+			panic("owner already has max pages (" + strconv.Itoa(MaxPagesPerOwner) + ")")
+		}
 		if err := validateHandleChars(h); err != nil {
 			panic("invalid handle: " + err.Error())
 		}
@@ -81,6 +84,59 @@ func ApplyCroftfile(cur realm, src string) {
 	recordAction(caller, "ApplyCroftfile")
 }
 
+// PublishCroftfile creates or updates a named Croft page from a complete
+// Croftfile in a single transaction. Used by Croft Studio and gnomcp AI agents.
+// - If slug already matches an existing page owned/editable by caller, updates it.
+// - Otherwise creates <slug> (if owned Gno namespace) or <rootHandle>/<slug>.
+func PublishCroftfile(cur realm, slug, src string) string {
+	caller := requireUserCaller(cur)
+	cleanSlug := strings.TrimSpace(slug)
+	if cleanSlug == "" {
+		panic("slug is required — enter a short URL slug like 'my-guild' or 'demo-day'")
+	}
+	spec, errs := validateSpec(src)
+	if len(errs) > 0 {
+		panic("invalid croftfile:\n" + strings.Join(errs, "\n"))
+	}
+	if strings.TrimSpace(spec.Title) == "" {
+		panic("title is required in Croftfile")
+	}
+
+	var targetHandle string
+	if strings.Contains(cleanSlug, "/") {
+		targetHandle = cleanSlug
+	} else {
+		if err := validateHandleChars(cleanSlug); err != nil {
+			panic("invalid slug: " + err.Error())
+		}
+		if ownsNamespace(caller, cleanSlug) {
+			targetHandle = cleanSlug
+		} else {
+			targetHandle = rootHandleOf(caller) + "/" + cleanSlug
+		}
+	}
+
+	page := getPage(targetHandle)
+	if page != nil {
+		if page.Owner != caller && !page.Editors.Has(caller.String()) {
+			panic("unauthorized: caller is not the page owner or an editor")
+		}
+	} else {
+		if strings.Contains(cleanSlug, "/") {
+			panic("page not found: " + cleanSlug + " (pass a short slug without '/' to create a new page)")
+		}
+		if len(ownerPages(caller)) >= MaxPagesPerOwner {
+			panic("owner already has max pages (" + strconv.Itoa(MaxPagesPerOwner) + ")")
+		}
+		setPrimary := !byOwner.Has(caller.String())
+		page = createPage(caller, targetHandle, setPrimary)
+	}
+
+	applySpecToPage(cur, page, spec)
+	recordAction(caller, "PublishCroftfile")
+	return page.Handle
+}
+
 // ApplyCroftfileFor applies a Croftfile to a specific page (owner or editor).
 func ApplyCroftfileFor(cur realm, handle, src string) {
 	caller := requireUserCaller(cur)
@@ -108,8 +164,11 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 	page.CardStyle = spec.CardStyle
 	page.Slots = spec.Slots
 	page.Updated = runtime.ChainHeight()
+	if page.Type == croftkit.PageTypeCommunity {
+		feed.EnableCommunityFromHost(cross(cur), page.Owner, page.Handle)
+	}
 	for _, s := range spec.Slots {
-		if s.Kind == "tipjar" {
+		if s.Kind == "tipjar" || s.Kind == "donate" {
 			tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
 		}
 	}
@@ -163,7 +222,7 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 
 	rawType := strings.ToLower(strings.TrimSpace(pageType))
 	if rawType == "" {
-		rawType = croftkit.PageTypeCommunity
+		panic("pageType is required (community, event, project, campaign, portfolio)")
 	}
 	var tplSrc string
 	switch rawType {
@@ -430,7 +489,7 @@ func CreateBlankPage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 	}
 	rawType := strings.ToLower(strings.TrimSpace(pageType))
 	if rawType == "" {
-		rawType = croftkit.PageTypeCommunity
+		panic("pageType is required (community, event, project, campaign, portfolio)")
 	}
 	pt := croftkit.NormalizePageType(rawType)
 	if !croftkit.IsValidPageType(pt) {
@@ -476,6 +535,9 @@ func CreateBlankPage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 	page.Title = t
 	page.AvatarURL = avURL
 	page.CoverURL = cvURL
+	if pt == croftkit.PageTypeCommunity {
+		feed.EnableCommunityFromHost(cross(cur), page.Owner, page.Handle)
+	}
 	recordAction(caller, "CreateBlankPage")
 	return handle
 }

@@ -244,6 +244,12 @@ func renderPage(handle string) string {
 		}
 	}
 
+	if renderedSlots == 0 {
+		b.WriteString("> [!TIP]\n> **This page is blank.** Click **Add widgets to this page** below to add a bio, links, hero, timeline, poll, RSVP, guestbook, or donate widget directly to this page.\n\n")
+		b.WriteString(gnoButton(relativeRealmPath+":edit:"+page.Handle, "🛠️ Add widgets to this page", "tip"))
+		b.WriteString("\n\n")
+	}
+
 	// Footer (Blueprint §6.3)
 	b.WriteString("---\n")
 	b.WriteString("Built with Croft · [view source](")

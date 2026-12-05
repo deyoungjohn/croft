@@ -288,6 +288,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		cfgURL := txlink.Realm(realmPath).NewLink("ConfigureForOwner").
 			AddArgs("owner", ctx.Owner.String(), "pageID", pid, "capacity", "50").
 			URL()
+		sb.WriteString("> [!TIP]\n> **Owner tip:** Click **Configure RSVP** below, enter your event `title` and max `capacity` (e.g. `50`), then approve in Adena to open registration.\n\n")
 		sb.WriteString("_Event not configured yet._ ")
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(cfgURL)

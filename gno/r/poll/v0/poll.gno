@@ -205,6 +205,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		createURL := txlink.Realm(realmPath).NewLink("CreateForOwner").
 			AddArgs("owner", ctx.Owner.String(), "pageID", pid, "durationBlocks", "0").
 			URL()
+		sb.WriteString("> [!TIP]\n> **Owner tip:** Click **Create poll** below, enter your `question`, list 2–5 options separated by `;` (e.g. `Yes ; No ; Maybe`), and leave `durationBlocks` at `0` for no deadline.\n\n")
 		sb.WriteString("_No active poll yet._ ")
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(createURL)

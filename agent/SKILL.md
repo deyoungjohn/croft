@@ -94,7 +94,7 @@ Choose the write path based on whether the user has an approved scoped session:
      - `master_address`: the user's public `g1...` address (if not already configured)
    - Hand the user the paste-ready `gnokey maketx session create ...` command to authorize on their machine.
    - Once authorized (`gno_auth_status`), call `gno_call` (`identity="session"`):
-     - Primary page: `ApplyCroftfile(croftfile)`
+     - Primary page: `PublishCroftfile (preferred for named pages: `PublishCroftfile(slug, src)`) or ApplyCroftfile(croftfile)`
      - Sub-page: `CreatePage(subSlug)` then `ApplyCroftfileFor("<handle>/<subSlug>", croftfile)`
      - Optional one-prompt setup: `rsvp.Configure(pageID, title, capacity)` or `poll.Create(pageID, question, options, durationBlocks)`
 
