@@ -28,6 +28,7 @@ const RESERVED_SLUGS = new Set([
 
 const VALID_TYPES = new Set<PageType>(["community", "event", "project", "campaign", "portfolio"]);
 const VALID_THEMES = new Set<Theme>(["ember", "oak", "moss"]);
+const VALID_CALLOUT_STYLES = new Set(["info", "tip", "warning"]);
 const VALID_KINDS = new Set<WidgetKind>([
   "hero", "bio", "links", "experience", "schedule", "services", "showcase",
   "roadmap", "faq", "callout", "code", "feed", "poll", "rsvp", "guestbook",
@@ -44,20 +45,74 @@ export function slugify(raw: string): string {
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/-{2,}/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 40);
 }
 
 /**
- * Live-typing sanitizer for slugs: converts spaces to '-', keeps lowercase/digits/'-'/'_',
- * and preserves trailing hyphens while typing so multi-word slugs are effortless.
+ * Strict live-typing sanitizer for slugs:
+ * - Converts spaces to '-'
+ * - Rejects leading '-'
+ * - Collapses consecutive '-' so after one space (rendering as '-'),
+ *   no additional space or '-' is accepted until another valid character is entered.
  */
 export function sanitizeSlugInput(raw: string): string {
   return raw
     .toLowerCase()
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9_-]/g, "")
+    .replace(/^-+/, "")
+    .replace(/-{2,}/g, "-")
     .slice(0, 40);
+}
+
+/**
+ * Strict URL validator: rejects bare "https://" or invalid hostnames.
+ * Requires a real https:// domain with valid labels & TLD (or /r/<ns>/... when allowRealmPath=true).
+ */
+export function validateRealHttpsURL(val: string, allowRealmPath = false): string | undefined {
+  const s = val.trim();
+  if (!s) return undefined;
+  if (allowRealmPath && s.startsWith("/r/")) {
+    if (!/^\/r\/[a-z0-9_-]+\/[a-z0-9_/:.-]+$/i.test(s)) {
+      return "Enter a valid Gno realm path (e.g. /r/nym-croft001/croft/v0).";
+    }
+    return undefined;
+  }
+  if (!s.startsWith("https://")) {
+    return allowRealmPath
+      ? "Enter a real https:// link or /r/... path."
+      : "Enter a real https:// link (e.g. https://gno.land).";
+  }
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "https:") return "Link must use https://";
+    const host = u.hostname;
+    if (!host || !host.includes(".")) {
+      return "Enter a valid domain (e.g. https://github.com/you).";
+    }
+    const labels = host.split(".");
+    const tld = labels[labels.length - 1];
+    if (
+      labels.some((l) => !l || !/^[a-z0-9-]+$/i.test(l) || l.startsWith("-") || l.endsWith("-")) ||
+      !/^[a-z]{2,}$/i.test(tld)
+    ) {
+      return "Enter a valid domain (e.g. https://gno.land).";
+    }
+    return undefined;
+  } catch {
+    return "Enter a valid https:// URL (e.g. https://gno.land).";
+  }
+}
+
+export function validateStrictTime(val: string): string | undefined {
+  const s = val.trim();
+  if (!s) return undefined;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) {
+    return "Use 24h HH:MM format (e.g. 18:00).";
+  }
+  return undefined;
 }
 
 export function validateDiscoveryTags(raw: string): { tags: string[]; error: string | null } {
@@ -150,9 +205,9 @@ export function validateStudioFields(page: StudioPage, rawTags?: string): Studio
     result.tags = tagCheck.error;
   }
 
-  const cover = page.cover.trim();
-  if (cover && !cover.startsWith("https://")) {
-    result.cover = "Cover URL must start with https://";
+  const coverErr = validateRealHttpsURL(page.cover);
+  if (coverErr) {
+    result.cover = coverErr;
   }
 
   const avatar = page.avatar.trim();
@@ -161,8 +216,11 @@ export function validateStudioFields(page: StudioPage, rawTags?: string): Studio
     const isPreset =
       lower === "default" ||
       AVATAR_PRESETS.some((a) => a.id === lower || a.file.replace(".png", "") === lower);
-    if (!isPreset && !avatar.startsWith("https://")) {
-      result.avatar = "Use a preset name or a valid https:// image URL.";
+    if (!isPreset) {
+      const avUrlErr = validateRealHttpsURL(avatar);
+      if (avUrlErr) {
+        result.avatar = "Use a preset name or a valid https:// image URL.";
+      }
     }
   }
 
@@ -172,9 +230,55 @@ export function validateStudioFields(page: StudioPage, rawTags?: string): Studio
 
   const encoder = new TextEncoder();
   page.slots.forEach((slot: WidgetSlot) => {
-    const bytes = encoder.encode(slot.cfg.trim()).length;
+    const cfg = slot.cfg.trim();
+    const bytes = encoder.encode(cfg).length;
     if (bytes > MAX_SLOT_CFG_BYTES) {
       result.slotErrors[slot.id] = `Exceeds ${MAX_SLOT_CFG_BYTES} bytes (${bytes} B).`;
+      return;
+    }
+
+    // On-chain callout validation parity: style must be info, tip, or warning + non-empty message
+    if (slot.kind === "callout") {
+      if (!cfg) {
+        result.slotErrors[slot.id] = "Callout message cannot be empty.";
+        return;
+      }
+      const sep = cfg.indexOf("::");
+      if (sep >= 0) {
+        const style = cfg.slice(0, sep).trim().toLowerCase();
+        const msg = cfg.slice(sep + 2).trim();
+        if (!VALID_CALLOUT_STYLES.has(style)) {
+          result.slotErrors[slot.id] = "Callout style must be info, tip, or warning.";
+          return;
+        }
+        if (!msg) {
+          result.slotErrors[slot.id] = "Callout message cannot be empty.";
+          return;
+        }
+      }
+    }
+
+    // On-chain poll validation parity when configured
+    if (slot.kind === "poll" && cfg) {
+      const sep = cfg.indexOf("::");
+      if (sep < 0) {
+        result.slotErrors[slot.id] = "Poll needs a question and 2–5 options.";
+        return;
+      }
+      const q = cfg.slice(0, sep).trim();
+      const opts = cfg
+        .slice(sep + 2)
+        .split(";")
+        .map((o) => o.trim())
+        .filter(Boolean);
+      if (!q) {
+        result.slotErrors[slot.id] = "Poll question cannot be empty.";
+        return;
+      }
+      if (opts.length < 2 || opts.length > 5) {
+        result.slotErrors[slot.id] = "Poll requires between 2 and 5 options.";
+        return;
+      }
     }
   });
 

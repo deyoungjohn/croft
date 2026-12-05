@@ -149,18 +149,49 @@ export default function LivePreview({ page, walletAddress }: Props) {
         );
       }
 
-      case "poll":
+      case "poll": {
+        const sep = cfg.indexOf("::");
+        const q = sep >= 0 ? cfg.slice(0, sep).trim() : "";
+        const opts =
+          sep >= 0
+            ? cfg
+                .slice(sep + 2)
+                .split(";")
+                .map((o) => o.trim())
+                .filter(Boolean)
+            : [];
+        if (q || opts.length > 0) {
+          return (
+            <div className="space-y-2.5">
+              <h3 className="text-sm font-semibold">Poll</h3>
+              <div className="text-sm font-bold">{q || "Poll question..."}</div>
+              <ul className="space-y-1.5 text-xs font-[450]">
+                {opts.map((opt, i) => (
+                  <li key={i} className="flex items-center gap-2">
+                    <span className="font-semibold">{opt}</span>
+                    <span className={`text-[11px] font-normal ${muted}`}>░░░░░░░░░░ 0% (0)</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {opts.map((opt, i) => (
+                  <span key={i} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnOutline}`}>
+                    Vote: {opt} ⚡
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        }
         return (
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">Poll</h3>
             <div className={`rounded-md border-l-4 border-purple-500 px-3 py-2 text-xs font-normal ${dark ? "bg-purple-950/30 text-purple-200" : "bg-purple-50 text-purple-900"}`}>
-              <strong className="font-semibold">Owner tip:</strong> After publishing, click <strong className="font-semibold">Create poll</strong> on-chain to set your question and 2–5 options.
+              Enter your poll question and 2–5 options on the left — they will be published live on-chain in the same transaction.
             </div>
-            <span className={`inline-flex items-center rounded px-2.5 py-1 text-xs font-semibold ${btnOutline}`}>
-              📊 Create poll ⚡
-            </span>
           </div>
         );
+      }
 
       case "rsvp":
         return (
@@ -315,6 +346,40 @@ export default function LivePreview({ page, walletAddress }: Props) {
           <pre className={`overflow-x-auto rounded-md p-3 text-xs font-normal ${dark ? "bg-[#141414]" : "bg-[#f0f0f0]"}`}>
             {body || "// code snippet"}
           </pre>
+        );
+      }
+
+      case "schedule": {
+        const [leftRaw = "", rightRaw = ""] = cfg.split("||");
+        const sessions = leftRaw.split(";").map((s) => s.trim()).filter(Boolean);
+        const passes = rightRaw.split(";").map((s) => s.trim()).filter(Boolean);
+        return (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={frameCls}>
+              <h3 className="mb-2 text-sm font-semibold">Schedule</h3>
+              {sessions.length === 0 ? (
+                <p className={`text-xs font-normal italic ${muted}`}>Add timed sessions on the left.</p>
+              ) : (
+                <ul className="space-y-1.5 text-xs font-[450]">
+                  {sessions.map((s, i) => (
+                    <li key={i}>• {s}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className={frameCls}>
+              <h3 className="mb-2 text-sm font-semibold">Passes &amp; Tracks</h3>
+              {passes.length === 0 ? (
+                <p className={`text-xs font-normal italic ${muted}`}>Optional passes or tracks.</p>
+              ) : (
+                <ul className="space-y-1.5 text-xs font-[450]">
+                  {passes.map((p, i) => (
+                    <li key={i}>• {p}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
         );
       }
 
