@@ -9,6 +9,7 @@ import (
 	"gno.land/p/nym-croft001/croftkit/v0"
 	"gno.land/r/nym-croft001/feed/v0"
 	"gno.land/r/nym-croft001/tipjar/v0"
+	"gno.land/r/nym-croft001/poll/v0"
 	susers "gno.land/r/sys/users"
 )
 
@@ -170,6 +171,9 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 	for _, s := range spec.Slots {
 		if s.Kind == "tipjar" || s.Kind == "donate" {
 			tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
+		}
+		if s.Kind == "poll" && strings.TrimSpace(s.Cfg) != "" {
+			poll.SyncFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
 		}
 	}
 }

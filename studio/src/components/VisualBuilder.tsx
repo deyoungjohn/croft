@@ -511,7 +511,7 @@ export default function VisualBuilder({
                                 animate={{ height: "auto", opacity: 1 }}
                                 exit={{ height: 0, opacity: 0 }}
                                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                                className="overflow-hidden"
+                                style={{ overflow: "visible" }}
                               >
                                 <div className="border-t border-zinc-800/80 px-3.5 py-3.5">
                                   <WidgetForm

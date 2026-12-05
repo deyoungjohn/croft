@@ -19,6 +19,7 @@ import (
 
 const (
 	realmPath        = "gno.land/r/nym-croft001/poll/v0"
+	croftHostPkgPath = "gno.land/r/nym-croft001/croft/v0"
 	MaxQuestionBytes = 140
 	MaxOptionBytes   = 60
 	MinOptions       = 2
@@ -188,11 +189,51 @@ func (adapter) Describe() string {
 	return "On-chain poll (1 address = 1 vote, 2-5 options, live bar chart)"
 }
 
-func (adapter) ValidateCfg(cfg string) error {
-	if strings.TrimSpace(cfg) != "" {
-		return errors.New("poll widget takes no config in Croftfile; configure on-chain via poll.Create")
+// SyncFromHost creates or updates a poll on (owner, pageID) from a Croftfile
+// poll slot config ("Question :: Option 1 ; Option 2 ; ..."). Host-realm only.
+func SyncFromHost(cur realm, owner address, pageID, cfg string) {
+	if cur.Previous().PkgPath() != croftHostPkgPath {
+		panic("unauthorized: SyncFromHost may only be called by croft host realm")
 	}
-	return nil
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	q, opts, err := parsePollCfg(cfg)
+	if err != nil || q == "" {
+		return
+	}
+	createPoll(owner, pageID, q, opts, 0)
+}
+
+func parsePollCfg(cfg string) (string, string, error) {
+	trimmed := strings.TrimSpace(cfg)
+	if trimmed == "" {
+		return "", "", nil
+	}
+	idx := strings.Index(trimmed, "::")
+	if idx < 0 {
+		return "", "", errors.New("poll config must be 'Question :: Option 1 ; Option 2' (2-5 options)")
+	}
+	q := strings.TrimSpace(trimmed[:idx])
+	optsRaw := strings.TrimSpace(trimmed[idx+2:])
+	if q == "" {
+		return "", "", errors.New("poll question cannot be empty")
+	}
+	if len(q) > MaxQuestionBytes {
+		return "", "", errors.New("poll question exceeds max size of " + strconv.Itoa(MaxQuestionBytes) + " bytes")
+	}
+	if err := croftkit.CheckPrintableSingleLine(q); err != nil {
+		return "", "", errors.New("invalid poll question: " + err.Error())
+	}
+	if _, err := parseOptions(optsRaw); err != nil {
+		return "", "", err
+	}
+	return q, optsRaw, nil
+}
+
+func (adapter) ValidateCfg(cfg string) error {
+	_, _, err := parsePollCfg(cfg)
+	return err
 }
 
 func (adapter) Render(ctx croftkit.RenderCtx) string {

@@ -45,7 +45,8 @@ export interface StudioPage {
 export const ASSET_BASE =
   "https://raw.githubusercontent.com/deyoungjohn/croft/main/assets";
 
-export const CROFT_ICON_URL = `${ASSET_BASE}/icons/croft-icon.svg`;
+/** Local bundled Croft SVG logo (also served as favicon via src/app/icon.svg). */
+export const CROFT_ICON_URL = "/croft-icon.svg";
 
 export const AVATAR_PRESETS = [
   { id: "mike", file: "man-1.png", label: "Mike", group: "male" },

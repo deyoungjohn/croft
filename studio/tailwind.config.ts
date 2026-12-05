@@ -6,8 +6,8 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-inter)", "Inter", "system-ui", "-apple-system", "sans-serif"],
-        mono: ["var(--font-inter)", "Inter", "system-ui", "-apple-system", "sans-serif"],
+        sans: ['"Inter Variable"', "Inter", "system-ui", "-apple-system", "sans-serif"],
+        mono: ['"Inter Variable"', "Inter", "system-ui", "-apple-system", "sans-serif"],
       },
       colors: {
         background: "hsl(var(--background) / <alpha-value>)",

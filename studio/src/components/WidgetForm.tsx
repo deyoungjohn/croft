@@ -2,10 +2,18 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { WidgetSlot } from "@/lib/types";
+import { validateRealHttpsURL, validateStrictTime } from "@/lib/croftfile";
 import {
   FloatingLabelInput,
   FloatingLabelTextarea,
 } from "@/components/spectrumui/floating-label-input";
+import {
+  MorphSelect,
+  MorphSelectContent,
+  MorphSelectItem,
+  MorphSelectTrigger,
+  MorphSelectValue,
+} from "@/components/motion/select-morph";
 import { Plus, Trash2 } from "lucide-react";
 
 interface Props {
@@ -16,14 +24,348 @@ interface Props {
 
 const stripSpaces = (v: string) => v.replace(/\s+/g, "");
 
-function validateHttpsURL(val: string, allowRealmPath = false): string | undefined {
-  const s = val.trim();
-  if (!s) return undefined;
-  if (allowRealmPath && s.startsWith("/r/")) return undefined;
-  if (!s.startsWith("https://")) {
-    return allowRealmPath ? "Must start with https:// or /r/" : "Must start with https://";
+/* -------------------------------------------------------------------------- */
+/* PollForm: Question + 2–5 Options, compiled to "Question :: Opt1 ; Opt2"    */
+/* -------------------------------------------------------------------------- */
+interface PollState {
+  question: string;
+  options: string[];
+}
+
+function parsePollCfg(cfg: string): PollState {
+  if (!cfg.trim()) return { question: "", options: ["", ""] };
+  const sep = cfg.indexOf("::");
+  if (sep < 0) return { question: cfg.trim(), options: ["", ""] };
+  const question = cfg.slice(0, sep).trim();
+  const parsedOpts = cfg
+    .slice(sep + 2)
+    .split(";")
+    .map((o) => o.trim());
+  while (parsedOpts.length < 2) parsedOpts.push("");
+  return { question, options: parsedOpts.slice(0, 5) };
+}
+
+function serializePollCfg(st: PollState): string {
+  const q = st.question.trim();
+  const nonEmptyOpts = st.options.map((o) => o.trim()).filter(Boolean);
+  if (!q && nonEmptyOpts.length === 0) return "";
+  return `${q} :: ${nonEmptyOpts.join(" ; ")}`;
+}
+
+function PollForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => void }) {
+  const [st, setSt] = useState<PollState>(() => parsePollCfg(cfg));
+  const lastEmitted = useRef(cfg);
+
+  useEffect(() => {
+    if (cfg !== lastEmitted.current) {
+      lastEmitted.current = cfg;
+      setSt(parsePollCfg(cfg));
+    }
+  }, [cfg]);
+
+  const update = (next: PollState) => {
+    setSt(next);
+    const serialized = serializePollCfg(next);
+    lastEmitted.current = serialized;
+    onChange(serialized);
+  };
+
+  const nonEmptyCount = st.options.filter((o) => o.trim().length > 0).length;
+  const qErr =
+    st.question.trim().length > 140
+      ? "Question must be 140 characters or fewer."
+      : !st.question.trim() && nonEmptyCount > 0
+        ? "Enter a poll question."
+        : undefined;
+
+  return (
+    <div className="space-y-1 pt-1">
+      <FloatingLabelInput
+        label="Poll Question"
+        hint="e.g. Which feature should we ship next?"
+        value={st.question}
+        error={qErr}
+        onChange={(e) => update({ ...st, question: e.target.value })}
+      />
+
+      <div className="space-y-1">
+        {st.options.map((opt, i) => {
+          const optErr =
+            opt.trim().length > 60
+              ? "Option must be 60 characters or fewer."
+              : undefined;
+          return (
+            <div key={i} className="grid grid-cols-[1fr_auto] items-start gap-2">
+              <FloatingLabelInput
+                label={`Option ${i + 1}`}
+                hint={i === 0 ? "e.g. Yes" : i === 1 ? "e.g. No" : "e.g. Maybe"}
+                value={opt}
+                error={optErr}
+                onChange={(e) =>
+                  update({
+                    ...st,
+                    options: st.options.map((x, idx) => (idx === i ? e.target.value : x)),
+                  })
+                }
+              />
+              <button
+                type="button"
+                disabled={st.options.length <= 2}
+                onClick={() =>
+                  update({
+                    ...st,
+                    options: st.options.filter((_, idx) => idx !== i),
+                  })
+                }
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400 disabled:opacity-30"
+                title="Remove option"
+                aria-label={`Remove option ${i + 1}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {st.options.length < 5 && (
+        <button
+          type="button"
+          onClick={() => update({ ...st, options: [...st.options, ""] })}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
+        >
+          <Plus className="h-3.5 w-3.5" /> Add option ({st.options.length}/5)
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* ScheduleForm: Strict 24h HH:MM times + sessions & passes                   */
+/* -------------------------------------------------------------------------- */
+interface SessionRow {
+  time: string;
+  title: string;
+  location: string;
+}
+
+interface PassRow {
+  name: string;
+  detail: string;
+}
+
+function parseScheduleCfg(cfg: string): { sessions: SessionRow[]; passes: PassRow[] } {
+  if (!cfg.trim()) {
+    return {
+      sessions: [{ time: "", title: "", location: "" }],
+      passes: [{ name: "", detail: "" }],
+    };
   }
-  return undefined;
+  const [leftRaw, rightRaw = ""] = cfg.split("||");
+  const sessions: SessionRow[] = leftRaw
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((item) => {
+      const timeMatch = item.match(/^([0-2]\d:[0-5]\d)\s+(.*)$/);
+      const time = timeMatch ? timeMatch[1] : "";
+      const rest = timeMatch ? timeMatch[2].trim() : item;
+      const locMatch = rest.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+      if (locMatch) {
+        return { time, title: locMatch[1].trim(), location: locMatch[2].trim() };
+      }
+      return { time, title: rest, location: "" };
+    });
+
+  const passes: PassRow[] = rightRaw
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((item) => {
+      const m = item.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+      if (m) return { name: m[1].trim(), detail: m[2].trim() };
+      return { name: item, detail: "" };
+    });
+
+  return {
+    sessions: sessions.length > 0 ? sessions : [{ time: "", title: "", location: "" }],
+    passes: passes.length > 0 ? passes : [{ name: "", detail: "" }],
+  };
+}
+
+function serializeScheduleCfg(sessions: SessionRow[], passes: PassRow[]): string {
+  const left = sessions
+    .filter((s) => s.time.trim() || s.title.trim())
+    .map((s) => {
+      const head = [s.time.trim(), s.title.trim()].filter(Boolean).join(" ");
+      return s.location.trim() ? `${head} (${s.location.trim()})` : head;
+    })
+    .join(" ; ");
+  const right = passes
+    .filter((p) => p.name.trim())
+    .map((p) => (p.detail.trim() ? `${p.name.trim()} (${p.detail.trim()})` : p.name.trim()))
+    .join(" ; ");
+  if (!left && !right) return "";
+  return right ? `${left} || ${right}` : left;
+}
+
+function ScheduleForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => void }) {
+  const [st, setSt] = useState(() => parseScheduleCfg(cfg));
+  const lastEmitted = useRef(cfg);
+
+  useEffect(() => {
+    if (cfg !== lastEmitted.current) {
+      lastEmitted.current = cfg;
+      setSt(parseScheduleCfg(cfg));
+    }
+  }, [cfg]);
+
+  const update = (sessions: SessionRow[], passes: PassRow[]) => {
+    const safeSessions =
+      sessions.length > 0 ? sessions : [{ time: "", title: "", location: "" }];
+    const safePasses = passes.length > 0 ? passes : [{ name: "", detail: "" }];
+    setSt({ sessions: safeSessions, passes: safePasses });
+    const serialized = serializeScheduleCfg(safeSessions, safePasses);
+    lastEmitted.current = serialized;
+    onChange(serialized);
+  };
+
+  return (
+    <div className="space-y-3 pt-1">
+      <div className="space-y-1">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          Agenda Sessions (Strict 24h HH:MM)
+        </div>
+        {st.sessions.map((s, i) => (
+          <div
+            key={i}
+            className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[110px_1.2fr_1fr_auto]"
+          >
+            <FloatingLabelInput
+              label="Time *"
+              hint="18:00"
+              maxLength={5}
+              value={s.time}
+              error={validateStrictTime(s.time)}
+              onChange={(e) => {
+                const cleaned = e.target.value.replace(/[^0-9:]/g, "").slice(0, 5);
+                update(
+                  st.sessions.map((x, idx) => (idx === i ? { ...x, time: cleaned } : x)),
+                  st.passes
+                );
+              }}
+            />
+            <FloatingLabelInput
+              label="Session title"
+              hint="e.g. Opening Demos"
+              value={s.title}
+              onChange={(e) =>
+                update(
+                  st.sessions.map((x, idx) => (idx === i ? { ...x, title: e.target.value } : x)),
+                  st.passes
+                )
+              }
+            />
+            <FloatingLabelInput
+              label="Stage / Room"
+              hint="e.g. Main Stage"
+              value={s.location}
+              onChange={(e) =>
+                update(
+                  st.sessions.map((x, idx) =>
+                    idx === i ? { ...x, location: e.target.value } : x
+                  ),
+                  st.passes
+                )
+              }
+            />
+            <button
+              type="button"
+              onClick={() =>
+                update(
+                  st.sessions.filter((_, idx) => idx !== i),
+                  st.passes
+                )
+              }
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400"
+              aria-label="Remove session"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+        {st.sessions.length < 8 && (
+          <button
+            type="button"
+            onClick={() =>
+              update([...st.sessions, { time: "", title: "", location: "" }], st.passes)
+            }
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add session
+          </button>
+        )}
+      </div>
+
+      <div className="space-y-1 border-t border-zinc-800/80 pt-3">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          Passes &amp; Tracks (optional)
+        </div>
+        {st.passes.map((p, i) => (
+          <div
+            key={i}
+            className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[1fr_1.2fr_auto]"
+          >
+            <FloatingLabelInput
+              label="Pass / Track name"
+              hint="e.g. General Admission"
+              value={p.name}
+              onChange={(e) =>
+                update(
+                  st.sessions,
+                  st.passes.map((x, idx) => (idx === i ? { ...x, name: e.target.value } : x))
+                )
+              }
+            />
+            <FloatingLabelInput
+              label="Details (optional)"
+              hint="e.g. Free RSVP"
+              value={p.detail}
+              onChange={(e) =>
+                update(
+                  st.sessions,
+                  st.passes.map((x, idx) => (idx === i ? { ...x, detail: e.target.value } : x))
+                )
+              }
+            />
+            <button
+              type="button"
+              onClick={() =>
+                update(
+                  st.sessions,
+                  st.passes.filter((_, idx) => idx !== i)
+                )
+              }
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400"
+              aria-label="Remove pass"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+        {st.passes.length < 6 && (
+          <button
+            type="button"
+            onClick={() => update(st.sessions, [...st.passes, { name: "", detail: "" }])}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add pass / track
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -129,15 +471,15 @@ function HeroForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
         label="CTA URL (https://)"
         hint="https://github.com/..."
         value={st.ctaURL}
-        error={validateHttpsURL(st.ctaURL)}
+        error={validateRealHttpsURL(st.ctaURL)}
         onChange={(e) => update({ ctaURL: stripSpaces(e.target.value) })}
       />
       <FloatingLabelInput
         containerClassName="sm:col-span-2"
         label="Hero cover image URL (optional https://)"
-        hint="https://..."
+        hint="https://example.com/banner.png"
         value={st.imgURL}
-        error={validateHttpsURL(st.imgURL)}
+        error={validateRealHttpsURL(st.imgURL)}
         onChange={(e) => update({ imgURL: stripSpaces(e.target.value) })}
       />
     </div>
@@ -145,7 +487,7 @@ function HeroForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
 }
 
 /* -------------------------------------------------------------------------- */
-/* LinksForm: 2-column same-line inputs with local state (spaces in text OK)  */
+/* LinksForm: 2-column same-line inputs with strict URL validation            */
 /* -------------------------------------------------------------------------- */
 interface LinkRow {
   label: string;
@@ -206,7 +548,7 @@ function LinksForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => vo
             label="Link URL"
             hint="https://github.com/..."
             value={r.url}
-            error={validateHttpsURL(r.url, true)}
+            error={validateRealHttpsURL(r.url, true)}
             onChange={(e) =>
               update(
                 rows.map((x, idx) => (idx === i ? { ...x, url: stripSpaces(e.target.value) } : x))
@@ -285,8 +627,7 @@ function DonateForm({
   };
 
   const amountsErr =
-    st.amounts.trim() &&
-    !/^\s*\d+(\s*,\s*\d+){0,2}\s*$/.test(st.amounts)
+    st.amounts.trim() && !/^\s*\d+(\s*,\s*\d+){0,2}\s*$/.test(st.amounts)
       ? "Enter 1–3 positive whole numbers (e.g. 1, 5)."
       : undefined;
 
@@ -327,7 +668,7 @@ function DonateForm({
 }
 
 /* -------------------------------------------------------------------------- */
-/* RoadmapForm: local state so spaces work freely in milestone descriptions   */
+/* RoadmapForm: MorphSelect status + local state milestone descriptions       */
 /* -------------------------------------------------------------------------- */
 interface RoadmapRow {
   status: string;
@@ -365,19 +706,23 @@ function RoadmapForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => 
   return (
     <div className="space-y-1 pt-1">
       {rows.map((r, i) => (
-        <div key={i} className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-[110px_1fr_auto]">
-          <select
-            className="h-10 rounded-lg border border-input bg-zinc-950 px-2.5 text-xs font-semibold text-zinc-200 focus:border-emerald-500/70 focus:outline-none"
+        <div key={i} className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-[120px_1fr_auto]">
+          <MorphSelect
             value={r.status}
-            onChange={(e) =>
-              update(rows.map((x, idx) => (idx === i ? { ...x, status: e.target.value } : x)))
+            onValueChange={(val) =>
+              update(rows.map((x, idx) => (idx === i ? { ...x, status: val } : x)))
             }
           >
-            <option value="done">done</option>
-            <option value="active">active</option>
-            <option value="goal">goal</option>
-            <option value="planned">planned</option>
-          </select>
+            <MorphSelectTrigger>
+              <MorphSelectValue placeholder="Status" />
+            </MorphSelectTrigger>
+            <MorphSelectContent>
+              <MorphSelectItem value="done">Done</MorphSelectItem>
+              <MorphSelectItem value="active">Active</MorphSelectItem>
+              <MorphSelectItem value="goal">Goal</MorphSelectItem>
+              <MorphSelectItem value="planned">Planned</MorphSelectItem>
+            </MorphSelectContent>
+          </MorphSelect>
           <FloatingLabelInput
             label="Milestone description"
             hint="e.g. Launch on Onyx testnet"
@@ -502,13 +847,12 @@ function PairListForm({
 }
 
 /* -------------------------------------------------------------------------- */
-/* CalloutForm & CodeForm: local state so spaces work freely                  */
+/* CalloutForm: MorphSelect strictly (tip | info | warning) matching on-chain */
 /* -------------------------------------------------------------------------- */
 function parseCalloutCfg(cfg: string) {
   const [toneRaw, ...rest] = cfg.split("::");
-  const tone = ["tip", "note", "info", "warning", "caution"].includes(toneRaw.trim().toLowerCase())
-    ? toneRaw.trim().toLowerCase()
-    : "tip";
+  const norm = toneRaw.trim().toLowerCase();
+  const tone = norm === "info" || norm === "tip" || norm === "warning" ? norm : "tip";
   const msg = rest.length > 0 ? rest.join("::").trim() : cfg.trim() === "tip ::" ? "" : cfg.trim();
   return { tone, msg };
 }
@@ -533,18 +877,17 @@ function CalloutForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => 
   };
 
   return (
-    <div className="grid grid-cols-1 items-start gap-2.5 pt-1 sm:grid-cols-[110px_1fr]">
-      <select
-        className="h-10 rounded-lg border border-input bg-zinc-950 px-2.5 text-xs font-semibold text-zinc-200 focus:border-emerald-500/70 focus:outline-none"
-        value={st.tone}
-        onChange={(e) => update({ tone: e.target.value })}
-      >
-        <option value="tip">tip</option>
-        <option value="note">note</option>
-        <option value="info">info</option>
-        <option value="warning">warning</option>
-        <option value="caution">caution</option>
-      </select>
+    <div className="grid grid-cols-1 items-start gap-2.5 pt-1 sm:grid-cols-[120px_1fr]">
+      <MorphSelect value={st.tone} onValueChange={(val) => update({ tone: val })}>
+        <MorphSelectTrigger>
+          <MorphSelectValue placeholder="Style" />
+        </MorphSelectTrigger>
+        <MorphSelectContent>
+          <MorphSelectItem value="tip">Tip</MorphSelectItem>
+          <MorphSelectItem value="info">Info</MorphSelectItem>
+          <MorphSelectItem value="warning">Warning</MorphSelectItem>
+        </MorphSelectContent>
+      </MorphSelect>
       <FloatingLabelInput
         label="Callout announcement"
         hint="e.g. Submissions close 18 Dec 2026!"
@@ -555,6 +898,9 @@ function CalloutForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => 
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/* CodeForm: local state so spaces work freely                                */
+/* -------------------------------------------------------------------------- */
 function parseCodeCfg(cfg: string) {
   const hasSep = cfg.includes("::");
   const [langRaw, ...rest] = cfg.split("::");
@@ -611,10 +957,9 @@ export default function WidgetForm({ slot, onChange, slotError }: Props) {
   const { kind, cfg } = slot;
 
   const renderInner = () => {
-    if (kind === "feed" || kind === "poll" || kind === "rsvp") {
+    if (kind === "feed" || kind === "rsvp") {
       const hints: Record<string, string> = {
         feed: "On-chain Timeline / Member Updates. Community pages auto-enable Member Updates on publish.",
-        poll: "On-chain 1-address-1-vote Poll. After publishing, open the page and click 'Create poll' to set your question and options.",
         rsvp: "Capacity-capped Event RSVP with private seats and deposit-fair cancellation. Configure seats on-chain after publishing.",
       };
       return (
@@ -623,6 +968,9 @@ export default function WidgetForm({ slot, onChange, slotError }: Props) {
         </div>
       );
     }
+
+    if (kind === "poll") return <PollForm cfg={cfg} onChange={onChange} />;
+    if (kind === "schedule") return <ScheduleForm cfg={cfg} onChange={onChange} />;
 
     if (kind === "bio") {
       return (
@@ -674,12 +1022,10 @@ export default function WidgetForm({ slot, onChange, slotError }: Props) {
 
     const hints: Record<string, string> = {
       showcase: "Title=https://url | status | Short description ; Second=/r/ns/pkg | live | Desc",
-      schedule: "18:00 Doors (Hall A) ; 19:00 Demos (Stage) || General Pass (Free RSVP)",
       experience: "Role @ Org (2024 - Present) || Award or Highlight (2026)",
     };
     const labels: Record<string, string> = {
       showcase: "Showcase items",
-      schedule: "Event schedule & passes",
       experience: "Experience & awards",
     };
     return (
@@ -699,18 +1045,15 @@ export default function WidgetForm({ slot, onChange, slotError }: Props) {
   return (
     <div>
       {renderInner()}
-      {kind !== "bio" &&
-        kind !== "showcase" &&
-        kind !== "schedule" &&
-        kind !== "experience" && (
-          <p
-            role={slotError ? "alert" : undefined}
-            aria-live="polite"
-            className="mt-1 h-4 truncate px-1 text-[11px] font-normal leading-4 text-red-400"
-          >
-            {slotError || "\u00A0"}
-          </p>
-        )}
+      {kind !== "bio" && kind !== "showcase" && kind !== "experience" && (
+        <p
+          role={slotError ? "alert" : undefined}
+          aria-live="polite"
+          className="mt-1 h-4 truncate px-1 text-[11px] font-normal leading-4 text-red-400"
+        >
+          {slotError || "\u00A0"}
+        </p>
+      )}
     </div>
   );
 }

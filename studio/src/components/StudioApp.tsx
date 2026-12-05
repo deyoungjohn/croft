@@ -19,6 +19,13 @@ import {
   publishViaAdena,
 } from "@/lib/adena";
 import { cn } from "@/lib/utils";
+import {
+  MorphSelect,
+  MorphSelectContent,
+  MorphSelectItem,
+  MorphSelectTrigger,
+  MorphSelectValue,
+} from "@/components/motion/select-morph";
 import VisualBuilder from "./VisualBuilder";
 import PromptBuilder from "./PromptBuilder";
 import LivePreview from "./LivePreview";
@@ -66,7 +73,10 @@ export default function StudioApp() {
     try {
       const { address } = await connectAdena();
       setWalletAddr(address);
-      setActionToast({ ok: true, msg: `Connected Adena (${address.slice(0, 8)}…${address.slice(-4)}).` });
+      setActionToast({
+        ok: true,
+        msg: `Connected Adena (${address.slice(0, 8)}…${address.slice(-4)}).`,
+      });
     } catch (err) {
       setActionToast({
         ok: false,
@@ -144,7 +154,7 @@ export default function StudioApp() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background font-sans font-[450] text-foreground">
-      {/* Top Studio Bar — no top validation banner; errors live inline where they occur */}
+      {/* Top Studio Bar */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-950 px-4 py-2.5">
         <div className="flex items-center gap-3">
           <img src={CROFT_ICON_URL} alt="Croft" className="h-8 w-8 rounded-lg" />
@@ -162,22 +172,27 @@ export default function StudioApp() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Network Switcher */}
-          <select
+          {/* Network Switcher using BeUI MorphSelect */}
+          <MorphSelect
             value={network}
-            onChange={(e) => setNetwork(e.target.value as NetworkId)}
-            className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 focus:border-emerald-500/70 focus:outline-none"
+            onValueChange={(v) => setNetwork(v as NetworkId)}
+            className="w-48"
           >
-            <option value="local">Local gnodev (:8888)</option>
-            <option value="onyx">Onyx Testnet (onyx-1)</option>
-          </select>
+            <MorphSelectTrigger className="h-8 rounded-lg border-zinc-800 bg-zinc-900 px-2.5 text-xs">
+              <MorphSelectValue placeholder="Network" />
+            </MorphSelectTrigger>
+            <MorphSelectContent>
+              <MorphSelectItem value="local">Local gnodev (:8888)</MorphSelectItem>
+              <MorphSelectItem value="onyx">Onyx Testnet (onyx-1)</MorphSelectItem>
+            </MorphSelectContent>
+          </MorphSelect>
 
           {/* View Croftfile */}
           <button
             type="button"
             onClick={() => setShowCroftfile(true)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold transition",
+              "inline-flex h-8 items-center gap-1.5 rounded-lg border bg-zinc-900 px-2.5 text-xs font-semibold transition",
               fieldErrors.totalBytes
                 ? "border-red-500/70 text-red-300 hover:border-red-400"
                 : "border-zinc-800 text-zinc-300 hover:border-zinc-600"
@@ -199,18 +214,18 @@ export default function StudioApp() {
           <button
             type="button"
             onClick={handleConnect}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600"
           >
             <Wallet className="h-3.5 w-3.5 text-emerald-400" />
             {walletAddr ? `${walletAddr.slice(0, 8)}…${walletAddr.slice(-4)}` : "Connect Adena"}
           </button>
 
-          {/* 1-Click Publish (clickable even when invalid so it highlights offending fields inline) */}
+          {/* 1-Click Publish */}
           <button
             type="button"
             disabled={publishing}
             onClick={handlePublish}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
           >
             <Rocket className="h-3.5 w-3.5" />
             {publishing ? "Signing in Adena…" : "Publish Page (1 tx)"}
@@ -218,10 +233,10 @@ export default function StudioApp() {
         </div>
       </header>
 
-      {/* Main Split-Screen Workspace: 2/3 Create, 1/3 Preview on Desktop */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-3">
-        {/* Left Pane (2/3): Builder (Visual Drag & Drop | AI Prompt & gnomcp) */}
-        <div className="flex min-h-0 flex-col border-r border-zinc-800 lg:col-span-2">
+      {/* Main Split-Screen Workspace: 50/50 between Canvas and Live Preview */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-2">
+        {/* Left Pane (50%): Builder */}
+        <div className="flex min-h-0 flex-col border-r border-zinc-800">
           <div className="flex items-center gap-1 border-b border-zinc-800 bg-zinc-950/80 px-4 py-2">
             <button
               type="button"
@@ -269,8 +284,8 @@ export default function StudioApp() {
           </div>
         </div>
 
-        {/* Right Pane (1/3): Shared Live gnoweb Preview */}
-        <div className="min-h-0 overflow-hidden lg:col-span-1">
+        {/* Right Pane (50%): Shared Live gnoweb Preview */}
+        <div className="min-h-0 overflow-hidden">
           <LivePreview page={page} walletAddress={walletAddr} />
         </div>
       </div>
@@ -341,7 +356,6 @@ export default function StudioApp() {
               </button>
             </div>
 
-            {/* Reserved zero-shift error line inside Croftfile modal */}
             <p
               role={fieldErrors.totalBytes ? "alert" : undefined}
               aria-live="polite"
