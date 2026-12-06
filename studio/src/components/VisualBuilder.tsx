@@ -24,6 +24,7 @@ import {
   createStarterPage,
   getWidgetMeta,
   getWidgetsForPageType,
+  isSingletonWidget,
 } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 import { FloatingLabelInput } from "@/components/spectrumui/floating-label-input";
@@ -73,6 +74,8 @@ export default function VisualBuilder({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [selectedKinds, setSelectedKinds] = useState<WidgetKind[]>([]);
+  const [lockedSingletons, setLockedSingletons] = useState<Set<WidgetKind>>(new Set());
+  const [modalError, setModalError] = useState<string>("");
   const [showEmojiModal, setShowEmojiModal] = useState(false);
   const [draftEmoji, setDraftEmoji] = useState<string>("");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -96,12 +99,27 @@ export default function VisualBuilder({
   const remainingSlots = Math.max(0, MAX_SLOTS - page.slots.length);
   const currentPageMeta = PAGE_TYPES.find((p) => p.id === page.type) || PAGE_TYPES[0];
 
+  const getExistingSingletons = () => {
+    const existing = new Set<WidgetKind>();
+    for (const slot of page.slots) {
+      if (isSingletonWidget(slot.kind, page.type)) {
+        existing.add(slot.kind);
+      }
+    }
+    return existing;
+  };
+
   const openWidgetModal = () => {
     setSelectedKinds([]);
+    setModalError("");
+    // Check the active page canvas onClick and lock any one-per-page widgets already present
+    setLockedSingletons(getExistingSingletons());
     setShowModal(true);
   };
 
   const toggleKind = (kind: WidgetKind) => {
+    setModalError("");
+    if (lockedSingletons.has(kind)) return;
     setSelectedKinds((prev) => {
       if (prev.includes(kind)) {
         return prev.filter((k) => k !== kind);
@@ -116,13 +134,37 @@ export default function VisualBuilder({
       setShowModal(false);
       return;
     }
-    const newSlots = selectedKinds.slice(0, remainingSlots).map((kind) => {
+    // Final check before adding: verify no one-per-page widget is already on this page or duplicated
+    const liveSingletons = getExistingSingletons();
+    const seenInBatch = new Set<WidgetKind>();
+    const duplicates: string[] = [];
+    const safeKinds: WidgetKind[] = [];
+
+    for (const kind of selectedKinds) {
+      const isSingle = isSingletonWidget(kind, page.type);
+      if (isSingle && (liveSingletons.has(kind) || seenInBatch.has(kind))) {
+        duplicates.push(getWidgetMeta(kind, page.type).label);
+        continue;
+      }
+      if (isSingle) seenInBatch.add(kind);
+      safeKinds.push(kind);
+    }
+
+    if (duplicates.length > 0) {
+      setLockedSingletons(liveSingletons);
+      setSelectedKinds(safeKinds);
+      setModalError(`${duplicates.join(", ")} can only be added once per page.`);
+      return;
+    }
+
+    const newSlots = safeKinds.slice(0, remainingSlots).map((kind) => {
       const meta = getWidgetMeta(kind, page.type);
       return { id: nextSlotId(), kind, cfg: meta.defaultCfg };
     });
     patch({ slots: [...page.slots, ...newSlots] });
     if (newSlots[0]) setExpandedId(newSlots[0].id);
     setSelectedKinds([]);
+    setModalError("");
     setShowModal(false);
   };
 
@@ -635,8 +677,9 @@ export default function VisualBuilder({
                       </div>
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         {catItems.map((w) => {
-                          const checked = selectedKinds.includes(w.kind);
-                          const disabled = !checked && selectedKinds.length >= remainingSlots;
+                          const alreadyAdded = Boolean(w.singleton && lockedSingletons.has(w.kind));
+                          const checked = !alreadyAdded && selectedKinds.includes(w.kind);
+                          const disabled = alreadyAdded || (!checked && selectedKinds.length >= remainingSlots);
                           return (
                             <button
                               key={w.kind}
@@ -645,20 +688,27 @@ export default function VisualBuilder({
                               onClick={() => toggleKind(w.kind)}
                               className={cn(
                                 "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition",
-                                checked
-                                  ? "border-sky-500/80 bg-sky-500/10 text-white"
-                                  : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
-                                disabled && "cursor-not-allowed opacity-40"
+                                alreadyAdded
+                                  ? "cursor-not-allowed border-zinc-800/60 bg-zinc-950/50 text-zinc-500 opacity-45"
+                                  : checked
+                                    ? "border-sky-500/80 bg-sky-500/10 text-white"
+                                    : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
+                                !alreadyAdded && disabled && "cursor-not-allowed opacity-40"
                               )}
                             >
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-xs font-semibold text-zinc-100">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className={cn("text-xs font-semibold", alreadyAdded ? "text-zinc-500" : "text-zinc-100")}>
                                     {w.label}
                                   </span>
                                   <span className="rounded bg-zinc-950/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
                                     {w.kind}
                                   </span>
+                                  {alreadyAdded && (
+                                    <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
+                                      Already added
+                                    </span>
+                                  )}
                                 </div>
                                 <p className="mt-1 text-xs font-normal text-zinc-400">
                                   {w.desc}
@@ -696,12 +746,21 @@ export default function VisualBuilder({
               </div>
 
               {/* Modal Footer */}
-              <div className="flex items-center justify-between border-t border-zinc-800 bg-zinc-950/95 px-5 py-3.5">
-                <span className="text-xs font-normal text-zinc-400">
-                  {selectedKinds.length === 0
-                    ? "No widgets selected"
-                    : `${selectedKinds.length} widget${selectedKinds.length === 1 ? "" : "s"} selected`}
-                </span>
+              <div className="flex items-center justify-between gap-3 border-t border-zinc-800 bg-zinc-950/95 px-5 py-3.5">
+                <div className="min-w-0 flex-1">
+                  <span className="block text-xs font-normal text-zinc-400">
+                    {selectedKinds.length === 0
+                      ? "No widgets selected"
+                      : `${selectedKinds.length} widget${selectedKinds.length === 1 ? "" : "s"} selected`}
+                  </span>
+                  <p
+                    role={modalError ? "alert" : undefined}
+                    aria-live="polite"
+                    className="h-4 truncate text-[11px] font-normal leading-4 text-red-400"
+                  >
+                    {modalError || "\u00A0"}
+                  </p>
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
