@@ -6,6 +6,7 @@
 package tipjar
 
 import (
+	"chain"
 	"chain/banker"
 	"chain/runtime"
 	"chain/runtime/unsafe"
@@ -33,9 +34,10 @@ const (
 )
 
 type jarConfig struct {
-	Presets   []int64
-	GoalUgnot int64
-	Label     string
+	Presets     []int64
+	GoalUgnot   int64
+	Label       string
+	Beneficiary address
 }
 
 // TipRecord records one forwarded tip.
@@ -49,8 +51,11 @@ type TipRecord struct {
 
 type jar struct {
 	totalUgnot   int64
-	capUgnot     int64 // optional on-chain hard cap (0 = uncapped)
-	closed       bool  // optional owner manual close
+	capUgnot     int64   // optional on-chain hard cap (0 = uncapped); when > 0, funds escrow until target met
+	escrowUgnot  int64   // funds currently held in contract escrow awaiting target completion
+	beneficiary  address // optional chosen payout wallet (defaults to owner if empty)
+	paidOut      bool    // true once escrowed goal funds have been automatically paid out
+	closed       bool    // optional owner manual close
 	count        int
 	privateCount int
 	byTipper     avl.Tree // public tipper address string -> int64 total ugnot
@@ -137,11 +142,21 @@ func SyncGoalCapFromHost(cur realm, owner address, pageID, cfg string) {
 		panic("invalid pageID: " + err.Error())
 	}
 	parsed, err := parseConfig(cfg)
-	if err != nil || parsed.GoalUgnot <= 0 {
+	if err != nil {
+		return
+	}
+	if parsed.GoalUgnot <= 0 && !parsed.Beneficiary.IsValid() {
 		return
 	}
 	j := getOrCreateJar(owner, pageID)
-	j.capUgnot = parsed.GoalUgnot
+	if !j.paidOut {
+		if parsed.GoalUgnot > 0 {
+			j.capUgnot = parsed.GoalUgnot
+		}
+		if parsed.Beneficiary.IsValid() {
+			j.beneficiary = parsed.Beneficiary
+		}
+	}
 }
 
 // SetClosed manually closes or reopens contributions on the caller's pageID.
@@ -161,11 +176,16 @@ func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bo
 	if !owner.IsValid() {
 		panic("invalid owner address")
 	}
-	if tipper == owner {
-		panic("owner cannot tip themselves")
-	}
 	if err := croftkit.ValidatePageID(pageID); err != nil {
 		panic("invalid pageID: " + err.Error())
+	}
+
+	existing := getJar(owner, pageID)
+	isGoalCampaign := existing != nil && existing.capUgnot > 0
+	// Creators can contribute to their own funding goal campaigns (escrowed on-chain),
+	// while plain personal tip jars still block self-tipping.
+	if tipper == owner && !isGoalCampaign {
+		panic("owner cannot tip themselves")
 	}
 
 	n := strings.TrimSpace(note)
@@ -187,8 +207,8 @@ func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bo
 		panic("minimum tip is 0.1 GNOT (100000ugnot)")
 	}
 
-	// Enforce on-chain campaign close & hard cap before forwarding funds.
-	if existing := getJar(owner, pageID); existing != nil {
+	// Enforce on-chain campaign close & hard cap before accepting funds.
+	if existing != nil {
 		if existing.closed {
 			panic("campaign is closed")
 		}
@@ -203,13 +223,30 @@ func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bo
 		}
 	}
 
-	// Non-custodial immediate forward: realm keeps 0 balance.
-	b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
-	b.SendCoins(cur.Address(), owner, sent)
-
 	j := getOrCreateJar(owner, pageID)
+	payoutAddr := owner
+	if j.beneficiary.IsValid() {
+		payoutAddr = j.beneficiary
+	}
+
 	j.totalUgnot += amt
 	j.count++
+
+	if j.capUgnot > 0 {
+		// Goal campaign escrow: hold funds in the realm until target is met, then
+		// automatically pay out the entire escrowed balance to the chosen wallet.
+		j.escrowUgnot += amt
+		if j.totalUgnot >= j.capUgnot && j.escrowUgnot > 0 {
+			b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+			b.SendCoins(cur.Address(), payoutAddr, chain.Coins{{Denom: "ugnot", Amount: j.escrowUgnot}})
+			j.escrowUgnot = 0
+			j.paidOut = true
+		}
+	} else {
+		// Plain tip jar / donate: non-custodial immediate forward in the same tx.
+		b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+		b.SendCoins(cur.Address(), payoutAddr, sent)
+	}
 	if anonymous {
 		j.privateCount++
 	} else {
@@ -257,6 +294,30 @@ func TipCountPage(owner address, pageID string) int {
 		return 0
 	}
 	return j.count
+}
+
+// EscrowBalancePage returns the ugnot currently held in on-chain escrow for (owner, pageID).
+func EscrowBalancePage(owner address, pageID string) int64 {
+	j := getJar(owner, pageID)
+	if j == nil {
+		return 0
+	}
+	return j.escrowUgnot
+}
+
+// IsPaidOutPage reports whether a funded goal campaign has automatically paid out its escrow.
+func IsPaidOutPage(owner address, pageID string) bool {
+	j := getJar(owner, pageID)
+	return j != nil && j.paidOut
+}
+
+// BeneficiaryPage returns the chosen payout wallet for (owner, pageID) (defaults to owner).
+func BeneficiaryPage(owner address, pageID string) address {
+	j := getJar(owner, pageID)
+	if j != nil && j.beneficiary.IsValid() {
+		return j.beneficiary
+	}
+	return owner
 }
 
 // IsGoalReached reports whether the tipjar for (owner, pageID) has met its
@@ -351,7 +412,7 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 	var sb strings.Builder
 	if parsed.GoalUgnot > 0 {
 		// Two-column fundraising split card (inspired by UI/ref/fundraising.webp).
-		heading := "Small Acts, Immense Change."
+		heading := "Funding Goal"
 		if parsed.Label != "" {
 			heading = croftkit.SanitizeInline(parsed.Label)
 		}
@@ -387,10 +448,16 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("<gno-frame>\n\n")
 		isClosed := j != nil && j.closed
 		isGoalReached := raised >= parsed.GoalUgnot || (j != nil && j.capUgnot > 0 && raised >= j.capUgnot)
+		payoutWallet := ctx.Owner
+		if j != nil && j.beneficiary.IsValid() {
+			payoutWallet = j.beneficiary
+		} else if parsed.Beneficiary.IsValid() {
+			payoutWallet = parsed.Beneficiary
+		}
 		if isClosed || isGoalReached {
 			sb.WriteString("### 🎉 Campaign Funded!\n\n")
 			sb.WriteString("This campaign has reached its target and is no longer accepting contributions.\n\n")
-			sb.WriteString("_🔒 100% Non-Custodial · All funds forwarded directly to owner._\n\n")
+			sb.WriteString("_✅ Target met · Escrowed funds automatically paid out to `" + shortAddr(payoutWallet.String()) + "`._\n\n")
 		} else {
 			sb.WriteString("### Fuel the Change\n\n")
 			for _, amt := range parsed.Presets {
@@ -418,7 +485,7 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString(`" label="`)
 			sb.WriteString(padButtonLabel("🕵️ Fund Privately", 18))
 			sb.WriteString(`" variant="outline" />`)
-			sb.WriteString("\n\n_Tip: Gno amounts use `ugnot` (`1000000ugnot` = 1 GNOT). 🔒 100% Non-Custodial._\n\n")
+			sb.WriteString("\n\n_🔒 Escrowed on-chain · Auto-pays out to `" + shortAddr(payoutWallet.String()) + "` once target is met (`1000000ugnot` = 1 GNOT)._\n\n")
 		}
 		sb.WriteString("</gno-frame>\n\n")
 		sb.WriteString("</gno-columns>\n\n")
@@ -463,7 +530,11 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 	}
 
 	if j == nil || j.count == 0 {
-		sb.WriteString("_No contributions yet. 100% forwarded directly to the page owner in the same tx (non-custodial)._\n")
+		if parsed.GoalUgnot > 0 {
+			sb.WriteString("_No contributions yet. Funds are escrowed on-chain and paid out automatically once the target is met._\n")
+		} else {
+			sb.WriteString("_No contributions yet. 100% forwarded directly to the page owner in the same tx (non-custodial)._\n")
+		}
 		return sb.String()
 	}
 
@@ -628,8 +699,15 @@ func parseConfig(cfg string) (jarConfig, error) {
 				return jarConfig{}, errors.New("label must be 1.." + strconv.Itoa(MaxLabelBytes) + " bytes")
 			}
 			out.Label = lbl
+		case strings.HasPrefix(p, "beneficiary="):
+			addrStr := strings.TrimSpace(strings.TrimPrefix(p, "beneficiary="))
+			addr := address(addrStr)
+			if !addr.IsValid() {
+				return jarConfig{}, errors.New("invalid beneficiary address: " + addrStr)
+			}
+			out.Beneficiary = addr
 		default:
-			return jarConfig{}, errors.New("tipjar config keys must be amounts=..., goal=..., or label=...")
+			return jarConfig{}, errors.New("tipjar config keys must be amounts=..., goal=..., label=..., or beneficiary=...")
 		}
 	}
 	if !seenAny {

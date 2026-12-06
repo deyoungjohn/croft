@@ -595,13 +595,15 @@ function parseDonateCfg(cfg: string) {
   let amounts = "";
   let goal = "";
   let label = "";
+  let beneficiary = "";
   for (const part of cfg.split(";")) {
     const p = part.trim();
     if (p.startsWith("amounts=")) amounts = p.slice(8).trim();
     else if (p.startsWith("goal=")) goal = p.slice(5).trim();
     else if (p.startsWith("label=")) label = p.slice(6).trim();
+    else if (p.startsWith("beneficiary=")) beneficiary = p.slice(12).trim();
   }
-  return { amounts, goal, label };
+  return { amounts, goal, label, beneficiary };
 }
 
 function DonateForm({
@@ -630,6 +632,7 @@ function DonateForm({
     if (next.amounts.trim()) segs.push(`amounts=${next.amounts.replace(/\s+/g, "")}`);
     if (kind === "tipjar" && next.goal.trim()) segs.push(`goal=${next.goal.trim()}`);
     if (kind === "tipjar" && next.label.trim()) segs.push(`label=${next.label.trim()}`);
+    if (kind === "tipjar" && next.beneficiary.trim()) segs.push(`beneficiary=${next.beneficiary.trim()}`);
     const serialized = segs.join(" ; ");
     lastEmitted.current = serialized;
     onChange(serialized);
@@ -643,6 +646,11 @@ function DonateForm({
   const goalErr =
     st.goal.trim() && !/^\d+$/.test(st.goal.trim())
       ? "Goal must be a positive whole number."
+      : undefined;
+
+  const beneficiaryErr =
+    st.beneficiary.trim() && !/^g1[a-z0-9]{38}$/.test(st.beneficiary.trim())
+      ? "Enter a valid Gno address (starts with g1, 40 chars)."
       : undefined;
 
   return (
@@ -666,12 +674,19 @@ function DonateForm({
             onChange={(e) => update({ goal: stripSpaces(e.target.value) })}
           />
           <FloatingLabelInput
-            containerClassName="sm:col-span-2"
             label="Headline"
-            hint="e.g. Small Acts, Immense Change."
-            tooltip="Optional headline displayed above the funding progress bar."
+            hint="e.g. Community Treasury Sprint"
+            tooltip="Optional headline displayed above the funding progress bar (defaults to Funding Goal)."
             value={st.label}
             onChange={(e) => update({ label: e.target.value })}
+          />
+          <FloatingLabelInput
+            label="Payout wallet"
+            hint="g1..."
+            tooltip="Optional Gno address that receives escrowed funds automatically once the goal is met (defaults to your wallet)."
+            value={st.beneficiary}
+            error={beneficiaryErr}
+            onChange={(e) => update({ beneficiary: stripSpaces(e.target.value) })}
           />
         </>
       )}

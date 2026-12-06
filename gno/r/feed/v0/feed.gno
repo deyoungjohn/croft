@@ -356,8 +356,9 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		shown++
 		author, authorAv := resolveAuthor(ctx, p.Author)
 		if author == "" {
-			if p.Author == ctx.Owner && strings.TrimSpace(ctx.Handle) != "" {
-				author = croftkit.SanitizeInline(strings.TrimSpace(ctx.Handle))
+			handle := strings.TrimSpace(ctx.Handle)
+			if !isCommunity && p.Author == ctx.Owner && handle != "" && !strings.Contains(handle, "/") {
+				author = croftkit.SanitizeInline(handle)
 			} else {
 				author = shortAddr(p.Author.String())
 			}
