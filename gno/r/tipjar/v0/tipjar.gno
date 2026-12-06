@@ -407,7 +407,7 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		supporters = j.byTipper.Size() + j.privateCount
 	}
 	pid := strings.TrimSpace(ctx.PageID)
-	btnVariant := croftkit.PrimaryButtonVariant(ctx.ButtonStyle)
+	btnVariant := croftkit.AccentButtonVariant(ctx.ButtonStyle, ctx.Accent)
 
 	var sb strings.Builder
 	if parsed.GoalUgnot > 0 {

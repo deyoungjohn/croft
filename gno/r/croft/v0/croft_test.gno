@@ -260,9 +260,9 @@ func TestM3RoutesAndAdminGates(cur realm, t *testing.T) {
 	ApplyCroftfile(cross(cur), "title: M3 Page\ntheme: ember\nwidget: bio | Hi\nwidget: feed\n")
 	h := PageOf(alice.String())
 
-	// :build route has all 4 steps and txlink buttons
+	// :build route redirects to Croft Studio and exposes AI agent / gnomcp endpoints
 	buildOut := Render("build")
-	for _, want := range []string{"Step 1", "Step 2", "Step 3", "Step 4", "Claim", "SetTitle", "SetTheme", "AddSlot", "ApplyCroftfile"} {
+	for _, want := range []string{"Croft Studio", "gnomcp", "PublishCroftfile", "Claim", studioURL} {
 		if !strings.Contains(buildOut, want) {
 			t.Errorf("build route missing %q:\n%s", want, buildOut)
 		}
@@ -387,12 +387,13 @@ func TestE2PageTypesTagsTemplatesAndPureWidgets(cur realm, t *testing.T) {
 		}
 	}
 
-	// :build route includes Quick Start starter templates + all 3 Project templates.
+	// :build route redirects builders to Croft Studio (no longer builds via gnoweb)
 	buildOut := Render("build")
-	for _, label := range []string{"Quick Start", "⚙️ Project: Technical", "🎨 Project: Creative", "🔬 Project: Research", "📅 Event", "🏛️ Community", "🎯 Campaign"} {
-		if !strings.Contains(buildOut, label) {
-			t.Errorf("build route missing starter template %q:\n%s", label, buildOut)
-		}
+	if strings.Contains(buildOut, "no AI agent") {
+		t.Errorf("build route should not say 'no AI agent':\n%s", buildOut)
+	}
+	if !strings.Contains(buildOut, "Open Croft Studio") {
+		t.Errorf("build route missing Croft Studio redirect:\n%s", buildOut)
 	}
 }
 

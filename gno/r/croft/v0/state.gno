@@ -13,6 +13,8 @@ import (
 	"gno.land/r/nym-croft001/tipjar/v0"
 )
 
+var studioURL = "http://localhost:4000"
+
 const (
 	realmPath         = "gno.land/r/nym-croft001/croft/v0"
 	croftkitPkgPath   = "gno.land/p/nym-croft001/croftkit/v0"
@@ -39,6 +41,7 @@ type Page struct {
 	AvatarURL    string // optional page-specific avatar (falls back to owner Profile.AvatarURL)
 	CoverURL     string // optional https:// cover banner URL
 	ButtonStyle  string // filled | outline
+	Accent       string // green | blue | amber | coral | purple | neutral
 	CardStyle    string // cards | compact
 	Slots        []croftkit.Slot
 	Created      int64 // block height

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import {
+  getAccentPalette,
   PAGE_TYPES,
   resolveAvatarPreviewURL,
   StudioPage,
@@ -27,12 +28,20 @@ export default function LivePreview({ page, walletAddress }: Props) {
   const frameCls = dark
     ? "border border-[#292929] bg-[#141414] rounded-md p-3.5"
     : "border border-[#e2e2e2] bg-[#fafafa] rounded-md p-3.5";
-  const btnPrimary =
+  const pal = getAccentPalette(page.accent);
+  const btnPrimaryStyle: React.CSSProperties =
     page.buttons === "outline"
-      ? dark
-        ? "border border-[#585858] text-[#e2e2e2] bg-transparent"
-        : "border border-[#bdbdbd] text-[#141414] bg-transparent"
-      : "bg-[#6c3ec9] border border-[#7f49eb] text-white";
+      ? {
+          backgroundColor: "transparent",
+          borderColor: dark ? pal.borderDark : pal.borderLight,
+          color: dark ? pal.textDark : pal.textLight,
+        }
+      : {
+          backgroundColor: dark ? pal.bgDark : pal.bgLight,
+          borderColor: dark ? pal.borderDark : pal.borderLight,
+          color: dark ? pal.textDark : pal.textLight,
+        };
+  const btnPrimary = "border";
   const btnOutline = dark
     ? "border border-[#585858] text-[#e2e2e2] bg-transparent"
     : "border border-[#bdbdbd] text-[#141414] bg-transparent";
@@ -127,7 +136,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
           <div className="space-y-2.5">
             <h3 className="text-sm font-semibold">{isComm ? "Member updates" : "Timeline"}</h3>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className={`inline-flex items-center rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>
+              <span style={btnPrimaryStyle} className={`inline-flex items-center rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>
                 ✍️ {isComm ? "Post member update" : "Post to timeline"} ⚡
               </span>
               <span className={`font-normal italic ${muted}`}>
@@ -202,7 +211,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
                 <div className="text-sm font-semibold">{page.title || "Event RSVP"}</div>
                 <div className="mt-1.5 text-xs font-normal">░░░░░░░░░░ 0 / 50 seats</div>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  <span className={`rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>🎟️ RSVP ⚡</span>
+                  <span style={btnPrimaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>🎟️ RSVP ⚡</span>
                   <span className={`rounded px-2.5 py-1 text-xs font-semibold ${btnOutline}`}>🕵️ Private RSVP ⚡</span>
                 </div>
               </div>
@@ -242,7 +251,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
                 <div className="mb-2 text-sm font-semibold">Fuel the Change</div>
                 <div className="flex flex-col gap-1.5">
                   {amounts.map((a, i) => (
-                    <span key={i} className={`w-full rounded px-2.5 py-1 text-center text-xs font-semibold ${btnPrimary}`}>
+                    <span key={i} style={btnPrimaryStyle} className={`w-full rounded px-2.5 py-1 text-center text-xs font-semibold ${btnPrimary}`}>
                       ⚡ Fund {a} GNOT ⚡
                     </span>
                   ))}
@@ -263,7 +272,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
             <h3 className="text-sm font-semibold">{isDonate ? "Donate" : "Tip Jar"}</h3>
             <div className="flex flex-wrap gap-1.5">
               {amounts.map((a, i) => (
-                <span key={i} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>
+                <span key={i} style={btnPrimaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>
                   {isDonate ? `${a} GNOT ⚡` : `⚡ Tip ${a} GNOT ⚡`}
                 </span>
               ))}

@@ -2,6 +2,129 @@ export type PageType = "community" | "event" | "project" | "campaign" | "portfol
 export type Theme = "ember" | "oak" | "moss";
 export type ButtonStyle = "filled" | "outline";
 export type CardStyle = "cards" | "compact";
+export type AccentColor = "green" | "blue" | "amber" | "coral" | "purple" | "neutral";
+
+export interface GnowebPalette {
+  id: AccentColor;
+  label: string;
+  gnowebVariant: string;
+  hex: string; // Dark-mode primary accent hex from gnoweb 01-settings.css
+  lightHex: string;
+  bgDark: string;
+  borderDark: string;
+  textDark: string;
+  bgLight: string;
+  borderLight: string;
+  textLight: string;
+}
+
+export const GNOWEB_ACCENT_PALETTES: GnowebPalette[] = [
+  {
+    id: "green",
+    label: "Emerald Green",
+    gnowebVariant: "success",
+    hex: "#60ab96",
+    lightHex: "#226c57",
+    bgDark: "#144134",
+    borderDark: "#60ab96",
+    textDark: "#60ab96",
+    bgLight: "#ecfdf5",
+    borderLight: "#226c57",
+    textLight: "#226c57",
+  },
+  {
+    id: "blue",
+    label: "Sky Blue",
+    gnowebVariant: "info",
+    hex: "#49afeb",
+    lightHex: "#3e96c9",
+    bgDark: "#143448",
+    borderDark: "#49afeb",
+    textDark: "#49afeb",
+    bgLight: "#f0f9ff",
+    borderLight: "#3e96c9",
+    textLight: "#3e96c9",
+  },
+  {
+    id: "amber",
+    label: "Amber Gold",
+    gnowebVariant: "warning",
+    hex: "#facc32",
+    lightHex: "#994a00",
+    bgDark: "#3b2c0a",
+    borderDark: "#facc32",
+    textDark: "#facc32",
+    bgLight: "#fffcf1",
+    borderLight: "#d97706",
+    textLight: "#92400e",
+  },
+  {
+    id: "coral",
+    label: "Coral Red",
+    gnowebVariant: "caution",
+    hex: "#eb6c49",
+    lightHex: "#c95c3e",
+    bgDark: "#3d1815",
+    borderDark: "#eb6c49",
+    textDark: "#eb6c49",
+    bgLight: "#fef2f2",
+    borderLight: "#c95c3e",
+    textLight: "#c95c3e",
+  },
+  {
+    id: "purple",
+    label: "Violet Purple",
+    gnowebVariant: "tip",
+    hex: "#7f49eb",
+    lightHex: "#6c3ec9",
+    bgDark: "#2b1952",
+    borderDark: "#7f49eb",
+    textDark: "#a892f4",
+    bgLight: "#f5f3ff",
+    borderLight: "#6c3ec9",
+    textLight: "#6c3ec9",
+  },
+  {
+    id: "neutral",
+    label: "Neutral Slate",
+    gnowebVariant: "default",
+    hex: "#7c7c7c",
+    lightHex: "#545454",
+    bgDark: "#242424",
+    borderDark: "#585858",
+    textDark: "#e2e2e2",
+    bgLight: "#f0f0f0",
+    borderLight: "#bdbdbd",
+    textLight: "#141414",
+  },
+];
+
+export function getAccentPalette(accent?: AccentColor): GnowebPalette {
+  return GNOWEB_ACCENT_PALETTES.find((p) => p.id === accent) || GNOWEB_ACCENT_PALETTES[0];
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "").slice(0, 6);
+  const n = parseInt(clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean, 16);
+  if (Number.isNaN(n)) return [96, 171, 150];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** Maps any picked hex color to the closest native gnoweb-supported palette. */
+export function mapHexToNearestAccent(hex: string): AccentColor {
+  const [r, g, b] = hexToRgb(hex);
+  let best = GNOWEB_ACCENT_PALETTES[0].id;
+  let bestDist = Infinity;
+  for (const p of GNOWEB_ACCENT_PALETTES) {
+    const [pr, pg, pb] = hexToRgb(p.hex);
+    const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
+    if (d < bestDist) {
+      bestDist = d;
+      best = p.id;
+    }
+  }
+  return best;
+}
 export type NetworkId = "local" | "onyx";
 
 export type WidgetKind =
@@ -38,6 +161,7 @@ export interface StudioPage {
   avatar: string; // preset name ("mike".."zara", "default") or custom https:// URL or ""
   cover: string; // optional https:// URL
   buttons: ButtonStyle;
+  accent?: AccentColor;
   cards: CardStyle;
   slots: WidgetSlot[];
 }

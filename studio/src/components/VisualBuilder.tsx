@@ -5,11 +5,24 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ASSET_BASE,
   AVATAR_PRESETS,
+  getAccentPalette,
+  GNOWEB_ACCENT_PALETTES,
+  mapHexToNearestAccent,
   PAGE_TYPES,
   StudioPage,
   Theme,
   WidgetKind,
 } from "@/lib/types";
+import {
+  ColorPicker,
+  ColorPickerArea,
+  ColorPickerContent,
+  ColorPickerHue,
+  ColorPickerPreset,
+  ColorPickerPresets,
+  ColorPickerSwatch,
+  ColorPickerTrigger,
+} from "@/components/motion/color-picker";
 import {
   MAX_SLOTS,
   nextSlotId,
@@ -324,6 +337,44 @@ export default function VisualBuilder({
                 {bs}
               </button>
             ))}
+          </div>
+
+          {/* gnoweb Supported Color Palette via BeUI ColorPicker */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-normal text-zinc-400">Color:</span>
+            {(() => {
+              const activePal = getAccentPalette(page.accent);
+              return (
+                <ColorPicker
+                  value={activePal.hex}
+                  alpha={false}
+                  onValueChange={(hex) => patch({ accent: mapHexToNearestAccent(hex) })}
+                  className="inline-flex"
+                  aria-label="Page accent color"
+                >
+                  <ColorPickerTrigger className="h-7 rounded-md border border-zinc-800 bg-zinc-950 px-2 text-xs font-semibold text-zinc-200 hover:border-zinc-600">
+                    <ColorPickerSwatch className="h-3.5 w-3.5 rounded-full" />
+                    <span className="ml-1.5">{activePal.label}</span>
+                  </ColorPickerTrigger>
+                  <ColorPickerContent className="z-50 w-64 space-y-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3 shadow-2xl">
+                    <div className="text-[11px] font-normal text-zinc-400">
+                      Snaps to native <strong className="font-semibold text-zinc-200">gnoweb</strong> button palettes:
+                    </div>
+                    <ColorPickerArea className="h-28 w-full rounded-lg" />
+                    <ColorPickerHue />
+                    <ColorPickerPresets className="grid grid-cols-6 gap-1.5">
+                      {GNOWEB_ACCENT_PALETTES.map((pal) => (
+                        <ColorPickerPreset
+                          key={pal.id}
+                          value={pal.hex}
+                          label={`${pal.label} (gnoweb ${pal.gnowebVariant})`}
+                        />
+                      ))}
+                    </ColorPickerPresets>
+                  </ColorPickerContent>
+                </ColorPicker>
+              );
+            })()}
           </div>
 
           <div className="flex items-center gap-1.5">

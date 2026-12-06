@@ -25,6 +25,7 @@ type Spec struct {
 	Avatar      string // optional preset or https:// avatar URL
 	Cover       string // optional https:// cover image URL
 	ButtonStyle string // filled | outline
+	Accent      string // green | blue | amber | coral | purple | neutral
 	CardStyle   string // cards | compact
 	Slots       []Slot
 }
@@ -61,6 +62,7 @@ func Parse(src string) (Spec, error) {
 	seenAvatar := false
 	seenCover := false
 	seenButtons := false
+	seenAccent := false
 	seenCards := false
 
 	lines := strings.Split(normalized, "\n")
@@ -157,6 +159,17 @@ func Parse(src string) (Spec, error) {
 			}
 			spec.ButtonStyle = bs
 
+		case "accent":
+			if seenAccent {
+				return Spec{}, lineErr(lineNum, "duplicate 'accent' key")
+			}
+			seenAccent = true
+			ac := strings.ToLower(val)
+			if !IsValidAccent(ac) {
+				return Spec{}, lineErr(lineNum, "unknown accent color '"+val+"' (allowed: green, blue, amber, coral, purple, neutral)")
+			}
+			spec.Accent = ac
+
 		case "cards":
 			if seenCards {
 				return Spec{}, lineErr(lineNum, "duplicate 'cards' key")
@@ -179,7 +192,7 @@ func Parse(src string) (Spec, error) {
 			spec.Slots = append(spec.Slots, slot)
 
 		default:
-			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, avatar, cover, buttons, cards, widget)")
+			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, avatar, cover, buttons, accent, cards, widget)")
 		}
 	}
 
@@ -191,6 +204,9 @@ func Parse(src string) (Spec, error) {
 	}
 	if spec.ButtonStyle == "" {
 		spec.ButtonStyle = DefaultButtonStyle
+	}
+	if spec.Accent == "" {
+		spec.Accent = DefaultAccent
 	}
 	if spec.CardStyle == "" {
 		spec.CardStyle = DefaultCardStyle
@@ -237,6 +253,11 @@ func Format(s Spec) string {
 	if s.ButtonStyle != "" && s.ButtonStyle != DefaultButtonStyle {
 		b.WriteString("buttons: ")
 		b.WriteString(s.ButtonStyle)
+		b.WriteByte('\n')
+	}
+	if s.Accent != "" && s.Accent != DefaultAccent {
+		b.WriteString("accent: ")
+		b.WriteString(s.Accent)
 		b.WriteByte('\n')
 	}
 	if s.CardStyle != "" && s.CardStyle != DefaultCardStyle {
