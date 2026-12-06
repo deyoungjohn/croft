@@ -162,6 +162,7 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 		page.CoverURL = spec.Cover
 	}
 	page.ButtonStyle = spec.ButtonStyle
+	page.Accent = spec.Accent
 	page.CardStyle = spec.CardStyle
 	page.Slots = spec.Slots
 	page.Updated = runtime.ChainHeight()
@@ -855,6 +856,7 @@ func Croftfile(handle string) string {
 		Avatar:      page.AvatarURL,
 		Cover:       page.CoverURL,
 		ButtonStyle: page.ButtonStyle,
+		Accent:      page.Accent,
 		CardStyle:   page.CardStyle,
 		Slots:       page.Slots,
 	})
@@ -949,6 +951,7 @@ func createPage(owner address, handle string, setPrimary bool) *Page {
 		Type:        croftkit.DefaultPageType,
 		Theme:       croftkit.DefaultTheme,
 		ButtonStyle: croftkit.DefaultButtonStyle,
+		Accent:      croftkit.DefaultAccent,
 		CardStyle:   croftkit.DefaultCardStyle,
 		Created:     now,
 		Updated:     now,
@@ -1082,4 +1085,17 @@ func rootHandleOf(owner address) string {
 		return base[:idx]
 	}
 	return base
+}
+
+// SetStudioURL updates the Croft Studio link shown on the :build redirect page (admin only).
+func SetStudioURL(cur realm, url string) {
+	caller := requireUserCaller(cur)
+	if caller != deployerAddr {
+		panic("unauthorized: admin only")
+	}
+	u := strings.TrimSpace(url)
+	if !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://localhost") && !strings.HasPrefix(u, "http://127.0.0.1") {
+		panic("studio URL must start with https:// or http://localhost")
+	}
+	studioURL = u
 }

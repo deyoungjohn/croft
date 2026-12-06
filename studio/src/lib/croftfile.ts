@@ -1,5 +1,6 @@
 import {
   AVATAR_PRESETS,
+  AccentColor,
   ButtonStyle,
   CardStyle,
   PageType,
@@ -28,6 +29,7 @@ const RESERVED_SLUGS = new Set([
 
 const VALID_TYPES = new Set<PageType>(["community", "event", "project", "campaign", "portfolio"]);
 const VALID_THEMES = new Set<Theme>(["ember", "oak", "moss"]);
+const VALID_ACCENTS = new Set<AccentColor>(["green", "blue", "amber", "coral", "purple", "neutral"]);
 const VALID_CALLOUT_STYLES = new Set(["info", "tip", "warning"]);
 const VALID_KINDS = new Set<WidgetKind>([
   "hero", "bio", "links", "experience", "schedule", "services", "showcase",
@@ -320,6 +322,7 @@ export function compileCroftfile(page: StudioPage): string {
   if (page.avatar.trim()) lines.push(`avatar: ${page.avatar.trim()}`);
   if (page.cover.trim()) lines.push(`cover: ${page.cover.trim()}`);
   if (page.buttons && page.buttons !== "filled") lines.push(`buttons: ${page.buttons}`);
+  if (page.accent && page.accent !== "green") lines.push(`accent: ${page.accent}`);
   if (page.cards && page.cards !== "cards") lines.push(`cards: ${page.cards}`);
 
   for (const slot of page.slots) {
@@ -346,6 +349,7 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
     avatar: "",
     cover: "",
     buttons: "filled",
+    accent: "green",
     cards: "cards",
     slots: [],
   };
@@ -386,6 +390,9 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
         break;
       case "buttons":
         if (val === "filled" || val === "outline") page.buttons = val as ButtonStyle;
+        break;
+      case "accent":
+        if (VALID_ACCENTS.has(val as AccentColor)) page.accent = val as AccentColor;
         break;
       case "cards":
         if (val === "cards" || val === "compact") page.cards = val as CardStyle;

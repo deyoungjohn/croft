@@ -302,7 +302,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	if ev.Capacity > 0 {
 		pct = (count * 100) / ev.Capacity
 	}
-	btnVariant := croftkit.PrimaryButtonVariant(ctx.ButtonStyle)
+	btnVariant := croftkit.AccentButtonVariant(ctx.ButtonStyle, ctx.Accent)
 
 	sb.WriteString("<gno-columns>\n\n")
 	sb.WriteString("<gno-frame>\n\n")

@@ -46,12 +46,59 @@ func IsValidCardStyle(s string) bool {
 	return s == CardStyleCards || s == CardStyleCompact
 }
 
+const (
+	AccentGreen   = "green"   // gnoweb "success" (#60AB96 / #226C57)
+	AccentBlue    = "blue"    // gnoweb "info" (#49AFEB / #3E96C9)
+	AccentAmber   = "amber"   // gnoweb "warning" (#FACC32 / #FBBF24)
+	AccentCoral   = "coral"   // gnoweb "caution" (#EB6C49 / #C95C3E)
+	AccentPurple  = "purple"  // gnoweb "tip" (#7F49EB / #6C3EC9)
+	AccentNeutral = "neutral" // gnoweb default monochrome
+	DefaultAccent = AccentGreen
+)
+
+// IsValidAccent reports whether s is one of the gnoweb-supported Croft accent palettes.
+func IsValidAccent(s string) bool {
+	switch s {
+	case AccentGreen, AccentBlue, AccentAmber, AccentCoral, AccentPurple, AccentNeutral:
+		return true
+	default:
+		return false
+	}
+}
+
+// AccentToGnowebVariant maps a Croft accent name to its native gnoweb <gno-button> variant.
+func AccentToGnowebVariant(accent string) string {
+	switch accent {
+	case AccentBlue:
+		return "info"
+	case AccentAmber:
+		return "warning"
+	case AccentCoral:
+		return "caution"
+	case AccentPurple:
+		return "tip"
+	case AccentNeutral:
+		return ""
+	default:
+		return "success"
+	}
+}
+
+// AccentButtonVariant returns the gnoweb <gno-button> variant combining buttonStyle and accent.
+func AccentButtonVariant(buttonStyle, accent string) string {
+	v := AccentToGnowebVariant(accent)
+	if buttonStyle == ButtonStyleOutline {
+		if v == "" {
+			return "outline"
+		}
+		return v + " outline"
+	}
+	return v
+}
+
 // PrimaryButtonVariant returns the gnoweb <gno-button> variant for primary actions.
 func PrimaryButtonVariant(buttonStyle string) string {
-	if buttonStyle == ButtonStyleOutline {
-		return "outline"
-	}
-	return "tip"
+	return AccentButtonVariant(buttonStyle, DefaultAccent)
 }
 
 // RenderCtx is passed by value to every Widget.Render call.
@@ -64,6 +111,7 @@ type RenderCtx struct {
 	Cfg         string  // slot config (length-checked by host)
 	Theme       string  // page theme name (ember | oak | moss)
 	ButtonStyle string  // filled | outline
+	Accent      string  // green | blue | amber | coral | purple | neutral
 	CardStyle   string  // cards | compact
 	GoalReached bool    // true when a page's campaign/tipjar funding goal has been met
 	AvatarURL   string  // optional resolved https:// avatar URL for the page/owner
