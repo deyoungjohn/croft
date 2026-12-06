@@ -10,6 +10,7 @@ export interface WidgetMeta {
   features: string[];
   defaultCfg: string;
   stateful?: boolean;
+  singleton?: boolean;
 }
 
 type RawWidgetEntry = Omit<WidgetMeta, "kind"> & {
@@ -52,6 +53,10 @@ const ALL_WIDGETS: WidgetMeta[] = [
 
 export function getWidgetsForPageType(pageType: PageType): WidgetMeta[] {
   return PAGE_WIDGETS[pageType] || PAGE_WIDGETS.community;
+}
+
+export function isSingletonWidget(kind: WidgetKind, pageType?: PageType): boolean {
+  return Boolean(getWidgetMeta(kind, pageType).singleton);
 }
 
 export function getWidgetMeta(kind: WidgetKind, pageType?: PageType): WidgetMeta {

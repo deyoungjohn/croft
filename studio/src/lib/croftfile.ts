@@ -232,8 +232,17 @@ export function validateStudioFields(page: StudioPage, rawTags?: string): Studio
     result.slots = `At most ${MAX_SLOTS} widgets are allowed per page.`;
   }
 
+  const REPEATABLE_KINDS = new Set<WidgetKind>(["callout", "code"]);
+  const seenSingletons = new Set<WidgetKind>();
   const encoder = new TextEncoder();
   page.slots.forEach((slot: WidgetSlot) => {
+    if (!REPEATABLE_KINDS.has(slot.kind)) {
+      if (seenSingletons.has(slot.kind)) {
+        result.slotErrors[slot.id] = `Duplicate "${slot.kind}" widget — this widget can only appear once per page.`;
+        return;
+      }
+      seenSingletons.add(slot.kind);
+    }
     const err = validateWidgetSlot(slot, encoder);
     if (err) {
       result.slotErrors[slot.id] = err;
