@@ -263,7 +263,7 @@ export default function StudioApp() {
             onClick={handleConnect}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600"
           >
-            <Wallet className="h-3.5 w-3.5 text-emerald-400" />
+            <Wallet className="h-3.5 w-3.5 text-sky-400" />
             {walletAddr ? `${walletAddr.slice(0, 8)}…${walletAddr.slice(-4)}` : "Connect Adena"}
           </button>
 
@@ -272,7 +272,7 @@ export default function StudioApp() {
             type="button"
             disabled={publishing}
             onClick={handlePublish}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-500 disabled:opacity-40"
           >
             <Rocket className="h-3.5 w-3.5" />
             {publishing ? "Signing in Adena…" : "Publish Page (1 tx)"}
@@ -300,7 +300,7 @@ export default function StudioApp() {
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              <Layers className="h-3.5 w-3.5 text-emerald-400" />
+              <Layers className="h-3.5 w-3.5 text-sky-400" />
               Visual Drag &amp; Drop
             </button>
             <button
@@ -368,8 +368,8 @@ export default function StudioApp() {
           }}
           title="Drag to resize (double-click to reset 50/50)"
           className={cn(
-            "group relative hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-zinc-800/80 transition-colors hover:bg-emerald-500/50 focus:bg-emerald-500/60 focus:outline-none lg:flex",
-            draggingSplit && "bg-emerald-500"
+            "group relative hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-zinc-800/80 transition-colors hover:bg-sky-500/50 focus:bg-sky-500/60 focus:outline-none lg:flex",
+            draggingSplit && "bg-sky-500"
           )}
         >
           <div
@@ -404,7 +404,7 @@ export default function StudioApp() {
             className={cn(
               "fixed bottom-4 right-4 z-50 flex max-w-md items-center gap-3 rounded-xl border px-4 py-3 text-xs shadow-2xl backdrop-blur-md",
               actionToast.ok
-                ? "border-emerald-500/40 bg-zinc-950/95 text-emerald-200"
+                ? "border-sky-500/40 bg-zinc-950/95 text-sky-200"
                 : "border-red-500/40 bg-zinc-950/95 text-red-200"
             )}
           >

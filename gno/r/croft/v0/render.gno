@@ -58,7 +58,7 @@ func renderLanding() string {
 	b.WriteString("<gno-frame>\n\n")
 	b.WriteString("On-chain spaces for **communities, events, projects, campaigns & portfolios** on Gno.land. Join and participate immediately — no portfolio required, zero hosting, source one click away, and third-party widgets sandboxed by tier.\n\n")
 
-	b.WriteString(gnoButton(relativeRealmPath+":start", "Get started", "success"))
+	b.WriteString(gnoButton(relativeRealmPath+":start", "Get started", "info"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":dir", "Explore directory", "outline"))
 	b.WriteByte(' ')

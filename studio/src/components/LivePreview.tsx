@@ -344,11 +344,27 @@ export default function LivePreview({ page, walletAddress }: Props) {
       }
 
       case "callout": {
-        const [tone, ...rest] = cfg.split("::");
+        const [toneRaw, ...rest] = cfg.split("::");
+        const tone = (toneRaw || "tip").trim().toLowerCase();
         const msg = rest.length ? rest.join("::").trim() : cfg;
+        const styleMap: Record<string, { box: string; tag: string }> = {
+          tip: {
+            box: dark ? "border-purple-500 bg-purple-950/30 text-purple-100" : "border-purple-600 bg-purple-50 text-purple-950",
+            tag: dark ? "text-purple-300" : "text-purple-700",
+          },
+          info: {
+            box: dark ? "border-sky-500 bg-sky-950/30 text-sky-100" : "border-sky-600 bg-sky-50 text-sky-950",
+            tag: dark ? "text-sky-300" : "text-sky-700",
+          },
+          warning: {
+            box: dark ? "border-amber-500 bg-amber-950/30 text-amber-100" : "border-amber-600 bg-amber-50 text-amber-950",
+            tag: dark ? "text-amber-300" : "text-amber-700",
+          },
+        };
+        const st = styleMap[tone] || styleMap.tip;
         return (
-          <div className={`rounded-md border-l-4 border-emerald-500 px-3 py-2 text-sm font-[450] ${dark ? "bg-emerald-950/30" : "bg-emerald-50"}`}>
-            <span className="mr-1.5 text-xs font-semibold uppercase text-emerald-400">[{tone.trim() || "tip"}]</span>
+          <div className={`rounded-md border-l-4 px-3 py-2 text-sm font-[450] ${st.box}`}>
+            <span className={`mr-1.5 text-xs font-semibold uppercase ${st.tag}`}>[{tone || "tip"}]</span>
             {msg || "Announcement text..."}
           </div>
         );
@@ -401,7 +417,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
       default:
         return (
           <div className={frameCls}>
-            <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+            <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-sky-400">
               {slot.kind}
             </div>
             <p className="text-xs font-normal leading-relaxed opacity-90">{cfg || "(empty)"}</p>
@@ -474,7 +490,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
 
           {/* Slots */}
           {page.slots.length === 0 ? (
-            <div className={`rounded-md border-l-4 border-emerald-500 px-3.5 py-3 text-xs font-normal ${dark ? "bg-emerald-950/25 text-emerald-200" : "bg-emerald-50 text-emerald-900"}`}>
+            <div className={`rounded-md border-l-4 border-sky-500 px-3.5 py-3 text-xs font-normal ${dark ? "bg-sky-950/25 text-sky-200" : "bg-sky-50 text-sky-900"}`}>
               <strong className="font-semibold">Blank page preview:</strong> Fill in your title and slug, add widgets on the left (or switch to AI Prompt mode), and watch your on-chain gnoweb page render live here.
             </div>
           ) : (

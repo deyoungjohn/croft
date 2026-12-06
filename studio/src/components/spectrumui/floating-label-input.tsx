@@ -30,7 +30,7 @@ const FloatingLabel = React.forwardRef<
   return (
     <Label
       className={cn(
-        "pointer-events-none absolute start-2.5 top-2 z-10 max-w-[calc(100%-2.5rem)] origin-left -translate-y-4 scale-75 transform truncate whitespace-nowrap rounded bg-zinc-950 px-1.5 text-sm font-[550] text-zinc-400 duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:scale-100 peer-placeholder-shown:bg-transparent peer-placeholder-shown:font-normal peer-placeholder-shown:text-zinc-500 peer-focus:top-2 peer-focus:-translate-y-4 peer-focus:scale-75 peer-focus:bg-zinc-950 peer-focus:px-1.5 peer-focus:font-[550] peer-focus:text-emerald-400 peer-aria-[invalid=true]:text-red-400 cursor-text",
+        "pointer-events-none absolute start-2.5 top-2 z-10 max-w-[calc(100%-2.5rem)] origin-left -translate-y-4 scale-75 transform truncate whitespace-nowrap rounded bg-zinc-950 px-1.5 text-sm font-[550] text-zinc-400 duration-200 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:scale-100 peer-placeholder-shown:bg-transparent peer-placeholder-shown:font-normal peer-placeholder-shown:text-zinc-500 peer-focus:top-2 peer-focus:-translate-y-4 peer-focus:scale-75 peer-focus:bg-zinc-950 peer-focus:px-1.5 peer-focus:font-[550] peer-focus:text-sky-400 peer-aria-[invalid=true]:text-red-400 cursor-text",
         className
       )}
       ref={ref}
@@ -47,7 +47,7 @@ function FieldTooltip({ text }: { text: string }) {
         type="button"
         tabIndex={0}
         aria-label={text}
-        className="flex h-5 w-5 items-center justify-center rounded-full text-zinc-500 transition hover:text-zinc-200 focus:text-emerald-400 focus:outline-none"
+        className="flex h-5 w-5 items-center justify-center rounded-full text-zinc-500 transition hover:text-zinc-200 focus:text-sky-400 focus:outline-none"
       >
         <Info className="h-3.5 w-3.5" />
       </button>
@@ -200,7 +200,7 @@ const FloatingLabelTextarea = React.forwardRef<HTMLTextAreaElement, TextareaProp
             <Label
               htmlFor={textareaId}
               className={cn(
-                "pointer-events-none absolute start-2.5 top-2 z-10 max-w-[calc(100%-2.5rem)] origin-left -translate-y-4 scale-75 transform truncate whitespace-nowrap rounded bg-zinc-950 px-1.5 text-sm font-[550] text-zinc-400 duration-200 peer-placeholder-shown:top-3.5 peer-placeholder-shown:translate-y-0 peer-placeholder-shown:scale-100 peer-placeholder-shown:bg-transparent peer-placeholder-shown:font-normal peer-placeholder-shown:text-zinc-500 peer-focus:top-2 peer-focus:-translate-y-4 peer-focus:scale-75 peer-focus:bg-zinc-950 peer-focus:px-1.5 peer-focus:font-[550] peer-focus:text-emerald-400 cursor-text",
+                "pointer-events-none absolute start-2.5 top-2 z-10 max-w-[calc(100%-2.5rem)] origin-left -translate-y-4 scale-75 transform truncate whitespace-nowrap rounded bg-zinc-950 px-1.5 text-sm font-[550] text-zinc-400 duration-200 peer-placeholder-shown:top-3.5 peer-placeholder-shown:translate-y-0 peer-placeholder-shown:scale-100 peer-placeholder-shown:bg-transparent peer-placeholder-shown:font-normal peer-placeholder-shown:text-zinc-500 peer-focus:top-2 peer-focus:-translate-y-4 peer-focus:scale-75 peer-focus:bg-zinc-950 peer-focus:px-1.5 peer-focus:font-[550] peer-focus:text-sky-400 cursor-text",
                 error && "text-red-400 peer-focus:text-red-400"
               )}
             >
@@ -213,7 +213,7 @@ const FloatingLabelTextarea = React.forwardRef<HTMLTextAreaElement, TextareaProp
                 type="button"
                 tabIndex={0}
                 aria-label={tooltip}
-                className="flex h-5 w-5 items-center justify-center rounded-full text-zinc-500 transition hover:text-zinc-200 focus:text-emerald-400 focus:outline-none"
+                className="flex h-5 w-5 items-center justify-center rounded-full text-zinc-500 transition hover:text-zinc-200 focus:text-sky-400 focus:outline-none"
               >
                 <Info className="h-3.5 w-3.5" />
               </button>

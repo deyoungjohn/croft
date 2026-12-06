@@ -18,7 +18,7 @@ func renderStart() string {
 	// Step 1: Optional Profile & Visual Avatar Picker
 	b.WriteString("## 1. Set your display name & PFP (optional)\n\n")
 	b.WriteString("Pick a built-in avatar below (zero hosting needed) or paste any custom `https://` image URL. Adena will prompt you for your preferred `displayName`.\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("SetProfile").URL(), "Set display name & custom PFP", "success"))
+	b.WriteString(gnoButton(txlink.NewLink("SetProfile").URL(), "Set display name & custom PFP", "info"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(txlink.NewLink("SetProfile").AddArgs("avatar", "default").URL(), "Use default avatar", "outline"))
 	b.WriteString("\n\n")
@@ -71,7 +71,7 @@ func renderBuild() string {
 	b.WriteString("### Launch Croft Studio\n\n")
 	b.WriteString("- **Visual Drag & Drop:** Pick a page type, customize your color palette, drag-reorder widgets, and inspect the live `gnoweb` preview before signing.\n")
 	b.WriteString("- **AI Agents (`gnomcp`):** Describe the page you want in plain English — your AI agent writes and validates the Croftfile via `gnomcp` and publishes it on-chain in 1 transaction.\n\n")
-	b.WriteString(gnoButton(studioURL, "🚀 Open Croft Studio", "success"))
+	b.WriteString(gnoButton(studioURL, "🚀 Open Croft Studio", "info"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":start", "Set display name & avatar", "outline"))
 	b.WriteByte(' ')
@@ -101,7 +101,7 @@ func writeQuickCreateButtons(b *strings.Builder) {
 		}
 		first = false
 		u := txlink.NewLink("QuickCreatePage").AddArgs("pageType", pt).URL()
-		b.WriteString(gnoButton(u, croftkit.PageTypeLabel(pt), "success"))
+		b.WriteString(gnoButton(u, croftkit.PageTypeLabel(pt), "info"))
 	}
 	b.WriteString("\n\n**Project page templates:**\n\n")
 	for i, pv := range croftkit.ProjectTemplateVariants() {
@@ -194,7 +194,7 @@ func renderEdit(handle string) string {
 		b.WriteString(gnoButton(u, croftkit.ThemeLabel(theme), "outline"))
 	}
 	b.WriteString("\n\n**Buttons & card density:** ")
-	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "filled", "cardStyle", "").URL(), "Buttons: Filled", "success"))
+	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "filled", "cardStyle", "").URL(), "Buttons: Filled", "info"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "outline", "cardStyle", "").URL(), "Buttons: Outline", "outline"))
 	b.WriteByte(' ')
@@ -203,7 +203,7 @@ func renderEdit(handle string) string {
 	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "", "cardStyle", "compact").URL(), "Layout: Compact", "outline"))
 	b.WriteByte(' ')
 	if page.Hidden {
-		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "false").URL(), "Republish page", "success"))
+		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "false").URL(), "Republish page", "info"))
 	} else {
 		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "true").URL(), "Unpublish page", "caution outline"))
 	}
@@ -212,7 +212,7 @@ func renderEdit(handle string) string {
 	// Images & Avatar controls
 	b.WriteString("## Images & avatar\n\n")
 	b.WriteString("Set a custom `https://` cover banner or avatar URL, or pick one of the built-in avatar presets:\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("SetPageImagesFor").AddArgs("handle", page.Handle).URL(), "Set cover & custom avatar URL", "success"))
+	b.WriteString(gnoButton(txlink.NewLink("SetPageImagesFor").AddArgs("handle", page.Handle).URL(), "Set cover & custom avatar URL", "info"))
 	b.WriteString("\n\n")
 	for i, id := range croftkit.AvatarPresets() {
 		if i > 0 {
@@ -260,7 +260,7 @@ func renderEdit(handle string) string {
 	writeWidgetTips(&b)
 	writeAddWidgetButtons(&b, page.Handle)
 	b.WriteString("\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("AddSlotFor").AddArgs("handle", page.Handle).URL(), "+ Add custom/3rd-party slot", "success"))
+	b.WriteString(gnoButton(txlink.NewLink("AddSlotFor").AddArgs("handle", page.Handle).URL(), "+ Add custom/3rd-party slot", "info"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(txlink.NewLink("ApplyCroftfileFor").AddArgs("handle", page.Handle).URL(), "Apply Croftfile", "outline"))
 	b.WriteString("\n\n")
@@ -285,7 +285,7 @@ func renderEdit(handle string) string {
 	b.WriteString(gnoButton(txlink.NewLink("OfferTransfer").AddArgs("handle", page.Handle).URL(), "Offer ownership transfer", "outline"))
 	if page.PendingOwner != "" {
 		b.WriteString("\n\n_Pending transfer to `" + page.PendingOwner.String() + "`._ ")
-		b.WriteString(gnoButton(txlink.NewLink("AcceptTransfer").AddArgs("handle", page.Handle).URL(), "Accept transfer", "success"))
+		b.WriteString(gnoButton(txlink.NewLink("AcceptTransfer").AddArgs("handle", page.Handle).URL(), "Accept transfer", "info"))
 	}
 	b.WriteString("\n\n---\n")
 	b.WriteString("[View page](" + relativeRealmPath + ":" + page.Handle + ") · [Croftfile](" + relativeRealmPath + ":source:" + page.Handle + ") · [Widget catalog](" + relativeRealmPath + ":catalog)\n")

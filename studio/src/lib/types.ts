@@ -100,7 +100,7 @@ export const GNOWEB_ACCENT_PALETTES: GnowebPalette[] = [
 ];
 
 export function getAccentPalette(accent?: AccentColor): GnowebPalette {
-  return GNOWEB_ACCENT_PALETTES.find((p) => p.id === accent) || GNOWEB_ACCENT_PALETTES[0];
+  return GNOWEB_ACCENT_PALETTES.find((p) => p.id === accent) || GNOWEB_ACCENT_PALETTES.find((p) => p.id === "blue") || GNOWEB_ACCENT_PALETTES[0];
 }
 
 function hexToRgb(hex: string): [number, number, number] {

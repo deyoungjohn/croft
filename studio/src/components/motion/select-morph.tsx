@@ -429,14 +429,14 @@ export function MorphSelectItem({
         className={cn(
           "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-semibold outline-none transition-colors",
           selected
-            ? "bg-emerald-500/15 text-emerald-200"
+            ? "bg-sky-500/15 text-sky-200"
             : "text-zinc-300 hover:bg-zinc-900 hover:text-white focus-visible:bg-zinc-900",
           "disabled:pointer-events-none disabled:opacity-50",
           className
         )}
       >
         <span className="truncate">{children}</span>
-        {selected ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" /> : null}
+        {selected ? <Check className="h-3.5 w-3.5 shrink-0 text-sky-400" /> : null}
       </button>
     </motion.li>
   );
