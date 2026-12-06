@@ -77,7 +77,7 @@ export function createStarterPage(
       avatar: "",
       cover: "",
       buttons: "filled",
-      accent: "green",
+      accent: "blue",
       cards: "cards",
       slots: [],
     };
@@ -94,7 +94,7 @@ export function createStarterPage(
         avatar: "",
         cover: "",
         buttons: "filled",
-        accent: "green",
+        accent: "blue",
         cards: "cards",
         slots: [
           { id: nextSlotId(), kind: "hero", cfg: "Builders Guild :: Open community coordinating packages, reviews, and discussions on Gno.land. :: Docs=https://docs.gno.land :: 🏛️ Member Feed Active" },
@@ -114,7 +114,7 @@ export function createStarterPage(
         avatar: "",
         cover: "",
         buttons: "filled",
-        accent: "green",
+        accent: "blue",
         cards: "cards",
         slots: [
           { id: nextSlotId(), kind: "hero", cfg: "Luna Lights Fest :: A compact night of live demos, music, and on-chain community — RSVP & check in with Adena. :: Venue & Map=https://gno.land :: 🎟️ Tickets Open" },
@@ -134,7 +134,7 @@ export function createStarterPage(
         avatar: "",
         cover: "",
         buttons: "filled",
-        accent: "green",
+        accent: "blue",
         cards: "cards",
         slots: [
           { id: nextSlotId(), kind: "tipjar", cfg: "amounts=10,25,50 ; goal=50 ; label=Small Acts, Immense Change." },
@@ -153,7 +153,7 @@ export function createStarterPage(
         avatar: "",
         cover: "",
         buttons: "filled",
-        accent: "green",
+        accent: "blue",
         cards: "cards",
         slots: [
           { id: nextSlotId(), kind: "hero", cfg: "Solstice Conservatory :: Identity, wayfinding, and seasonal field monograph for an urban conservatory. :: Exhibition Guide=https://gno.land :: 🎨 Creative Project" },
@@ -175,7 +175,7 @@ export function createStarterPage(
         avatar: "",
         cover: "",
         buttons: "filled",
-        accent: "green",
+        accent: "blue",
         cards: "cards",
         slots: [
           { id: nextSlotId(), kind: "hero", cfg: "Watershed Atlas :: Community water clarity tracking and open datasets across six urban creeks. :: Open Dataset=https://gno.land :: 🔬 Research Project" },
@@ -196,7 +196,7 @@ export function createStarterPage(
         avatar: "",
         cover: "",
         buttons: "filled",
-        accent: "green",
+        accent: "blue",
         cards: "cards",
         slots: [
           { id: nextSlotId(), kind: "hero", cfg: "Atlas Sync :: Local-first state sync engine for offline-ready web and on-chain apps. :: GitHub Repo=https://github.com/gnolang/gno :: ⚙️ Technical Project" },
@@ -221,7 +221,7 @@ export function createStarterPage(
         avatar: "jenny",
         cover: "",
         buttons: "filled",
-        accent: "green",
+        accent: "blue",
         cards: "cards",
         slots: [
           { id: nextSlotId(), kind: "hero", cfg: "Hello! I'm Ada :: Product designer & Gno smart-contract builder crafting zero-hosting on-chain web experiences. :: Talk with me=https://github.com/deyoungjohn/croft :: 🟢 Available for work" },
