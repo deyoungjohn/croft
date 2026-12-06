@@ -240,3 +240,70 @@ func TestTipjarFundingGoalModeT16(cur realm, t *testing.T) {
 		t.Fatalf("funded campaign should show funded banner and hide buttons:\n%s", doneOut)
 	}
 }
+
+
+func TestTipjarEscrowAutoPayoutAndCreatorContribution(cur realm, t *testing.T) {
+	owner := testutils.TestAddress("escrow_owner")
+	donor := testutils.TestAddress("escrow_donor")
+	wallet := testutils.TestAddress("escrow_payout_wallet")
+
+	// Default heading when label= is omitted must be "Funding Goal", never "Small Acts".
+	rendered := Widget().Render(croftkit.RenderCtx{
+		Owner:  owner,
+		PageID: "escrow-demo",
+		Cfg:    "amounts=1,5 ; goal=10 ; beneficiary=" + wallet.String(),
+	})
+	if strings.Contains(rendered, "Small Acts") {
+		t.Fatalf("unexpected hardcoded Small Acts title in default goal render:\n%s", rendered)
+	}
+	if !strings.Contains(rendered, "## 🎯 Funding Goal") {
+		t.Fatalf("expected default Funding Goal heading, got:\n%s", rendered)
+	}
+
+	// Sync cap & beneficiary via host realm
+	testing.SetRealm(testing.NewCodeRealm(croftHostPkgPath))
+	SyncGoalCapFromHost(cross(cur), owner, "escrow-demo", "amounts=1,5 ; goal=10 ; beneficiary="+wallet.String())
+
+	if BeneficiaryPage(owner, "escrow-demo") != wallet {
+		t.Fatalf("expected beneficiary %s, got %s", wallet, BeneficiaryPage(owner, "escrow-demo"))
+	}
+
+	realmAddr := chain.PackageAddress(realmPath)
+	b := banker.NewReadonlyBanker()
+	walletBefore := b.GetCoins(wallet).AmountOf("ugnot")
+
+	// 1) Creator contributes 4 GNOT to their own goal campaign -> held in escrow!
+	testing.IssueCoins(realmAddr, chain.Coins{chain.NewCoin("ugnot", 4_000_000)})
+	testing.SetOriginCaller(owner)
+	testing.SetRealm(testing.NewUserRealm(owner))
+	testing.SetOriginSend(chain.Coins{chain.NewCoin("ugnot", 4_000_000)})
+	TipPage(cross(cur), owner, "escrow-demo", "creator kickoff")
+
+	if EscrowBalancePage(owner, "escrow-demo") != 4_000_000 {
+		t.Fatalf("expected 4 GNOT in escrow, got %d", EscrowBalancePage(owner, "escrow-demo"))
+	}
+	if IsPaidOutPage(owner, "escrow-demo") {
+		t.Fatalf("campaign should not be paid out before reaching target")
+	}
+	if b.GetCoins(wallet).AmountOf("ugnot") != walletBefore {
+		t.Fatalf("payout wallet should not receive funds until goal is met")
+	}
+
+	// 2) Donor contributes remaining 6 GNOT -> hits 10 GNOT target and auto-pays out to chosen wallet!
+	testing.IssueCoins(realmAddr, chain.Coins{chain.NewCoin("ugnot", 6_000_000)})
+	testing.SetOriginCaller(donor)
+	testing.SetRealm(testing.NewUserRealm(donor))
+	testing.SetOriginSend(chain.Coins{chain.NewCoin("ugnot", 6_000_000)})
+	TipPage(cross(cur), owner, "escrow-demo", "hitting target")
+
+	if EscrowBalancePage(owner, "escrow-demo") != 0 {
+		t.Fatalf("expected 0 escrow after payout, got %d", EscrowBalancePage(owner, "escrow-demo"))
+	}
+	if !IsPaidOutPage(owner, "escrow-demo") {
+		t.Fatalf("expected IsPaidOutPage to be true after meeting goal")
+	}
+	walletAfter := b.GetCoins(wallet).AmountOf("ugnot")
+	if walletAfter-walletBefore != 10_000_000 {
+		t.Fatalf("expected payout wallet to receive 10 GNOT, got %d", walletAfter-walletBefore)
+	}
+}

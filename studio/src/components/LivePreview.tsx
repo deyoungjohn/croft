@@ -218,7 +218,8 @@ export default function LivePreview({ page, walletAddress }: Props) {
       case "donate": {
         let amounts = ["1", "5"];
         let goal = "";
-        let label = page.title || "Funding Goal";
+        let label = "Funding Goal";
+        let beneficiary = "";
         for (const p of cfg.split(";")) {
           const s = p.trim();
           if (s.startsWith("amounts=")) {
@@ -226,6 +227,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
             if (parsed.length > 0) amounts = parsed;
           } else if (s.startsWith("goal=")) goal = s.slice(5).trim();
           else if (s.startsWith("label=")) label = s.slice(6).trim();
+          else if (s.startsWith("beneficiary=")) beneficiary = s.slice(12).trim();
         }
         if (slot.kind === "tipjar" && goal) {
           return (
@@ -247,6 +249,10 @@ export default function LivePreview({ page, walletAddress }: Props) {
                   <span className={`w-full rounded px-2.5 py-1 text-center text-xs font-semibold ${btnOutline}`}>⚡ Custom Amount ⚡</span>
                   <span className={`w-full rounded px-2.5 py-1 text-center text-xs font-semibold ${btnOutline}`}>🕵️ Fund Privately ⚡</span>
                 </div>
+                <p className={`mt-2 text-[11px] font-normal italic ${muted}`}>
+                  🔒 Escrowed on-chain · Auto-pays out to{" "}
+                  {beneficiary ? `${beneficiary.slice(0, 8)}…${beneficiary.slice(-4)}` : "page owner"} once goal is met.
+                </p>
               </div>
             </div>
           );
