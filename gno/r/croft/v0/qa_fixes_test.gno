@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"gno.land/p/nt/testutils/v0"
-	"gno.land/p/nym-croft001/croftkit/v0"
 	"gno.land/r/nym-croft001/feed/v0"
 	"gno.land/r/nym-croft001/guestbook/v0"
 	"gno.land/r/nym-croft001/poll/v0"
@@ -110,7 +109,7 @@ func TestQARound2ProfilesInCommentsTypeIconsAndTimestamps(cur realm, t *testing.
 
 	commOut := Render(commH)
 	for _, want := range []string{
-		croftkit.PageTypeIconURL("community"),
+		"# 🏛️ Guild Two",
 		"### Member updates",
 		"**@Young**",
 		"assets/avatars/sm/man-1.png",
@@ -142,7 +141,7 @@ func TestQARound3InlineIconsDonateWidgetBlankPageAndEditSlot(cur realm, t *testi
 	// 1. QuickCreatePage must reject blank slug or blank title (0 gas wasted).
 	testing.SetRealm(testing.NewUserRealm(owner))
 	assertPanics(t, "blank slug in QuickCreatePage", func() {
-		QuickCreatePage(cross(cur), "portfolio", "", "My Title", "", "")
+		QuickCreatePage(cross(cur), "community", "", "My Title", "", "")
 	})
 	assertPanics(t, "blank title in QuickCreatePage", func() {
 		QuickCreatePage(cross(cur), "portfolio", "myslug", "", "", "")
@@ -173,7 +172,7 @@ func TestQARound3InlineIconsDonateWidgetBlankPageAndEditSlot(cur realm, t *testi
 		"**Recent donations:**",
 		"**Young** donated **1 GNOT**",
 		"assets/avatars/sm/man-1.png",
-		"[![Avatar](" + croftkit.PageTypeIconURL("project") + ")](" + relativeRealmPath + ":" + blankH + ") My Custom Project",
+		"# 🚀 My Custom Project",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("expected %q in custom project render:\n%s", want, out)
@@ -238,8 +237,8 @@ widget: feed
 widget: donate | amounts=1,5
 `
 	h := PublishCroftfile(cross(cur), "studio-guild", src1)
-	if !strings.HasSuffix(h, "/studio-guild") {
-		t.Fatalf("expected handle ending in /studio-guild, got %q", h)
+	if h != "studio-guild" {
+		t.Fatalf("expected flat handle studio-guild, got %q", h)
 	}
 	feed.PostAsMember(cross(cur), owner, h, "Published from Croft Studio!")
 	out := Render(h)

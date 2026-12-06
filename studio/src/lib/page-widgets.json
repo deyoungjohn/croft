@@ -5,7 +5,11 @@
       "label": "Hero Banner",
       "category": "Layout",
       "desc": "Two-column community headline, pitch, status badge, and call to action.",
-      "features": ["Headline & pitch", "Status badge", "Optional CTA & cover"],
+      "features": [
+        "Headline & pitch",
+        "Status badge",
+        "Optional CTA & cover"
+      ],
       "defaultCfg": ""
     },
     {
@@ -13,7 +17,11 @@
       "label": "Member Updates",
       "category": "Interactive",
       "desc": "Open member updates with on-chain likes and threaded replies.",
-      "features": ["Member posts", "Visitor likes & replies", "UTC timestamps"],
+      "features": [
+        "Member posts",
+        "Visitor likes & replies",
+        "UTC timestamps"
+      ],
       "defaultCfg": "",
       "stateful": true
     },
@@ -22,7 +30,11 @@
       "label": "On-Chain Poll",
       "category": "Interactive",
       "desc": "1-address-1-vote community signaling with live bar chart.",
-      "features": ["2–5 options", "1-address-1-vote", "1-tx publish"],
+      "features": [
+        "2–5 options",
+        "1-address-1-vote",
+        "1-tx publish"
+      ],
       "defaultCfg": "",
       "stateful": true
     },
@@ -32,7 +44,10 @@
       "label": "Intro",
       "category": "Content",
       "desc": "Short introduction explaining your community's mission and focus.",
-      "features": ["Clean markdown", "Zero formatting syntax"],
+      "features": [
+        "Clean markdown",
+        "Zero formatting syntax"
+      ],
       "defaultCfg": ""
     },
     {
@@ -40,7 +55,11 @@
       "label": "Links",
       "category": "Content",
       "desc": "Up to 8 verified links with automatic domain badges.",
-      "features": ["Up to 8 links", "HTTPS & realm paths", "Domain badges"],
+      "features": [
+        "Up to 8 links",
+        "HTTPS & realm paths",
+        "Domain badges"
+      ],
       "defaultCfg": ""
     },
     {
@@ -48,7 +67,10 @@
       "label": "Roadmap",
       "category": "Content",
       "desc": "Shared community goals and milestones with status indicators.",
-      "features": ["Done, active, goal, planned", "Up to 10 items"],
+      "features": [
+        "Done, active, goal, planned",
+        "Up to 10 items"
+      ],
       "defaultCfg": ""
     },
     {
@@ -56,7 +78,10 @@
       "label": "FAQ",
       "category": "Content",
       "desc": "Frequently asked questions for new community members.",
-      "features": ["Structured Q&A rows", "Unlimited readability"],
+      "features": [
+        "Structured Q&A rows",
+        "Unlimited readability"
+      ],
       "defaultCfg": ""
     },
     {
@@ -64,24 +89,22 @@
       "label": "Callout",
       "category": "Content",
       "desc": "Highlighted tip, info, or warning banner for announcements.",
-      "features": ["Tip, info, or warning", "On-chain alert box"],
+      "features": [
+        "Tip, info, or warning",
+        "On-chain alert box"
+      ],
       "defaultCfg": "tip :: "
-    },
-    {
-      "kind": "guestbook",
-      "label": "Guestbook",
-      "category": "Interactive",
-      "desc": "Public member sign-ins with display names and UTC timestamps.",
-      "features": ["Display names & avatars", "Deposit-fair retraction"],
-      "defaultCfg": "max=200",
-      "stateful": true
     },
     {
       "kind": "tipjar",
       "label": "Funding Goal",
       "category": "Interactive",
       "desc": "Non-custodial community treasury tips or capped funding goal.",
-      "features": ["100% non-custodial", "Optional GNOT cap", "Private funding"],
+      "features": [
+        "100% non-custodial",
+        "Optional GNOT cap",
+        "Private funding"
+      ],
       "defaultCfg": "amounts=1,5",
       "stateful": true
     }
@@ -92,7 +115,11 @@
       "label": "Hero Banner",
       "category": "Layout",
       "desc": "Event headline, venue pitch, ticket status badge, and map link.",
-      "features": ["Headline & pitch", "Status badge", "Optional CTA & cover"],
+      "features": [
+        "Headline & pitch",
+        "Status badge",
+        "Optional CTA & cover"
+      ],
       "defaultCfg": ""
     },
     {
@@ -100,7 +127,11 @@
       "label": "Event RSVP",
       "category": "Interactive",
       "desc": "Capacity-capped seats with private RSVP and on-chain check-ins.",
-      "features": ["Seat capacity cap", "Private RSVP", "Deposit-fair cancel"],
+      "features": [
+        "Seat capacity cap",
+        "Private RSVP",
+        "Deposit-fair cancel"
+      ],
       "defaultCfg": "",
       "stateful": true
     },
@@ -109,7 +140,11 @@
       "label": "Event Schedule",
       "category": "Layout",
       "desc": "Strict 24-hour timed agenda paired with passes and tracks.",
-      "features": ["Strict HH:MM times", "Stages & rooms", "Passes & tracks"],
+      "features": [
+        "Strict HH:MM times",
+        "Stages & rooms",
+        "Passes & tracks"
+      ],
       "defaultCfg": ""
     },
     {
@@ -117,7 +152,10 @@
       "label": "Intro",
       "category": "Content",
       "desc": "Overview of your event, speakers, and what attendees should expect.",
-      "features": ["Clean markdown", "Zero formatting syntax"],
+      "features": [
+        "Clean markdown",
+        "Zero formatting syntax"
+      ],
       "defaultCfg": ""
     },
     {
@@ -125,7 +163,10 @@
       "label": "FAQ",
       "category": "Content",
       "desc": "Attendee answers covering tickets, venue, and logistics.",
-      "features": ["Structured Q&A rows", "Scannable layout"],
+      "features": [
+        "Structured Q&A rows",
+        "Scannable layout"
+      ],
       "defaultCfg": ""
     },
     {
@@ -133,7 +174,10 @@
       "label": "Links",
       "category": "Content",
       "desc": "Venue map, slides, livestream, and social links.",
-      "features": ["Up to 8 links", "HTTPS & realm paths"],
+      "features": [
+        "Up to 8 links",
+        "HTTPS & realm paths"
+      ],
       "defaultCfg": ""
     },
     {
@@ -141,7 +185,10 @@
       "label": "Callout",
       "category": "Content",
       "desc": "Important attendee alert such as venue changes or check-in rules.",
-      "features": ["Tip, info, or warning", "On-chain alert box"],
+      "features": [
+        "Tip, info, or warning",
+        "On-chain alert box"
+      ],
       "defaultCfg": "tip :: "
     },
     {
@@ -149,7 +196,10 @@
       "label": "Updates",
       "category": "Interactive",
       "desc": "Live organizer announcements with attendee likes and replies.",
-      "features": ["Owner announcements", "Attendee likes & replies"],
+      "features": [
+        "Owner announcements",
+        "Attendee likes & replies"
+      ],
       "defaultCfg": "",
       "stateful": true
     },
@@ -158,7 +208,11 @@
       "label": "On-Chain Poll",
       "category": "Interactive",
       "desc": "Audience Q&A or session voting with live results.",
-      "features": ["2–5 options", "1-address-1-vote", "1-tx publish"],
+      "features": [
+        "2–5 options",
+        "1-address-1-vote",
+        "1-tx publish"
+      ],
       "defaultCfg": "",
       "stateful": true
     },
@@ -167,7 +221,10 @@
       "label": "Guestbook",
       "category": "Interactive",
       "desc": "Public wall for attendee shout-outs and post-event notes.",
-      "features": ["Display names & avatars", "UTC timestamps"],
+      "features": [
+        "Display names & avatars",
+        "UTC timestamps"
+      ],
       "defaultCfg": "max=200",
       "stateful": true
     }
@@ -178,7 +235,11 @@
       "label": "Hero Banner",
       "category": "Layout",
       "desc": "Project headline, elevator pitch, status pill, and repo CTA.",
-      "features": ["Headline & pitch", "Status badge", "Repo or demo CTA"],
+      "features": [
+        "Headline & pitch",
+        "Status badge",
+        "Repo or demo CTA"
+      ],
       "defaultCfg": ""
     },
     {
@@ -186,7 +247,10 @@
       "label": "Intro",
       "category": "Content",
       "desc": "Concise introduction to your project's purpose and design.",
-      "features": ["Clean markdown", "Zero formatting syntax"],
+      "features": [
+        "Clean markdown",
+        "Zero formatting syntax"
+      ],
       "defaultCfg": ""
     },
     {
@@ -194,7 +258,10 @@
       "label": "Project Pillars",
       "category": "Content",
       "desc": "Structured problem, architecture, and key capability blocks.",
-      "features": ["Title & description pairs", "Problem-solution framing"],
+      "features": [
+        "Title & description pairs",
+        "Problem-solution framing"
+      ],
       "defaultCfg": ""
     },
     {
@@ -202,7 +269,11 @@
       "label": "Showcase",
       "category": "Layout",
       "desc": "2-column cards highlighting modules, packages, or live demos.",
-      "features": ["2-column cards", "Status tags", "Direct realm links"],
+      "features": [
+        "2-column cards",
+        "Status tags",
+        "Direct realm links"
+      ],
       "defaultCfg": ""
     },
     {
@@ -210,7 +281,10 @@
       "label": "Roadmap",
       "category": "Content",
       "desc": "Delivery checklist tracking completed, active, and planned work.",
-      "features": ["Done, active, goal, planned", "Up to 10 milestones"],
+      "features": [
+        "Done, active, goal, planned",
+        "Up to 10 milestones"
+      ],
       "defaultCfg": ""
     },
     {
@@ -218,7 +292,10 @@
       "label": "Code Snippet",
       "category": "Content",
       "desc": "Quickstart CLI command or Gno API usage snippet.",
-      "features": ["Syntax language label", "Copy-friendly block"],
+      "features": [
+        "Syntax language label",
+        "Copy-friendly block"
+      ],
       "defaultCfg": ""
     },
     {
@@ -226,7 +303,11 @@
       "label": "Donate",
       "category": "Interactive",
       "desc": "Non-custodial 1 & 5 GNOT project donations with private option.",
-      "features": ["100% non-custodial", "Private donations", "Donor names"],
+      "features": [
+        "100% non-custodial",
+        "Private donations",
+        "Donor names"
+      ],
       "defaultCfg": "amounts=1,5",
       "stateful": true
     },
@@ -235,7 +316,11 @@
       "label": "Funding Goal",
       "category": "Interactive",
       "desc": "Capped project funding goal with live progress bar and backers.",
-      "features": ["Auto-enforced GNOT cap", "Backer leaderboard", "Private funding"],
+      "features": [
+        "Auto-enforced GNOT cap",
+        "Backer leaderboard",
+        "Private funding"
+      ],
       "defaultCfg": "amounts=1,5",
       "stateful": true
     },
@@ -244,7 +329,11 @@
       "label": "On-Chain Poll",
       "category": "Interactive",
       "desc": "Gather user prioritization votes directly on your project page.",
-      "features": ["2–5 options", "1-address-1-vote", "1-tx publish"],
+      "features": [
+        "2–5 options",
+        "1-address-1-vote",
+        "1-tx publish"
+      ],
       "defaultCfg": "",
       "stateful": true
     },
@@ -253,7 +342,10 @@
       "label": "Updates",
       "category": "Interactive",
       "desc": "Changelog and release notes with community likes and replies.",
-      "features": ["Owner releases", "Visitor likes & replies"],
+      "features": [
+        "Owner releases",
+        "Visitor likes & replies"
+      ],
       "defaultCfg": "",
       "stateful": true
     },
@@ -262,7 +354,10 @@
       "label": "Links",
       "category": "Content",
       "desc": "GitHub, docs, audit reports, and community links.",
-      "features": ["Up to 8 links", "HTTPS & realm paths"],
+      "features": [
+        "Up to 8 links",
+        "HTTPS & realm paths"
+      ],
       "defaultCfg": ""
     },
     {
@@ -270,7 +365,10 @@
       "label": "FAQ",
       "category": "Content",
       "desc": "Technical and onboarding Q&A for contributors and users.",
-      "features": ["Structured Q&A rows", "Scannable layout"],
+      "features": [
+        "Structured Q&A rows",
+        "Scannable layout"
+      ],
       "defaultCfg": ""
     },
     {
@@ -278,7 +376,10 @@
       "label": "Callout",
       "category": "Content",
       "desc": "Highlight release notices, testnet status, or security notes.",
-      "features": ["Tip, info, or warning", "On-chain alert box"],
+      "features": [
+        "Tip, info, or warning",
+        "On-chain alert box"
+      ],
       "defaultCfg": "tip :: "
     }
   ],
@@ -288,7 +389,11 @@
       "label": "Funding Goal",
       "category": "Interactive",
       "desc": "Non-custodial crowdfunding goal with auto-capped GNOT target.",
-      "features": ["Auto-enforced GNOT cap", "Live progress bar", "Private funding"],
+      "features": [
+        "Auto-enforced GNOT cap",
+        "Live progress bar",
+        "Private funding"
+      ],
       "defaultCfg": "amounts=10,25,50",
       "stateful": true
     },
@@ -297,7 +402,11 @@
       "label": "Hero Banner",
       "category": "Layout",
       "desc": "Campaign story headline, impact summary, and reference link.",
-      "features": ["Headline & pitch", "Status badge", "Optional CTA & cover"],
+      "features": [
+        "Headline & pitch",
+        "Status badge",
+        "Optional CTA & cover"
+      ],
       "defaultCfg": ""
     },
     {
@@ -305,7 +414,10 @@
       "label": "Intro",
       "category": "Content",
       "desc": "Explain why this campaign matters and how funds are used.",
-      "features": ["Clean markdown", "Zero formatting syntax"],
+      "features": [
+        "Clean markdown",
+        "Zero formatting syntax"
+      ],
       "defaultCfg": ""
     },
     {
@@ -313,7 +425,10 @@
       "label": "Milestones",
       "category": "Content",
       "desc": "Transparent funding milestones and delivery checkpoints.",
-      "features": ["Done, active, goal, planned", "Up to 10 milestones"],
+      "features": [
+        "Done, active, goal, planned",
+        "Up to 10 milestones"
+      ],
       "defaultCfg": ""
     },
     {
@@ -321,7 +436,10 @@
       "label": "Updates",
       "category": "Interactive",
       "desc": "Progress updates for backers with likes and replies.",
-      "features": ["Owner updates", "Backer likes & replies"],
+      "features": [
+        "Owner updates",
+        "Backer likes & replies"
+      ],
       "defaultCfg": "",
       "stateful": true
     },
@@ -330,7 +448,10 @@
       "label": "FAQ",
       "category": "Content",
       "desc": "Answer backer questions on custody, timelines, and transparency.",
-      "features": ["Structured Q&A rows", "Scannable layout"],
+      "features": [
+        "Structured Q&A rows",
+        "Scannable layout"
+      ],
       "defaultCfg": ""
     },
     {
@@ -338,7 +459,10 @@
       "label": "Links",
       "category": "Content",
       "desc": "Supporting docs, budgets, and organizer profiles.",
-      "features": ["Up to 8 links", "HTTPS & realm paths"],
+      "features": [
+        "Up to 8 links",
+        "HTTPS & realm paths"
+      ],
       "defaultCfg": ""
     },
     {
@@ -346,7 +470,10 @@
       "label": "Callout",
       "category": "Content",
       "desc": "Highlight sprint deadlines or matching-grant announcements.",
-      "features": ["Tip, info, or warning", "On-chain alert box"],
+      "features": [
+        "Tip, info, or warning",
+        "On-chain alert box"
+      ],
       "defaultCfg": "tip :: "
     },
     {
@@ -354,7 +481,10 @@
       "label": "Guestbook",
       "category": "Interactive",
       "desc": "Public supporter messages and endorsements.",
-      "features": ["Display names & avatars", "UTC timestamps"],
+      "features": [
+        "Display names & avatars",
+        "UTC timestamps"
+      ],
       "defaultCfg": "max=200",
       "stateful": true
     }
@@ -365,7 +495,11 @@
       "label": "Hero Banner",
       "category": "Layout",
       "desc": "Personal headline, short bio pitch, availability badge, and contact CTA.",
-      "features": ["Headline & pitch", "Availability badge", "Contact CTA"],
+      "features": [
+        "Headline & pitch",
+        "Availability badge",
+        "Contact CTA"
+      ],
       "defaultCfg": ""
     },
     {
@@ -373,7 +507,10 @@
       "label": "Bio",
       "category": "Content",
       "desc": "Personal introduction about your background and craft.",
-      "features": ["Clean markdown", "Zero formatting syntax"],
+      "features": [
+        "Clean markdown",
+        "Zero formatting syntax"
+      ],
       "defaultCfg": ""
     },
     {
@@ -381,7 +518,10 @@
       "label": "Experience",
       "category": "Layout",
       "desc": "Two-column work history alongside awards and highlights.",
-      "features": ["Work timeline", "Awards & highlights"],
+      "features": [
+        "Work timeline",
+        "Awards & highlights"
+      ],
       "defaultCfg": ""
     },
     {
@@ -389,7 +529,10 @@
       "label": "Services",
       "category": "Content",
       "desc": "Skills, consulting offerings, and areas of expertise.",
-      "features": ["Structured offerings", "Clear descriptions"],
+      "features": [
+        "Structured offerings",
+        "Clear descriptions"
+      ],
       "defaultCfg": ""
     },
     {
@@ -397,7 +540,11 @@
       "label": "Selected Works",
       "category": "Layout",
       "desc": "2-column cards featuring shipped projects, apps, and realms.",
-      "features": ["2-column cards", "Status tags", "Direct links"],
+      "features": [
+        "2-column cards",
+        "Status tags",
+        "Direct links"
+      ],
       "defaultCfg": ""
     },
     {
@@ -405,7 +552,10 @@
       "label": "Links",
       "category": "Content",
       "desc": "GitHub, X, website, and on-chain profile links.",
-      "features": ["Up to 8 links", "HTTPS & realm paths"],
+      "features": [
+        "Up to 8 links",
+        "HTTPS & realm paths"
+      ],
       "defaultCfg": ""
     },
     {
@@ -413,7 +563,11 @@
       "label": "Timeline",
       "category": "Interactive",
       "desc": "Personal micro-updates with visitor likes and replies.",
-      "features": ["Owner posts", "Visitor likes & replies", "UTC timestamps"],
+      "features": [
+        "Owner posts",
+        "Visitor likes & replies",
+        "UTC timestamps"
+      ],
       "defaultCfg": "",
       "stateful": true
     },
@@ -422,7 +576,10 @@
       "label": "Guestbook",
       "category": "Interactive",
       "desc": "Public notes from visitors with avatars and UTC timestamps.",
-      "features": ["Display names & avatars", "Deposit-fair retraction"],
+      "features": [
+        "Display names & avatars",
+        "Deposit-fair retraction"
+      ],
       "defaultCfg": "max=200",
       "stateful": true
     },
@@ -431,7 +588,11 @@
       "label": "Tip Jar",
       "category": "Interactive",
       "desc": "Non-custodial GNOT tips with one-click presets and private tipping.",
-      "features": ["100% non-custodial", "Private tipping", "Top tippers"],
+      "features": [
+        "100% non-custodial",
+        "Private tipping",
+        "Top tippers"
+      ],
       "defaultCfg": "amounts=1,5",
       "stateful": true
     },
@@ -440,7 +601,10 @@
       "label": "Code Snippet",
       "category": "Content",
       "desc": "Showcase a signature CLI command or code sample.",
-      "features": ["Syntax language label", "Copy-friendly block"],
+      "features": [
+        "Syntax language label",
+        "Copy-friendly block"
+      ],
       "defaultCfg": ""
     },
     {
@@ -448,7 +612,10 @@
       "label": "FAQ",
       "category": "Content",
       "desc": "Common questions about working with you or your availability.",
-      "features": ["Structured Q&A rows", "Scannable layout"],
+      "features": [
+        "Structured Q&A rows",
+        "Scannable layout"
+      ],
       "defaultCfg": ""
     },
     {
@@ -456,7 +623,10 @@
       "label": "Callout",
       "category": "Content",
       "desc": "Highlight open collaborations, speaking dates, or announcements.",
-      "features": ["Tip, info, or warning", "On-chain alert box"],
+      "features": [
+        "Tip, info, or warning",
+        "On-chain alert box"
+      ],
       "defaultCfg": "tip :: "
     }
   ]

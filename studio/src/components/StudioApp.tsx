@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CROFT_ICON_URL, NetworkId, StudioPage } from "@/lib/types";
+import { CROFT_ICON_URL, NetworkId, PageType, StudioPage } from "@/lib/types";
 import { createStarterPage } from "@/lib/templates";
 import {
   compileCroftfile,
@@ -49,8 +49,60 @@ const MAX_CANVAS_PCT = 70; // Live Preview minimum width: 30% (100 - 70)
 export default function StudioApp() {
   const [mode, setMode] = useState<"visual" | "prompt">("visual");
   const [network, setNetwork] = useState<NetworkId>("local");
-  const [page, setPage] = useState<StudioPage>(() => createStarterPage("community", true));
-  const [rawTags, setRawTags] = useState<string>("");
+  const [activeType, setActiveType] = useState<PageType>("community");
+  const [drafts, setDrafts] = useState<Record<PageType, { page: StudioPage; rawTags: string }>>(() => ({
+    community: { page: createStarterPage("community", true), rawTags: "" },
+    event: { page: createStarterPage("event", true), rawTags: "" },
+    project: { page: createStarterPage("project", true), rawTags: "" },
+    campaign: { page: createStarterPage("campaign", true), rawTags: "" },
+    portfolio: { page: createStarterPage("portfolio", true), rawTags: "" },
+  }));
+
+  const page = drafts[activeType].page;
+  const rawTags = drafts[activeType].rawTags;
+
+  const setPage = useCallback((next: StudioPage) => {
+    setActiveType(next.type);
+    setDrafts((prev) => ({
+      ...prev,
+      [next.type]: { ...prev[next.type], page: next },
+    }));
+  }, []);
+
+  const setRawTags = useCallback(
+    (nextRaw: string) => {
+      setDrafts((prev) => ({
+        ...prev,
+        [activeType]: { ...prev[activeType], rawTags: nextRaw },
+      }));
+    },
+    [activeType]
+  );
+
+  const handleSelectPageType = useCallback((nextType: PageType) => {
+    setActiveType(nextType);
+    setShowAllErrors(false);
+  }, []);
+
+  // Warn before accidental page reload / tab close whenever any draft has unsaved input
+  const hasUnsavedWork = useMemo(() => {
+    return (Object.values(drafts) as { page: StudioPage; rawTags: string }[]).some(
+      ({ page: p, rawTags: rt }) =>
+        Boolean(p.title.trim() || p.slug.trim() || p.cover.trim() || p.avatar.trim() || p.icon?.trim() || rt.trim()) ||
+        p.tags.length > 0 ||
+        p.slots.length > 0
+    );
+  }, [drafts]);
+
+  useEffect(() => {
+    if (!hasUnsavedWork) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasUnsavedWork]);
   const [walletAddr, setWalletAddr] = useState<string>("");
   const [showCroftfile, setShowCroftfile] = useState(false);
   const [showAllErrors, setShowAllErrors] = useState(false);
@@ -111,8 +163,11 @@ export default function StudioApp() {
   const bytes = useMemo(() => new TextEncoder().encode(croftfile).length, [croftfile]);
 
   const applyPageFromPrompt = (next: StudioPage) => {
-    setPage(next);
-    setRawTags(next.tags.join(", "));
+    setActiveType(next.type);
+    setDrafts((prev) => ({
+      ...prev,
+      [next.type]: { page: next, rawTags: next.tags.join(", ") },
+    }));
     setShowAllErrors(false);
   };
 
@@ -324,6 +379,7 @@ export default function StudioApp() {
                 rawTags={rawTags}
                 onRawTagsChange={setRawTags}
                 onChange={setPage}
+                onSelectPageType={handleSelectPageType}
                 fieldErrors={fieldErrors}
                 showAllErrors={showAllErrors}
               />

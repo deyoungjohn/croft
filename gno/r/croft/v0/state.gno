@@ -38,6 +38,7 @@ type Page struct {
 	Tags         []string // discovery tags (<= croftkit.MaxTags)
 	Title        string
 	Theme        string
+	Icon         string // optional bare emoji icon preceding page title
 	AvatarURL    string // optional page-specific avatar (falls back to owner Profile.AvatarURL)
 	CoverURL     string // optional https:// cover banner URL
 	ButtonStyle  string // filled | outline

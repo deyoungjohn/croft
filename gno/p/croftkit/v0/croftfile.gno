@@ -22,6 +22,7 @@ type Spec struct {
 	Type        string   // portfolio | project | event | community | campaign
 	Tags        []string // optional discovery tags (<= MaxTags)
 	Theme       string
+	Icon        string // optional bare emoji preceding page title
 	Avatar      string // optional preset or https:// avatar URL
 	Cover       string // optional https:// cover image URL
 	ButtonStyle string // filled | outline
@@ -59,6 +60,7 @@ func Parse(src string) (Spec, error) {
 	seenType := false
 	seenTags := false
 	seenTheme := false
+	seenIcon := false
 	seenAvatar := false
 	seenCover := false
 	seenButtons := false
@@ -126,6 +128,19 @@ func Parse(src string) (Spec, error) {
 			}
 			spec.Theme = val
 
+		case "icon":
+			if seenIcon {
+				return Spec{}, lineErr(lineNum, "duplicate 'icon' key")
+			}
+			seenIcon = true
+			if err := CheckPrintableSingleLine(val); err != nil {
+				return Spec{}, lineErr(lineNum, "invalid icon: "+err.Error())
+			}
+			if len(val) > 16 {
+				return Spec{}, lineErr(lineNum, "icon exceeds max length of 16 bytes")
+			}
+			spec.Icon = val
+
 		case "avatar":
 			if seenAvatar {
 				return Spec{}, lineErr(lineNum, "duplicate 'avatar' key")
@@ -192,7 +207,7 @@ func Parse(src string) (Spec, error) {
 			spec.Slots = append(spec.Slots, slot)
 
 		default:
-			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, avatar, cover, buttons, accent, cards, widget)")
+			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, icon, avatar, cover, buttons, accent, cards, widget)")
 		}
 	}
 
@@ -240,6 +255,11 @@ func Format(s Spec) string {
 	b.WriteString("theme: ")
 	b.WriteString(theme)
 	b.WriteByte('\n')
+	if s.Icon != "" {
+		b.WriteString("icon: ")
+		b.WriteString(s.Icon)
+		b.WriteByte('\n')
+	}
 	if s.Avatar != "" {
 		b.WriteString("avatar: ")
 		b.WriteString(s.Avatar)

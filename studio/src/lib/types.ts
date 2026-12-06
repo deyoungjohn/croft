@@ -158,6 +158,7 @@ export interface StudioPage {
   type: PageType;
   tags: string[];
   theme: Theme;
+  icon?: string; // optional bare emoji preceding page title
   avatar: string; // preset name ("mike".."zara", "default") or custom https:// URL or ""
   cover: string; // optional https:// URL
   buttons: ButtonStyle;
@@ -214,3 +215,8 @@ export function resolveAvatarPreviewURL(input: string, pageType: PageType): stri
   }
   return PAGE_TYPE_ICON_URLS[pageType] || "";
 }
+
+export const PAGE_ICON_PRESETS = [
+  "🏛️", "📅", "🚀", "🎯", "💼", "⚡", "🔥", "🌍",
+  "🎨", "🛠️", "💡", "🌱", "🎵", "📣", "🏆", "🧪",
+] as const;

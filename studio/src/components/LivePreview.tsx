@@ -19,8 +19,8 @@ export default function LivePreview({ page, walletAddress }: Props) {
   const [dark, setDark] = useState(true);
   const avatarURL = resolveAvatarPreviewURL(page.avatar, page.type);
   const typeMeta = PAGE_TYPES.find((p) => p.id === page.type) || PAGE_TYPES[0];
-  const handlePrefix = walletAddress && walletAddress.length >= 10 ? walletAddress.slice(0, 10) : "g1youraddr";
-  const displayHandle = page.slug ? `${handlePrefix}/${page.slug}` : handlePrefix;
+  const handlePrefix = walletAddress && walletAddress.length >= 10 ? walletAddress.slice(0, 10) : "your-username";
+  const displayHandle = page.slug ? page.slug : page.type === "portfolio" ? handlePrefix : "your-slug";
 
   const surface = dark
     ? "bg-[#0e0e0e] text-[#e2e2e2] border-[#292929]"
@@ -459,14 +459,22 @@ export default function LivePreview({ page, walletAddress }: Props) {
             />
           )}
 
-          {/* Inline Page Icon/Avatar + H1 Heading */}
+          {/* Inline Bare Emoji (or Portfolio Human Avatar) + H1 Heading — never enclosed in a box */}
           <div className="flex items-center gap-2.5">
-            {avatarURL && (
+            {page.icon ? (
+              <span className="shrink-0 text-3xl leading-none" aria-hidden="true">
+                {page.icon}
+              </span>
+            ) : page.type === "portfolio" && avatarURL ? (
               <img
                 src={avatarURL}
-                alt="Page icon"
-                className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                alt="Avatar"
+                className="h-10 w-10 shrink-0 rounded-full object-cover"
               />
+            ) : (
+              <span className="shrink-0 text-3xl leading-none" aria-hidden="true">
+                {typeMeta.emoji}
+              </span>
             )}
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
               {page.title || page.slug || "Untitled Page"}
