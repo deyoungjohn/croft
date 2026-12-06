@@ -234,3 +234,19 @@ widget: tipjar | amounts=1,5
 `
 	}
 }
+
+// PageTypeEmoji returns the bare default emoji for a Croft page type.
+func PageTypeEmoji(t string) string {
+	switch NormalizePageType(t) {
+	case PageTypeCommunity:
+		return "🏛️"
+	case PageTypeEvent:
+		return "📅"
+	case PageTypeProject:
+		return "🚀"
+	case PageTypeCampaign:
+		return "🎯"
+	default:
+		return "💼"
+	}
+}

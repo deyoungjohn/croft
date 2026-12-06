@@ -34,8 +34,8 @@ func TestOnboardingProfileAndCommunityFirstQuickCreate(cur realm, t *testing.T) 
 	// 2. Fresh user can create a Community page directly in 1 tx (no Claim, no portfolio!)
 	//    with a custom https:// cover image and built-in avatar.
 	commHandle := QuickCreatePage(cross(cur), "community", "lagos-builders", "Lagos Builders Guild", "man-4", "https://example.com/lagos-cover.png")
-	if !strings.HasSuffix(commHandle, "/lagos-builders") {
-		t.Fatalf("expected handle ending in /lagos-builders, got %q", commHandle)
+	if commHandle != "lagos-builders" {
+		t.Fatalf("expected flat handle lagos-builders, got %q", commHandle)
 	}
 	commOut := Render(commHandle)
 	for _, want := range []string{
@@ -59,7 +59,7 @@ func TestOnboardingProfileAndCommunityFirstQuickCreate(cur realm, t *testing.T) 
 	}
 	evOut := Render(evHandle)
 	// Falls back to owner's Profile avatar (woman-2) when page avatar is empty.
-	if !strings.Contains(evOut, "[![Avatar]("+croftkit.PageTypeIconURL("event")+")]("+relativeRealmPath+":"+evHandle+") Onyx Demo Day") {
+	if !strings.Contains(evOut, "# 📅 Onyx Demo Day") {
 		t.Fatalf("expected event page to inherit profile avatar:\n%s", evOut)
 	}
 

@@ -115,9 +115,8 @@ export function buildGnowebPageURL(
   slug: string
 ): string {
   const base = NETWORKS[network].gnowebBase;
-  const prefix = address && address.length >= 10 ? address.slice(0, 10) : "<your-handle>";
-  const handle = slug.includes("/") ? slug : `${prefix}/${slug}`;
-  return `${base}/r/nym-croft001/croft/v0:${handle}`;
+  const cleanSlug = slug.trim() || (address && address.length >= 10 ? address.slice(0, 10) : "my-page");
+  return `${base}/r/nym-croft001/croft/v0:${cleanSlug}`;
 }
 
 export function buildGnowebTxLink(

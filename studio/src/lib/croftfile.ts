@@ -193,7 +193,9 @@ export function validateStudioFields(page: StudioPage, rawTags?: string): Studio
 
   const slug = page.slug.trim();
   if (!slug) {
-    result.slug = "URL slug is required (3–40 chars).";
+    if (page.type !== "portfolio") {
+      result.slug = "URL slug is required (3–40 chars).";
+    }
   } else if (slug.length < 3 || slug.length > 40 || !/^[a-z0-9_-]+$/.test(slug)) {
     result.slug = "Use 3–40 lowercase letters, digits, '-' or '_'.";
   } else if (slug.startsWith("-") || slug.endsWith("-")) {
@@ -319,6 +321,7 @@ export function compileCroftfile(page: StudioPage): string {
     .slice(0, MAX_TAGS);
   if (cleanTags.length > 0) lines.push(`tags: ${cleanTags.join(", ")}`);
   lines.push(`theme: ${page.theme || "ember"}`);
+  if (page.icon?.trim()) lines.push(`icon: ${page.icon.trim()}`);
   if (page.avatar.trim()) lines.push(`avatar: ${page.avatar.trim()}`);
   if (page.cover.trim()) lines.push(`cover: ${page.cover.trim()}`);
   if (page.buttons && page.buttons !== "filled") lines.push(`buttons: ${page.buttons}`);
@@ -346,6 +349,7 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
     type: "portfolio",
     tags: [],
     theme: "ember",
+    icon: "",
     avatar: "",
     cover: "",
     buttons: "filled",
@@ -381,6 +385,9 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
         break;
       case "theme":
         if (VALID_THEMES.has(val as Theme)) page.theme = val as Theme;
+        break;
+      case "icon":
+        page.icon = val;
         break;
       case "avatar":
         page.avatar = val;

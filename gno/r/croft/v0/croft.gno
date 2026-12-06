@@ -91,16 +91,22 @@ func ApplyCroftfile(cur realm, src string) {
 // - Otherwise creates <slug> (if owned Gno namespace) or <rootHandle>/<slug>.
 func PublishCroftfile(cur realm, slug, src string) string {
 	caller := requireUserCaller(cur)
-	cleanSlug := strings.TrimSpace(slug)
-	if cleanSlug == "" {
-		panic("slug is required — enter a short URL slug like 'my-guild' or 'demo-day'")
-	}
 	spec, errs := validateSpec(src)
 	if len(errs) > 0 {
 		panic("invalid croftfile:\n" + strings.Join(errs, "\n"))
 	}
 	if strings.TrimSpace(spec.Title) == "" {
 		panic("title is required in Croftfile")
+	}
+
+	cleanSlug := strings.TrimSpace(slug)
+	if cleanSlug == "" {
+		// Portfolio pages default to the creator's username (or short address alias).
+		if spec.Type == "" || spec.Type == croftkit.PageTypePortfolio {
+			cleanSlug = rootHandleOf(caller)
+		} else {
+			panic("slug is required — enter a short URL slug like 'the-commit' or 'demo-day'")
+		}
 	}
 
 	var targetHandle string
@@ -110,21 +116,17 @@ func PublishCroftfile(cur realm, slug, src string) string {
 		if err := validateHandleChars(cleanSlug); err != nil {
 			panic("invalid slug: " + err.Error())
 		}
-		if ownsNamespace(caller, cleanSlug) {
-			targetHandle = cleanSlug
-		} else {
-			targetHandle = rootHandleOf(caller) + "/" + cleanSlug
-		}
+		targetHandle = cleanSlug
 	}
 
 	page := getPage(targetHandle)
 	if page != nil {
 		if page.Owner != caller && !page.Editors.Has(caller.String()) {
-			panic("unauthorized: caller is not the page owner or an editor")
+			panic("slug '" + targetHandle + "' is already owned by another creator")
 		}
 	} else {
 		if strings.Contains(cleanSlug, "/") {
-			panic("page not found: " + cleanSlug + " (pass a short slug without '/' to create a new page)")
+			panic("page not found: " + cleanSlug + " (use a flat slug without '/' to create a new page)")
 		}
 		if len(ownerPages(caller)) >= MaxPagesPerOwner {
 			panic("owner already has max pages (" + strconv.Itoa(MaxPagesPerOwner) + ")")
@@ -155,6 +157,7 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 	page.Type = spec.Type
 	page.Tags = spec.Tags
 	page.Theme = spec.Theme
+	page.Icon = spec.Icon
 	if spec.Avatar != "" {
 		page.AvatarURL = spec.Avatar
 	}
@@ -271,24 +274,20 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 		panic(err.Error())
 	}
 
-	// Determine a non-colliding handle without requiring a portfolio first.
+	// Flat top-level slug (v0:<slug>); portfolio pages default to creator's username.
 	cleanSlug := strings.TrimSpace(slug)
 	if cleanSlug == "" {
-		panic("slug is required — enter a short URL slug like 'my-guild' or 'demo-day'")
-	}
-	var handle string
-	setPrimary := !byOwner.Has(caller.String())
-	{
-		if err := validateHandleChars(cleanSlug); err != nil {
-			panic("invalid slug: " + err.Error())
-		}
-		if setPrimary && ownsNamespace(caller, cleanSlug) && !pages.Has(cleanSlug) {
-			handle = cleanSlug
+		if spec.Type == "" || spec.Type == croftkit.PageTypePortfolio {
+			cleanSlug = rootHandleOf(caller)
 		} else {
-			base := rootHandleOf(caller)
-			handle = base + "/" + cleanSlug
+			panic("slug is required — enter a short URL slug like 'the-commit' or 'demo-day'")
 		}
 	}
+	if err := validateHandleChars(cleanSlug); err != nil {
+		panic("invalid slug: " + err.Error())
+	}
+	setPrimary := !byOwner.Has(caller.String())
+	handle := cleanSlug
 	if handle == "" || pages.Has(handle) {
 		panic("page handle already exists: " + handle)
 	}
@@ -526,12 +525,7 @@ func CreateBlankPage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 		panic(err.Error())
 	}
 	setPrimary := !byOwner.Has(caller.String())
-	var handle string
-	if setPrimary && ownsNamespace(caller, cleanSlug) && !pages.Has(cleanSlug) {
-		handle = cleanSlug
-	} else {
-		handle = rootHandleOf(caller) + "/" + cleanSlug
-	}
+	handle := cleanSlug
 	if pages.Has(handle) {
 		panic("page handle already exists: " + handle)
 	}
@@ -853,6 +847,7 @@ func Croftfile(handle string) string {
 		Type:        page.Type,
 		Tags:        page.Tags,
 		Theme:       page.Theme,
+		Icon:        page.Icon,
 		Avatar:      page.AvatarURL,
 		Cover:       page.CoverURL,
 		ButtonStyle: page.ButtonStyle,

@@ -8,7 +8,9 @@ import {
   getAccentPalette,
   GNOWEB_ACCENT_PALETTES,
   mapHexToNearestAccent,
+  PAGE_ICON_PRESETS,
   PAGE_TYPES,
+  PageType,
   StudioPage,
   Theme,
   WidgetKind,
@@ -20,7 +22,6 @@ import {
   ColorPickerHue,
   ColorPickerPreset,
   ColorPickerPresets,
-  ColorPickerSwatch,
   ColorPickerTrigger,
 } from "@/components/motion/color-picker";
 import {
@@ -62,6 +63,7 @@ interface Props {
   rawTags: string;
   onRawTagsChange: (raw: string) => void;
   onChange: (next: StudioPage) => void;
+  onSelectPageType: (nextType: PageType) => void;
   fieldErrors: StudioFieldErrors;
   showAllErrors: boolean;
 }
@@ -71,6 +73,7 @@ export default function VisualBuilder({
   rawTags,
   onRawTagsChange,
   onChange,
+  onSelectPageType,
   fieldErrors,
   showAllErrors,
 }: Props) {
@@ -187,9 +190,7 @@ export default function VisualBuilder({
                 key={pt.id}
                 type="button"
                 onClick={() => {
-                  const next = createStarterPage(pt.id, true);
-                  onChange(next);
-                  onRawTagsChange("");
+                  onSelectPageType(pt.id);
                   setTouched({});
                   setExpandedId(null);
                 }}
@@ -257,8 +258,8 @@ export default function VisualBuilder({
           />
           <FloatingLabelInput
             id="field-page-slug"
-            label="URL Slug *"
-            hint="e.g. lagos-builders"
+            label={page.type === "portfolio" ? "URL Slug (optional)" : "URL Slug *"}
+            hint={page.type === "portfolio" ? "Defaults to your username" : "e.g. the-commit"}
             tooltip="3–40 lowercase letters, digits, '-' or '_'. Spaces convert to a single '-'."
             value={page.slug}
             error={showErr("slug")}
@@ -352,11 +353,10 @@ export default function VisualBuilder({
                   className="inline-flex"
                   aria-label="Page accent color"
                 >
-                  <ColorPickerTrigger className="h-7 rounded-md border border-zinc-800 bg-zinc-950 px-2 text-xs font-semibold text-zinc-200 hover:border-zinc-600">
-                    <ColorPickerSwatch className="h-3.5 w-3.5 rounded-full" />
-                    <span className="ml-1.5">{activePal.label}</span>
+                  <ColorPickerTrigger className="h-8 gap-2 rounded-lg border border-zinc-800 bg-zinc-950 pl-1.5 pr-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600">
+                    <span>{activePal.label}</span>
                   </ColorPickerTrigger>
-                  <ColorPickerContent className="z-50 w-64 space-y-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3 shadow-2xl">
+                  <ColorPickerContent align="end" className="z-50 w-64 space-y-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3 shadow-2xl">
                     <div className="text-[11px] font-normal text-zinc-400">
                       Snaps to native <strong className="font-semibold text-zinc-200">gnoweb</strong> button palettes:
                     </div>
@@ -394,6 +394,53 @@ export default function VisualBuilder({
                 {cs}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* Bare Page Emoji Picker (available for all page types; no rounded rectangle enclosure) */}
+        <div className="space-y-2 border-t border-zinc-800/80 pt-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-zinc-300">
+              Page Emoji
+            </span>
+            {page.icon && (
+              <button
+                type="button"
+                onClick={() => patch({ icon: "" })}
+                className="text-xs font-semibold text-zinc-400 transition hover:text-zinc-200"
+              >
+                Reset default ({currentPageMeta.emoji})
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {PAGE_ICON_PRESETS.map((em) => {
+              const selected = (page.icon || currentPageMeta.emoji) === em;
+              return (
+                <button
+                  key={em}
+                  type="button"
+                  onClick={() => patch({ icon: em })}
+                  className={cn(
+                    "flex h-8 w-8 items-center justify-center rounded-lg border text-base transition",
+                    selected
+                      ? "border-sky-500 bg-sky-500/15"
+                      : "border-zinc-800 bg-zinc-950 hover:border-zinc-600"
+                  )}
+                  title={`Use ${em}`}
+                >
+                  {em}
+                </button>
+              );
+            })}
+            <input
+              type="text"
+              value={page.icon || ""}
+              onChange={(e) => patch({ icon: e.target.value.trim().slice(0, 8) })}
+              placeholder="Custom"
+              aria-label="Custom page emoji"
+              className="h-8 w-20 rounded-lg border border-zinc-800 bg-zinc-950 px-2 text-center text-xs font-[450] text-zinc-100 placeholder:font-normal placeholder:text-zinc-500 focus:border-sky-500 focus:outline-none"
+            />
           </div>
         </div>
 

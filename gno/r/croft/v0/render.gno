@@ -146,16 +146,17 @@ func renderPage(handle string) string {
 		avURL = effectiveAvatar(page)
 	} else if page.AvatarURL != "" {
 		avURL = page.AvatarURL
-	} else {
-		avURL = croftkit.PageTypeIconURL(page.Type)
 	}
-	// Header: inline page icon/avatar + sanitized title on the same line (no fire/theme emoji).
+	// Header: bare unenclosed emoji (user-chosen or page-type default) or portfolio human avatar + title on same line.
 	heading := page.Handle
 	if page.Title != "" {
 		heading = croftkit.SanitizeInline(page.Title)
 	}
 	b.WriteString("# ")
-	if avURL != "" {
+	if page.Icon != "" {
+		b.WriteString(croftkit.SanitizeInline(page.Icon))
+		b.WriteByte(' ')
+	} else if avURL != "" {
 		b.WriteString("[![Avatar](")
 		b.WriteString(avURL)
 		b.WriteString(")](")
@@ -163,6 +164,9 @@ func renderPage(handle string) string {
 		b.WriteString(":")
 		b.WriteString(page.Handle)
 		b.WriteString(") ")
+	} else {
+		b.WriteString(croftkit.PageTypeEmoji(page.Type))
+		b.WriteByte(' ')
 	}
 	b.WriteString(heading)
 	b.WriteString("\n\n")
