@@ -1,29 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ASSET_BASE,
   AVATAR_PRESETS,
-  getAccentPalette,
-  GNOWEB_ACCENT_PALETTES,
-  mapHexToNearestAccent,
-  PAGE_ICON_PRESETS,
+  PAGE_ICON_GROUPS,
   PAGE_TYPES,
   PageType,
   StudioPage,
   Theme,
   WidgetKind,
 } from "@/lib/types";
-import {
-  ColorPicker,
-  ColorPickerArea,
-  ColorPickerContent,
-  ColorPickerHue,
-  ColorPickerPreset,
-  ColorPickerPresets,
-  ColorPickerTrigger,
-} from "@/components/motion/color-picker";
+import PalettePicker from "@/components/motion/palette-picker";
 import {
   MAX_SLOTS,
   nextSlotId,
@@ -66,6 +55,8 @@ interface Props {
   onSelectPageType: (nextType: PageType) => void;
   fieldErrors: StudioFieldErrors;
   showAllErrors: boolean;
+  focusSlotId?: string | null;
+  onClearFocusSlot?: () => void;
 }
 
 export default function VisualBuilder({
@@ -76,11 +67,22 @@ export default function VisualBuilder({
   onSelectPageType,
   fieldErrors,
   showAllErrors,
+  focusSlotId,
+  onClearFocusSlot,
 }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [selectedKinds, setSelectedKinds] = useState<WidgetKind[]>([]);
+  const [showEmojiModal, setShowEmojiModal] = useState(false);
+  const [draftEmoji, setDraftEmoji] = useState<string>("");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (focusSlotId) {
+      setExpandedId(focusSlotId);
+      onClearFocusSlot?.();
+    }
+  }, [focusSlotId, onClearFocusSlot]);
 
   const markTouched = (field: string) =>
     setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
@@ -340,41 +342,29 @@ export default function VisualBuilder({
             ))}
           </div>
 
-          {/* gnoweb Supported Color Palette via BeUI ColorPicker */}
+          {/* 6-Circle gnoweb Color Selector Popover */}
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-normal text-zinc-400">Color:</span>
-            {(() => {
-              const activePal = getAccentPalette(page.accent);
-              return (
-                <ColorPicker
-                  value={activePal.hex}
-                  alpha={false}
-                  onValueChange={(hex) => patch({ accent: mapHexToNearestAccent(hex) })}
-                  className="inline-flex"
-                  aria-label="Page accent color"
-                >
-                  <ColorPickerTrigger className="h-8 gap-2 rounded-lg border border-zinc-800 bg-zinc-950 pl-1.5 pr-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600">
-                    <span>{activePal.label}</span>
-                  </ColorPickerTrigger>
-                  <ColorPickerContent align="end" className="z-50 w-64 space-y-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3 shadow-2xl">
-                    <div className="text-[11px] font-normal text-zinc-400">
-                      Snaps to native <strong className="font-semibold text-zinc-200">gnoweb</strong> button palettes:
-                    </div>
-                    <ColorPickerArea className="h-28 w-full rounded-lg" />
-                    <ColorPickerHue />
-                    <ColorPickerPresets className="grid grid-cols-6 gap-1.5">
-                      {GNOWEB_ACCENT_PALETTES.map((pal) => (
-                        <ColorPickerPreset
-                          key={pal.id}
-                          value={pal.hex}
-                          label={`${pal.label} (gnoweb ${pal.gnowebVariant})`}
-                        />
-                      ))}
-                    </ColorPickerPresets>
-                  </ColorPickerContent>
-                </ColorPicker>
-              );
-            })()}
+            <PalettePicker
+              value={page.accent}
+              onValueChange={(accent) => patch({ accent })}
+            />
+          </div>
+
+          {/* Page Emoji Modal Trigger */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-normal text-zinc-400">Emoji:</span>
+            <button
+              type="button"
+              onClick={() => {
+                setDraftEmoji(page.icon || currentPageMeta.emoji);
+                setShowEmojiModal(true);
+              }}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 focus-visible:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/35"
+            >
+              <span className="text-sm leading-none">{page.icon || currentPageMeta.emoji}</span>
+              <span>Choose</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -394,53 +384,6 @@ export default function VisualBuilder({
                 {cs}
               </button>
             ))}
-          </div>
-        </div>
-
-        {/* Bare Page Emoji Picker (available for all page types; no rounded rectangle enclosure) */}
-        <div className="space-y-2 border-t border-zinc-800/80 pt-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-300">
-              Page Emoji
-            </span>
-            {page.icon && (
-              <button
-                type="button"
-                onClick={() => patch({ icon: "" })}
-                className="text-xs font-semibold text-zinc-400 transition hover:text-zinc-200"
-              >
-                Reset default ({currentPageMeta.emoji})
-              </button>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {PAGE_ICON_PRESETS.map((em) => {
-              const selected = (page.icon || currentPageMeta.emoji) === em;
-              return (
-                <button
-                  key={em}
-                  type="button"
-                  onClick={() => patch({ icon: em })}
-                  className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-lg border text-base transition",
-                    selected
-                      ? "border-sky-500 bg-sky-500/15"
-                      : "border-zinc-800 bg-zinc-950 hover:border-zinc-600"
-                  )}
-                  title={`Use ${em}`}
-                >
-                  {em}
-                </button>
-              );
-            })}
-            <input
-              type="text"
-              value={page.icon || ""}
-              onChange={(e) => patch({ icon: e.target.value.trim().slice(0, 8) })}
-              placeholder="Custom"
-              aria-label="Custom page emoji"
-              className="h-8 w-20 rounded-lg border border-zinc-800 bg-zinc-950 px-2 text-center text-xs font-[450] text-zinc-100 placeholder:font-normal placeholder:text-zinc-500 focus:border-sky-500 focus:outline-none"
-            />
           </div>
         </div>
 
@@ -558,17 +501,18 @@ export default function VisualBuilder({
                   {items.map((slot) => {
                     const meta = getWidgetMeta(slot.kind, page.type);
                     const isOpen = expandedId === slot.id;
-                    const slotErr = fieldErrors.slotErrors[slot.id];
+                    const slotErr = showAllErrors || slot.cfg.trim().length > 0 ? fieldErrors.slotErrors[slot.id] : undefined;
                     return (
                       <SortableListItem
                         key={slot.id}
                         id={slot.id}
+                        data-slot-card={slot.id}
                         className={cn(
                           "rounded-xl border bg-zinc-950/85 p-0 shadow-none",
                           slotErr ? "border-red-500/60" : "border-zinc-800"
                         )}
                       >
-                        <SortableListItemContent className="w-full">
+                        <SortableListItemContent id={`widget-card-${slot.id}`} className="w-full">
                           <div className="flex items-center gap-2 px-3 py-2.5">
                             <SortableListHandle className="text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200" />
                             <button
@@ -773,6 +717,117 @@ export default function VisualBuilder({
                     className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:opacity-40"
                   >
                     OK{selectedKinds.length > 0 ? ` (${selectedKinds.length})` : ""}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Page Emoji Picker Modal (32 curated page-worthy emojis + OK / Cancel) */}
+      <AnimatePresence>
+        {showEmojiModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setShowEmojiModal(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+                <div>
+                  <h3 className="text-base font-bold text-white">Choose Page Emoji</h3>
+                  <p className="mt-0.5 text-xs font-normal text-zinc-400">
+                    Rendered bare alongside your page title — no box or border.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowEmojiModal(false)}
+                  className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+                  aria-label="Close emoji picker"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-4 overflow-y-auto p-5">
+                {PAGE_ICON_GROUPS.map((group) => (
+                  <div key={group.category}>
+                    <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                      {group.category}
+                    </div>
+                    <div className="grid grid-cols-6 gap-2 sm:grid-cols-7">
+                      {group.emojis.map(({ emoji, name }) => {
+                        const selected = draftEmoji === emoji;
+                        return (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => setDraftEmoji(emoji)}
+                            title={name}
+                            aria-label={name}
+                            className={cn(
+                              "flex h-10 w-10 items-center justify-center rounded-xl border text-xl transition",
+                              selected
+                                ? "border-sky-500 bg-sky-500/15 ring-1 ring-sky-500/50"
+                                : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-600 hover:bg-zinc-900"
+                            )}
+                          >
+                            {emoji}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+
+                <div className="border-t border-zinc-800 pt-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-normal text-zinc-400">Or paste custom emoji:</span>
+                    <input
+                      type="text"
+                      value={draftEmoji}
+                      onChange={(e) => setDraftEmoji(e.target.value.trim().slice(0, 8))}
+                      placeholder="✨"
+                      className="h-8 w-24 rounded-lg border border-zinc-800 bg-zinc-900 px-2 text-center text-sm text-zinc-100 focus:border-sky-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-zinc-800 bg-zinc-950/95 px-5 py-3.5">
+                <div className="flex items-center gap-2 text-xs font-normal text-zinc-400">
+                  <span>Selected:</span>
+                  <span className="text-lg leading-none">{draftEmoji || currentPageMeta.emoji}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowEmojiModal(false)}
+                    className="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      patch({ icon: draftEmoji === currentPageMeta.emoji ? "" : draftEmoji });
+                      setShowEmojiModal(false);
+                    }}
+                    className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-500"
+                  >
+                    OK
                   </button>
                 </div>
               </div>

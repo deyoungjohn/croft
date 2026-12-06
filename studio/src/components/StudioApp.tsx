@@ -106,6 +106,7 @@ export default function StudioApp() {
   const [walletAddr, setWalletAddr] = useState<string>("");
   const [showCroftfile, setShowCroftfile] = useState(false);
   const [showAllErrors, setShowAllErrors] = useState(false);
+  const [focusSlotId, setFocusSlotId] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [actionToast, setActionToast] = useState<{
     ok: boolean;
@@ -202,11 +203,18 @@ export default function StudioApp() {
               : fieldErrors.avatar
                 ? "field-page-avatar"
                 : null;
+      const firstBadSlotId = Object.keys(fieldErrors.slotErrors)[0] || null;
       if (firstInvalidId) {
         requestAnimationFrame(() => {
           const el = document.getElementById(firstInvalidId);
           el?.scrollIntoView({ behavior: "smooth", block: "center" });
           el?.focus();
+        });
+      } else if (firstBadSlotId) {
+        setFocusSlotId(firstBadSlotId);
+        requestAnimationFrame(() => {
+          const el = document.getElementById(`widget-card-${firstBadSlotId}`);
+          el?.scrollIntoView({ behavior: "smooth", block: "center" });
         });
       } else if (fieldErrors.totalBytes) {
         setShowCroftfile(true);
@@ -382,6 +390,8 @@ export default function StudioApp() {
                 onSelectPageType={handleSelectPageType}
                 fieldErrors={fieldErrors}
                 showAllErrors={showAllErrors}
+                focusSlotId={focusSlotId}
+                onClearFocusSlot={() => setFocusSlotId(null)}
               />
             ) : (
               <PromptBuilder

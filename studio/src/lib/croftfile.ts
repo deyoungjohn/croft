@@ -234,55 +234,9 @@ export function validateStudioFields(page: StudioPage, rawTags?: string): Studio
 
   const encoder = new TextEncoder();
   page.slots.forEach((slot: WidgetSlot) => {
-    const cfg = slot.cfg.trim();
-    const bytes = encoder.encode(cfg).length;
-    if (bytes > MAX_SLOT_CFG_BYTES) {
-      result.slotErrors[slot.id] = `Exceeds ${MAX_SLOT_CFG_BYTES} bytes (${bytes} B).`;
-      return;
-    }
-
-    // On-chain callout validation parity: style must be info, tip, or warning + non-empty message
-    if (slot.kind === "callout") {
-      if (!cfg) {
-        result.slotErrors[slot.id] = "Callout message cannot be empty.";
-        return;
-      }
-      const sep = cfg.indexOf("::");
-      if (sep >= 0) {
-        const style = cfg.slice(0, sep).trim().toLowerCase();
-        const msg = cfg.slice(sep + 2).trim();
-        if (!VALID_CALLOUT_STYLES.has(style)) {
-          result.slotErrors[slot.id] = "Callout style must be info, tip, or warning.";
-          return;
-        }
-        if (!msg) {
-          result.slotErrors[slot.id] = "Callout message cannot be empty.";
-          return;
-        }
-      }
-    }
-
-    // On-chain poll validation parity when configured
-    if (slot.kind === "poll" && cfg) {
-      const sep = cfg.indexOf("::");
-      if (sep < 0) {
-        result.slotErrors[slot.id] = "Poll needs a question and 2–5 options.";
-        return;
-      }
-      const q = cfg.slice(0, sep).trim();
-      const opts = cfg
-        .slice(sep + 2)
-        .split(";")
-        .map((o) => o.trim())
-        .filter(Boolean);
-      if (!q) {
-        result.slotErrors[slot.id] = "Poll question cannot be empty.";
-        return;
-      }
-      if (opts.length < 2 || opts.length > 5) {
-        result.slotErrors[slot.id] = "Poll requires between 2 and 5 options.";
-        return;
-      }
+    const err = validateWidgetSlot(slot, encoder);
+    if (err) {
+      result.slotErrors[slot.id] = err;
     }
   });
 
@@ -433,4 +387,216 @@ export function validateStudioPage(page: StudioPage, rawTags?: string): string[]
   Object.values(fe.slotErrors).forEach((e) => errs.push(e));
   if (fe.totalBytes) errs.push(fe.totalBytes);
   return errs;
+}
+
+/**
+ * Full pre-publish widget validation matching gno/p/croftkit/v0 and stateful widget realms 1-to-1
+ * so invalid widget configs are caught inline in Studio BEFORE Adena ever opens.
+ */
+export function validateWidgetSlot(
+  slot: WidgetSlot,
+  encoder = new TextEncoder()
+): string | undefined {
+  const cfg = slot.cfg.trim();
+  const bytes = encoder.encode(cfg).length;
+  if (bytes > MAX_SLOT_CFG_BYTES) {
+    return `Exceeds ${MAX_SLOT_CFG_BYTES} bytes (${bytes} B).`;
+  }
+
+  switch (slot.kind) {
+    case "feed":
+    case "rsvp":
+      return undefined;
+
+    case "bio":
+      if (!cfg) return "Bio / Intro text cannot be empty.";
+      return undefined;
+
+    case "hero": {
+      if (!cfg) return "Hero banner requires a headline.";
+      const parts = cfg.split("::").map((p) => p.trim());
+      if (!parts[0]) return "Hero banner requires a headline.";
+      if (parts.length > 5) return "Hero accepts at most 5 sections.";
+      for (let i = 2; i < parts.length; i++) {
+        const p = parts[i];
+        if (p.startsWith("img=")) {
+          const err = validateRealHttpsURL(p.slice(4));
+          if (err) return `Hero image: ${err}`;
+        } else if (p.includes("=")) {
+          const eq = p.indexOf("=");
+          const lbl = p.slice(0, eq).trim();
+          const url = p.slice(eq + 1).trim();
+          if (!lbl) return "Hero CTA label cannot be empty.";
+          const err = validateRealHttpsURL(url);
+          if (err) return `Hero CTA URL: ${err}`;
+        }
+      }
+      return undefined;
+    }
+
+    case "links": {
+      if (!cfg) return "Add at least one Link text and https:// URL.";
+      const pairs = cfg.split(";").map((s) => s.trim()).filter(Boolean);
+      if (pairs.length === 0) return "Add at least one Link text and https:// URL.";
+      if (pairs.length > 8) return "Links widget supports at most 8 links.";
+      for (const pair of pairs) {
+        const eq = pair.indexOf("=");
+        if (eq < 0) return "Each link needs both Link text and a valid URL.";
+        const lbl = pair.slice(0, eq).trim();
+        const url = pair.slice(eq + 1).trim();
+        if (!lbl) return "Link text cannot be empty.";
+        if (!url) return `Link "${lbl}" needs a valid https:// URL.`;
+        const uErr = validateRealHttpsURL(url, true);
+        if (uErr) return `Link "${lbl}": ${uErr}`;
+      }
+      return undefined;
+    }
+
+    case "roadmap": {
+      if (!cfg) return "Add at least one roadmap milestone.";
+      const items = cfg.split(";").map((s) => s.trim()).filter(Boolean);
+      if (items.length === 0) return "Add at least one roadmap milestone.";
+      if (items.length > 10) return "Roadmap supports at most 10 milestones.";
+      for (const it of items) {
+        const m = it.match(/^\[(done|active|goal|planned)\]\s*(.*)$/i);
+        const label = m ? m[2].trim() : it;
+        if (!label) return "Roadmap milestone description cannot be empty.";
+      }
+      return undefined;
+    }
+
+    case "faq":
+    case "services": {
+      if (!cfg) {
+        return slot.kind === "faq"
+          ? "Add at least one Question and Answer."
+          : "Add at least one item with title and description.";
+      }
+      const pairs = cfg.split(";").map((s) => s.trim()).filter(Boolean);
+      if (pairs.length === 0) return "Add at least one entry.";
+      for (const p of pairs) {
+        const sep = p.indexOf("::");
+        if (sep < 0) return "Each entry needs both fields filled in.";
+        const k = p.slice(0, sep).trim();
+        const v = p.slice(sep + 2).trim();
+        if (!k || !v) {
+          return slot.kind === "faq"
+            ? "Every FAQ row needs both a Question and an Answer."
+            : "Every item needs both a Title and a Description.";
+        }
+      }
+      return undefined;
+    }
+
+    case "schedule": {
+      if (!cfg) return "Add at least one timed session (HH:MM Title).";
+      const [leftRaw = ""] = cfg.split("||");
+      const sessions = leftRaw.split(";").map((s) => s.trim()).filter(Boolean);
+      if (sessions.length === 0) return "Add at least one timed session.";
+      for (const s of sessions) {
+        const tm = s.match(/^([0-2]\d:[0-5]\d)\s+(.+)$/);
+        if (!tm) return `Session "${s}" must start with strict 24h HH:MM time and a title.`;
+        const tErr = validateStrictTime(tm[1]);
+        if (tErr) return tErr;
+      }
+      return undefined;
+    }
+
+    case "showcase": {
+      if (!cfg) return "Add at least one showcase item (Title=https://url | status | desc).";
+      const items = cfg.split(";").map((s) => s.trim()).filter(Boolean);
+      if (items.length === 0) return "Add at least one showcase item.";
+      for (const it of items) {
+        const firstPart = it.split("|")[0].trim();
+        const eq = firstPart.indexOf("=");
+        if (eq <= 0) return "Each showcase item must start with Title=https://url.";
+        const url = firstPart.slice(eq + 1).trim();
+        const uErr = validateRealHttpsURL(url, true);
+        if (uErr) return `Showcase link: ${uErr}`;
+      }
+      return undefined;
+    }
+
+    case "experience":
+      if (!cfg) return "Add at least one experience or award entry.";
+      return undefined;
+
+    case "callout": {
+      if (!cfg) return "Callout message cannot be empty.";
+      const sep = cfg.indexOf("::");
+      if (sep >= 0) {
+        const style = cfg.slice(0, sep).trim().toLowerCase();
+        const msg = cfg.slice(sep + 2).trim();
+        if (!VALID_CALLOUT_STYLES.has(style)) {
+          return "Callout style must be info, tip, or warning.";
+        }
+        if (!msg) return "Callout message cannot be empty.";
+      }
+      return undefined;
+    }
+
+    case "code": {
+      if (!cfg) return "Code snippet cannot be empty.";
+      const sep = cfg.indexOf("::");
+      const body = sep >= 0 ? cfg.slice(sep + 2).trim() : cfg;
+      if (!body) return "Code snippet cannot be empty.";
+      return undefined;
+    }
+
+    case "poll": {
+      if (!cfg) return undefined; // blank poll is valid on-chain (can be created later)
+      const sep = cfg.indexOf("::");
+      if (sep < 0) return "Poll needs a question and 2–5 options.";
+      const q = cfg.slice(0, sep).trim();
+      const opts = cfg.slice(sep + 2).split(";").map((o) => o.trim()).filter(Boolean);
+      if (!q) return "Poll question cannot be empty.";
+      if (q.length > 140) return "Poll question must be 140 characters or fewer.";
+      if (opts.length < 2 || opts.length > 5) return "Poll requires between 2 and 5 options.";
+      if (opts.some((o) => o.length > 60)) return "Each poll option must be 60 characters or fewer.";
+      return undefined;
+    }
+
+    case "guestbook": {
+      if (!cfg) return undefined;
+      const m = cfg.match(/^max=(\d+)$/);
+      if (!m) return "Guestbook max length must be a number between 20 and 280.";
+      const n = Number(m[1]);
+      if (n < 20 || n > 280) return "Guestbook max length must be between 20 and 280 bytes.";
+      return undefined;
+    }
+
+    case "donate":
+    case "tipjar": {
+      if (!cfg) return undefined;
+      for (const raw of cfg.split(";")) {
+        const p = raw.trim();
+        if (!p) continue;
+        if (p.startsWith("amounts=")) {
+          const list = p.slice(8).split(",").map((x) => x.trim()).filter(Boolean);
+          if (list.length === 0 || list.length > 3) return "Enter 1–3 preset GNOT amounts.";
+          for (const a of list) {
+            const num = Number(a);
+            if (Number.isNaN(num) || num < 0.1 || num > 100) {
+              return "Each preset amount must be between 0.1 and 100 GNOT.";
+            }
+          }
+        } else if (p.startsWith("goal=")) {
+          const num = Number(p.slice(5).trim());
+          if (Number.isNaN(num) || num < 0.1 || num > 100000) {
+            return "Funding goal must be between 0.1 and 100,000 GNOT.";
+          }
+        } else if (p.startsWith("label=")) {
+          const lbl = p.slice(6).trim();
+          if (lbl.length > 60) return "Campaign headline must be 60 characters or fewer.";
+        } else if (p.startsWith("beneficiary=")) {
+          const addr = p.slice(12).trim();
+          if (!/^g1[a-z0-9]{38}$/.test(addr)) {
+            return "Payout wallet must be a valid Gno address (g1..., 40 chars).";
+          }
+        }
+      }
+      return undefined;
+    }
+  }
+  return undefined;
 }

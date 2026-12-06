@@ -216,7 +216,64 @@ export function resolveAvatarPreviewURL(input: string, pageType: PageType): stri
   return PAGE_TYPE_ICON_URLS[pageType] || "";
 }
 
-export const PAGE_ICON_PRESETS = [
-  "🏛️", "📅", "🚀", "🎯", "💼", "⚡", "🔥", "🌍",
-  "🎨", "🛠️", "💡", "🌱", "🎵", "📣", "🏆", "🧪",
-] as const;
+export const PAGE_ICON_GROUPS: { category: string; emojis: { emoji: string; name: string }[] }[] = [
+  {
+    category: "Communities & Hubs",
+    emojis: [
+      { emoji: "🏛️", name: "Guild / DAO" },
+      { emoji: "🌐", name: "Global Network" },
+      { emoji: "🤝", name: "Collective" },
+      { emoji: "🧭", name: "Wayfinder" },
+      { emoji: "🏕️", name: "Basecamp" },
+      { emoji: "🪐", name: "Ecosystem" },
+    ],
+  },
+  {
+    category: "Projects & Tech",
+    emojis: [
+      { emoji: "🚀", name: "Launch" },
+      { emoji: "⚡", name: "Fast / Protocol" },
+      { emoji: "🛠️", name: "Tools" },
+      { emoji: "💻", name: "Software" },
+      { emoji: "🔬", name: "Research" },
+      { emoji: "🧩", name: "Modular" },
+      { emoji: "📡", name: "Infra / Node" },
+    ],
+  },
+  {
+    category: "Events & Live",
+    emojis: [
+      { emoji: "📅", name: "Calendar" },
+      { emoji: "🎟️", name: "Tickets" },
+      { emoji: "🎤", name: "Talks" },
+      { emoji: "🎉", name: "Celebration" },
+      { emoji: "🗓️", name: "Schedule" },
+      { emoji: "🏟️", name: "Summit" },
+    ],
+  },
+  {
+    category: "Campaigns & Impact",
+    emojis: [
+      { emoji: "🎯", name: "Goal" },
+      { emoji: "🌱", name: "Public Goods" },
+      { emoji: "🔥", name: "Sprint" },
+      { emoji: "💎", name: "Treasury" },
+      { emoji: "🏆", name: "Bounty / Prize" },
+      { emoji: "🌟", name: "Grant" },
+    ],
+  },
+  {
+    category: "Portfolios & Craft",
+    emojis: [
+      { emoji: "💼", name: "Portfolio" },
+      { emoji: "🎨", name: "Design" },
+      { emoji: "✍️", name: "Writing" },
+      { emoji: "🧠", name: "Strategy" },
+      { emoji: "📸", name: "Visuals" },
+      { emoji: "🎵", name: "Audio" },
+      { emoji: "📚", name: "Library" },
+    ],
+  },
+];
+
+export const PAGE_ICON_PRESETS = PAGE_ICON_GROUPS.flatMap((g) => g.emojis.map((e) => e.emoji));
