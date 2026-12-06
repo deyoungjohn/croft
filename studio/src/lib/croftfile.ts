@@ -108,6 +108,39 @@ export function validateRealHttpsURL(val: string, allowRealmPath = false): strin
   }
 }
 
+
+const SINGLE_EMOJI_RE =
+  /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*|\p{Regional_Indicator}{2})$/u;
+
+/**
+ * Validates that raw contains strictly ONE Unicode emoji (using Intl.Segmenter grapheme
+ * clusters + Extended_Pictographic / Regional_Indicator property escapes) and fits <= 16 bytes.
+ */
+export function validateSingleEmoji(raw: string): { emoji: string | null; error: string | null } {
+  const s = raw.trim();
+  if (!s) return { emoji: null, error: null };
+
+  let graphemes: string[];
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    graphemes = Array.from(seg.segment(s), (item) => item.segment);
+  } else {
+    graphemes = Array.from(s);
+  }
+
+  if (graphemes.length !== 1) {
+    return { emoji: null, error: "Enter exactly one emoji (no text or multiple emojis)." };
+  }
+  const single = graphemes[0];
+  if (!SINGLE_EMOJI_RE.test(single)) {
+    return { emoji: null, error: "Only a real emoji is allowed — plain text and numbers are rejected." };
+  }
+  if (new TextEncoder().encode(single).length > 16) {
+    return { emoji: null, error: "Emoji exceeds 16-byte on-chain limit." };
+  }
+  return { emoji: single, error: null };
+}
+
 export function validateStrictTime(val: string): string | undefined {
   const s = val.trim();
   if (!s) return undefined;

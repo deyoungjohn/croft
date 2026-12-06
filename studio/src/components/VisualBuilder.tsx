@@ -19,6 +19,7 @@ import {
   sanitizeSlugInput,
   StudioFieldErrors,
   validateDiscoveryTags,
+  validateSingleEmoji,
 } from "@/lib/croftfile";
 import {
   createStarterPage,
@@ -78,6 +79,8 @@ export default function VisualBuilder({
   const [modalError, setModalError] = useState<string>("");
   const [showEmojiModal, setShowEmojiModal] = useState(false);
   const [draftEmoji, setDraftEmoji] = useState<string>("");
+  const [customEmojiRaw, setCustomEmojiRaw] = useState<string>("");
+  const [customEmojiError, setCustomEmojiError] = useState<string>("");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -400,6 +403,8 @@ export default function VisualBuilder({
               type="button"
               onClick={() => {
                 setDraftEmoji(page.icon || currentPageMeta.emoji);
+                setCustomEmojiRaw("");
+                setCustomEmojiError("");
                 setShowEmojiModal(true);
               }}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 focus-visible:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/35"
@@ -833,7 +838,7 @@ export default function VisualBuilder({
                           <button
                             key={emoji}
                             type="button"
-                            onClick={() => setDraftEmoji(emoji)}
+                            onClick={() => { setDraftEmoji(emoji); setCustomEmojiRaw(""); setCustomEmojiError(""); }}
                             title={name}
                             aria-label={name}
                             className={cn(
@@ -853,15 +858,42 @@ export default function VisualBuilder({
 
                 <div className="border-t border-zinc-800 pt-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-normal text-zinc-400">Or paste custom emoji:</span>
+                    <span className="text-xs font-normal text-zinc-400">Or paste 1 custom emoji:</span>
                     <input
                       type="text"
-                      value={draftEmoji}
-                      onChange={(e) => setDraftEmoji(e.target.value.trim().slice(0, 8))}
+                      value={customEmojiRaw}
+                      aria-invalid={customEmojiError ? true : undefined}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setCustomEmojiRaw(raw);
+                        if (!raw.trim()) {
+                          setCustomEmojiError("");
+                          return;
+                        }
+                        const { emoji, error } = validateSingleEmoji(raw);
+                        if (error) {
+                          setCustomEmojiError(error);
+                        } else if (emoji) {
+                          setCustomEmojiError("");
+                          setDraftEmoji(emoji);
+                        }
+                      }}
                       placeholder="✨"
-                      className="h-8 w-24 rounded-lg border border-zinc-800 bg-zinc-900 px-2 text-center text-sm text-zinc-100 focus:border-sky-500 focus:outline-none"
+                      className={cn(
+                        "h-8 w-24 rounded-lg border bg-zinc-900 px-2 text-center text-sm text-zinc-100 focus:outline-none",
+                        customEmojiError
+                          ? "border-red-500 focus:border-red-500"
+                          : "border-zinc-800 focus:border-sky-500"
+                      )}
                     />
                   </div>
+                  <p
+                    role={customEmojiError ? "alert" : undefined}
+                    aria-live="polite"
+                    className="mt-1 h-4 truncate text-[11px] font-normal leading-4 text-red-400"
+                  >
+                    {customEmojiError || "\u00A0"}
+                  </p>
                 </div>
               </div>
 
@@ -880,11 +912,13 @@ export default function VisualBuilder({
                   </button>
                   <button
                     type="button"
+                    disabled={Boolean(customEmojiError)}
                     onClick={() => {
+                      if (customEmojiError) return;
                       patch({ icon: draftEmoji === currentPageMeta.emoji ? "" : draftEmoji });
                       setShowEmojiModal(false);
                     }}
-                    className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-500"
+                    className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:opacity-40"
                   >
                     OK
                   </button>

@@ -107,6 +107,8 @@ export default function StudioApp() {
   const [showCroftfile, setShowCroftfile] = useState(false);
   const [showAllErrors, setShowAllErrors] = useState(false);
   const [focusSlotId, setFocusSlotId] = useState<string | null>(null);
+  const [slugTakenError, setSlugTakenError] = useState<string | undefined>(undefined);
+  const [checkingSlug, setCheckingSlug] = useState<boolean>(false);
   const [publishing, setPublishing] = useState(false);
   const [actionToast, setActionToast] = useState<{
     ok: boolean;
@@ -159,8 +161,58 @@ export default function StudioApp() {
   }, [draggingSplit, updateSplitFromClientX]);
 
   const croftfile = useMemo(() => compileCroftfile(page), [page]);
-  const fieldErrors = useMemo(() => validateStudioFields(page, rawTags), [page, rawTags]);
+  const baseFieldErrors = useMemo(() => validateStudioFields(page, rawTags), [page, rawTags]);
+  const fieldErrors = useMemo(
+    () => ({
+      ...baseFieldErrors,
+      slug: baseFieldErrors.slug || slugTakenError,
+    }),
+    [baseFieldErrors, slugTakenError]
+  );
   const isInvalid = useMemo(() => hasFieldErrors(fieldErrors), [fieldErrors]);
+
+  const checkSlugOnChain = useCallback(
+    async (slugToCheck: string, callerAddr: string): Promise<string | undefined> => {
+      const clean = slugToCheck.trim().toLowerCase();
+      if (!clean || !/^[a-z0-9_-]{3,40}$/.test(clean)) return undefined;
+      try {
+        const params = new URLSearchParams({ network, slug: clean });
+        if (callerAddr) params.set("caller", callerAddr);
+        const res = await fetch(`/api/check-slug?${params.toString()}`, { cache: "no-store" });
+        if (!res.ok) return undefined;
+        const data = await res.json();
+        if (data.checked && data.available === false) {
+          return data.reason || `Slug "${clean}" is already owned by another creator.`;
+        }
+        return undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    [network]
+  );
+
+  // Live debounced slug uniqueness check against the active chain
+  useEffect(() => {
+    const clean = page.slug.trim().toLowerCase();
+    if (!clean || baseFieldErrors.slug) {
+      setSlugTakenError(undefined);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setCheckingSlug(true);
+      const err = await checkSlugOnChain(clean, walletAddr);
+      if (!cancelled) {
+        setSlugTakenError(err);
+        setCheckingSlug(false);
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [page.slug, baseFieldErrors.slug, walletAddr, checkSlugOnChain]);
   const bytes = useMemo(() => new TextEncoder().encode(croftfile).length, [croftfile]);
 
   const applyPageFromPrompt = (next: StudioPage) => {
@@ -239,6 +291,24 @@ export default function StudioApp() {
         addr = conn.address;
         setWalletAddr(addr);
       }
+
+      // Blocking on-chain slug uniqueness check BEFORE opening the Adena signing popup
+      const effectiveSlug = page.slug.trim() || (page.type === "portfolio" ? addr.slice(0, 10) : "");
+      if (effectiveSlug) {
+        const takenErr = await checkSlugOnChain(effectiveSlug, addr);
+        if (takenErr) {
+          setSlugTakenError(takenErr);
+          setShowAllErrors(true);
+          setMode("visual");
+          requestAnimationFrame(() => {
+            const el = document.getElementById("field-page-slug");
+            el?.scrollIntoView({ behavior: "smooth", block: "center" });
+            el?.focus();
+          });
+          return;
+        }
+      }
+
       const { hash } = await publishViaAdena(addr, page.slug.trim(), croftfile);
       const liveURL = buildGnowebPageURL(network, addr, page.slug.trim());
       setActionToast({
@@ -333,7 +403,7 @@ export default function StudioApp() {
           {/* 1-Click Publish */}
           <button
             type="button"
-            disabled={publishing}
+            disabled={publishing || checkingSlug}
             onClick={handlePublish}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-500 disabled:opacity-40"
           >
