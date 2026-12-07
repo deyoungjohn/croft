@@ -1,4 +1,4 @@
-import { PageType, StudioPage, WidgetKind } from "./types";
+import { PageType, StudioPage, WidgetKind, WidgetSlot } from "./types";
 import { nextSlotId } from "./croftfile";
 import pageWidgetsData from "./page-widgets.json";
 
@@ -247,4 +247,95 @@ export function createStarterPage(
         ],
       };
   }
+}
+
+
+/**
+ * Conventional reading & conversion order for widgets per page type.
+ * Hero and Intro/Bio lead, followed by core page-type interactive/content blocks,
+ * and closing with FAQ, Links, or Guestbook.
+ */
+export const CONVENTIONAL_WIDGET_ORDER: Record<PageType, WidgetKind[]> = {
+  community: [
+    "hero",
+    "bio",
+    "callout",
+    "feed",
+    "poll",
+    "roadmap",
+    "tipjar",
+    "faq",
+    "links",
+  ],
+  event: [
+    "hero",
+    "bio",
+    "callout",
+    "rsvp",
+    "schedule",
+    "feed",
+    "poll",
+    "faq",
+    "links",
+    "guestbook",
+  ],
+  project: [
+    "hero",
+    "bio",
+    "callout",
+    "services",
+    "showcase",
+    "code",
+    "roadmap",
+    "feed",
+    "poll",
+    "donate",
+    "tipjar",
+    "faq",
+    "links",
+  ],
+  campaign: [
+    "hero",
+    "bio",
+    "callout",
+    "tipjar",
+    "roadmap",
+    "feed",
+    "faq",
+    "links",
+    "guestbook",
+  ],
+  portfolio: [
+    "hero",
+    "bio",
+    "callout",
+    "experience",
+    "services",
+    "showcase",
+    "code",
+    "links",
+    "feed",
+    "guestbook",
+    "tipjar",
+    "faq",
+  ],
+};
+
+/**
+ * Deterministically auto-sorts a page's widgets based on the conventional order
+ * for its pageType, preserving relative order among repeatable widgets (callout/code).
+ */
+export function autoSortWidgets(
+  pageType: PageType,
+  slots: WidgetSlot[]
+): WidgetSlot[] {
+  const order = CONVENTIONAL_WIDGET_ORDER[pageType] || CONVENTIONAL_WIDGET_ORDER.community;
+  const rankOf = (kind: WidgetKind): number => {
+    const idx = order.indexOf(kind);
+    return idx >= 0 ? idx : order.length + 1;
+  };
+  return slots
+    .map((slot, index) => ({ slot, index, rank: rankOf(slot.kind) }))
+    .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.index - b.index))
+    .map((entry) => entry.slot);
 }

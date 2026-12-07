@@ -23,6 +23,7 @@ import {
   validateSingleEmoji,
 } from "@/lib/croftfile";
 import {
+  autoSortWidgets,
   createStarterPage,
   getWidgetMeta,
   getWidgetsForPageType,
@@ -40,6 +41,7 @@ import {
 } from "@/components/motion/sortable-stack";
 import WidgetForm from "./WidgetForm";
 import {
+  ArrowUpDown,
   Check,
   ChevronRight,
   Plus,
@@ -83,6 +85,7 @@ export default function VisualBuilder({
   const [customEmojiRaw, setCustomEmojiRaw] = useState<string>("");
   const [customEmojiError, setCustomEmojiError] = useState<string>("");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [sortStatus, setSortStatus] = useState<"" | "sorted" | "already">("");
 
   useEffect(() => {
     if (focusSlotId) {
@@ -529,14 +532,40 @@ export default function VisualBuilder({
               Drag handles or use arrow keys to reorder · click any block to edit
             </p>
           </div>
-          <button
-            type="button"
-            disabled={page.slots.length >= MAX_SLOTS}
-            onClick={openWidgetModal}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
-          >
-            <Plus className="h-3.5 w-3.5" /> Add Widget
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={page.slots.length < 2}
+              onClick={() => {
+                const sorted = autoSortWidgets(page.type, page.slots);
+                const changed = sorted.some((sl, idx) => sl.id !== page.slots[idx]?.id);
+                if (changed) {
+                  patch({ slots: sorted });
+                  setSortStatus("sorted");
+                } else {
+                  setSortStatus("already");
+                }
+                setTimeout(() => setSortStatus(""), 2000);
+              }}
+              title="Arrange widgets in the conventional order for this page type"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50 hover:text-white disabled:opacity-40"
+            >
+              <ArrowUpDown className="h-3.5 w-3.5 text-emerald-400" />
+              {sortStatus === "sorted"
+                ? "Auto-sorted!"
+                : sortStatus === "already"
+                ? "Already sorted"
+                : "Auto-sort"}
+            </button>
+            <button
+              type="button"
+              disabled={page.slots.length >= MAX_SLOTS}
+              onClick={openWidgetModal}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Widget
+            </button>
+          </div>
         </div>
 
         {/* Reserved zero-shift error line for section-level widget errors */}
