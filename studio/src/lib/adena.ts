@@ -1,6 +1,17 @@
 import { NetworkId } from "./types";
 
-export const CROFT_REALM_PATH = "gno.land/r/nym-croft001/croft/v0";
+export const CROFT_REALM_PATH =
+  process.env.NEXT_PUBLIC_CROFT_REALM_PATH ||
+  "gno.land/r/nym-croft001/croft/v0";
+
+export const DEFAULT_NETWORK: NetworkId =
+  process.env.NEXT_PUBLIC_DEFAULT_NETWORK === "local"
+    ? "local"
+    : process.env.NEXT_PUBLIC_DEFAULT_NETWORK === "onyx"
+    ? "onyx"
+    : process.env.NODE_ENV === "production"
+    ? "onyx"
+    : "local";
 
 export const NETWORKS: Record<
   NetworkId,
@@ -17,8 +28,12 @@ export const NETWORKS: Record<
     id: "onyx",
     label: "Onyx Testnet",
     chainId: "onyx-1",
-    gnowebBase: "https://onyx.testnets.gno.land",
-    rpc: "https://rpc.onyx.testnets.gno.land:443",
+    gnowebBase:
+      process.env.NEXT_PUBLIC_ONYX_GNOWEB ||
+      "https://onyx.testnets.gno.land",
+    rpc:
+      process.env.NEXT_PUBLIC_ONYX_RPC ||
+      "https://rpc.onyx.testnets.gno.land:443",
   },
 };
 
