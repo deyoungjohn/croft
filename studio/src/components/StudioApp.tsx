@@ -43,7 +43,13 @@ const MAX_CANVAS_PCT = 70; // Live Preview minimum width: 30% (100 - 70)
 
 export default function StudioApp() {
   const [mode, setMode] = useState<"visual" | "prompt">("visual");
-  const [network] = useState<NetworkId>(DEFAULT_NETWORK);
+  const [network, setNetwork] = useState<NetworkId>(() => {
+    if (typeof window !== "undefined") {
+      const n = new URLSearchParams(window.location.search).get("network");
+      if (n === "local" || n === "onyx") return n;
+    }
+    return DEFAULT_NETWORK;
+  });
   const [activeType, setActiveType] = useState<PageType>("community");
   const [drafts, setDrafts] = useState<Record<PageType, { page: StudioPage; rawTags: string }>>(() => ({
     community: { page: createStarterPage("community", true), rawTags: "" },
@@ -57,6 +63,12 @@ export default function StudioApp() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
+    const netParam = params.get("network");
+    const activeNet: NetworkId =
+      netParam === "local" || netParam === "onyx" ? netParam : network;
+    if (netParam === "local" || netParam === "onyx") {
+      setNetwork(netParam);
+    }
     const editSlug = (params.get("edit") || "").trim();
     const forkSlug = (params.get("fork") || "").trim();
     const targetSlug = editSlug || forkSlug;
@@ -65,13 +77,37 @@ export default function StudioApp() {
     (async () => {
       try {
         const res = await fetch(
-          `/api/get-page?network=${encodeURIComponent(network)}&slug=${encodeURIComponent(targetSlug)}`,
+          `/api/get-page?network=${encodeURIComponent(activeNet)}&slug=${encodeURIComponent(targetSlug)}`,
           { cache: "no-store" }
         );
-        if (!res.ok || cancelled) return;
-        const data = await res.json();
-        if (!data.found || !data.croftfile || cancelled) return;
+        if (cancelled) return;
+        const data = res.ok ? await res.json() : { found: false };
+        if (!data.found || !data.croftfile) {
+          setActionToast({
+            ok: false,
+            msg:
+              activeNet === "onyx"
+                ? `Could not load "${targetSlug}" from Onyx Testnet (if it is on local gnodev, open http://localhost:4000/?edit=${targetSlug}).`
+                : `Could not load "${targetSlug}" from ${NETWORKS[activeNet].label}.`,
+          });
+          return;
+        }
         const parsed = parseCroftfile(data.croftfile, editSlug ? targetSlug : "");
+        if (forkSlug) {
+          // Strip payout beneficiary overrides when forking so users fork layout, not another creator's wallet.
+          parsed.slots = parsed.slots.map((slot) =>
+            slot.kind === "tipjar" || slot.kind === "donate"
+              ? {
+                  ...slot,
+                  cfg: slot.cfg
+                    .split(";")
+                    .map((p) => p.trim())
+                    .filter((p) => p && !p.toLowerCase().startsWith("beneficiary="))
+                    .join(" ; "),
+                }
+              : slot
+          );
+        }
         setActiveType(parsed.type);
         setDrafts((prev) => ({
           ...prev,
@@ -84,7 +120,12 @@ export default function StudioApp() {
             : `Forked "${targetSlug}" — pick your own slug and click Publish Page.`,
         });
       } catch {
-        // Ignore if chain is unreachable
+        if (!cancelled) {
+          setActionToast({
+            ok: false,
+            msg: `Could not reach ${NETWORKS[activeNet].label} to load "${targetSlug}".`,
+          });
+        }
       }
     })();
     return () => {
