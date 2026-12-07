@@ -496,37 +496,51 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		} else {
 			sb.WriteString("### Tip Jar\n\n")
 		}
-		for i, amt := range parsed.Presets {
-			if i > 0 {
-				sb.WriteByte(' ')
-			}
+		buttons := make([]string, 0, len(parsed.Presets)+1)
+		for _, amt := range parsed.Presets {
 			url := buildTipURL(ctx.Owner, pid, amt)
-			sb.WriteString(`<gno-button href="`)
-			sb.WriteString(url)
+			var btn strings.Builder
+			btn.WriteString(`<gno-button href="`)
+			btn.WriteString(url)
 			if isDonate {
-				sb.WriteString(`" label="`)
-				sb.WriteString(formatGnot(amt))
-				sb.WriteString(` GNOT" variant="`)
+				btn.WriteString(`" label="`)
+				btn.WriteString(formatGnot(amt))
+				btn.WriteString(` GNOT" variant="`)
 			} else {
-				sb.WriteString(`" label="⚡ Tip `)
-				sb.WriteString(formatGnot(amt))
-				sb.WriteString(` GNOT" variant="`)
+				btn.WriteString(`" label="⚡ Tip `)
+				btn.WriteString(formatGnot(amt))
+				btn.WriteString(` GNOT" variant="`)
 			}
-			sb.WriteString(btnVariant)
-			sb.WriteString(`" />`)
+			btn.WriteString(btnVariant)
+			btn.WriteString(`" />`)
+			buttons = append(buttons, btn.String())
 		}
 		privURL := txlink.Realm(realmPath).NewLink("TipPrivate").
 			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
 			SetSend("1000000ugnot").
 			URL()
-		sb.WriteString(` <gno-button href="`)
-		sb.WriteString(privURL)
+		privLabel := "🕵️ Tip Privately"
 		if isDonate {
-			sb.WriteString(`" label="🕵️ Donate privately" variant="outline" />`)
-		} else {
-			sb.WriteString(`" label="🕵️ Tip Privately" variant="outline" />`)
+			privLabel = "🕵️ Donate privately"
 		}
-		sb.WriteString("\n\n")
+		buttons = append(buttons, `<gno-button href="`+privURL+`" label="`+privLabel+`" variant="outline" />`)
+
+		// Stack buttons vertically across strictly 2 columns (never exceeding 2 columns).
+		var col1, col2 []string
+		for i, b := range buttons {
+			if i%2 == 0 {
+				col1 = append(col1, b)
+			} else {
+				col2 = append(col2, b)
+			}
+		}
+		sb.WriteString("<gno-columns>\n\n")
+		sb.WriteString(strings.Join(col1, "\n\n"))
+		if len(col2) > 0 {
+			sb.WriteString("\n\n<gno-columns-sep />\n\n")
+			sb.WriteString(strings.Join(col2, "\n\n"))
+		}
+		sb.WriteString("\n\n</gno-columns>\n\n")
 	}
 
 	if j == nil || j.count == 0 {

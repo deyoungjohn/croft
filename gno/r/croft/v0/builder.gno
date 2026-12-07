@@ -175,124 +175,45 @@ func writeAddWidgetButtons(b *strings.Builder, prefillHandle string) {
 func renderEdit(handle string) string {
 	page := getPage(handle)
 	if page == nil {
-		return "# Page not found\n\nNo Croft page exists at `" + croftkit.SanitizeInline(handle) + "`.\n\n[Build yours](" + relativeRealmPath + ":build)"
+		return "# Page not found\n\nNo Croft page exists at `" + croftkit.SanitizeInline(handle) + "`.\n\n" + gnoButton(studioURL, "🚀 Open Croft Studio", "info")
 	}
 
+	editURL := studioURL + "?edit=" + page.Handle
 	var b strings.Builder
 	b.WriteString("# 🛠️ Edit: ")
 	b.WriteString(croftkit.SanitizeInline(page.Handle))
 	b.WriteString("\n\n")
-	b.WriteString("_Owner: `" + page.Owner.String() + "` · Every button on this page is prefilled for `" + croftkit.SanitizeInline(page.Handle) + "`._\n\n")
-	b.WriteString("> [!TIP]\n> **Editing this page:** Click **✏️ Edit** next to any widget below to customize its text in place, or click any **+ Widget** button under *Add a widget* to append a new block directly to `" + croftkit.SanitizeInline(page.Handle) + "`.\n\n")
+	b.WriteString("Editing Croft pages happens in **Croft Studio** (Visual Drag & Drop + Live Preview) or via an **AI agent powered by `gnomcp`**.\n\n")
 
-	// Title, theme & visual style controls
-	b.WriteString("## Title, theme & style\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("SetTitleFor").AddArgs("handle", page.Handle).URL(), "Set title", "outline"))
-	for _, theme := range croftkit.AllThemes() {
-		u := txlink.NewLink("SetThemeFor").AddArgs("handle", page.Handle, "theme", theme).URL()
-		b.WriteByte(' ')
-		b.WriteString(gnoButton(u, croftkit.ThemeLabel(theme), "outline"))
-	}
-	b.WriteString("\n\n**Buttons & card density:** ")
-	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "filled", "cardStyle", "").URL(), "Buttons: Filled", "info"))
+	b.WriteString("<gno-frame>\n\n")
+	b.WriteString("### Open in Croft Studio\n\n")
+	b.WriteString("Your current on-chain Croftfile for `" + croftkit.SanitizeInline(page.Handle) + "` loads automatically in Croft Studio. Reorder widgets, customize colors or emojis, and publish your update in one signature.\n\n")
+	b.WriteString(gnoButton(editURL, "🚀 Edit in Croft Studio", "info"))
 	b.WriteByte(' ')
-	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "outline", "cardStyle", "").URL(), "Buttons: Outline", "outline"))
+	b.WriteString(gnoButton(relativeRealmPath+":"+page.Handle, "← View page", "outline"))
 	b.WriteByte(' ')
-	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "", "cardStyle", "cards").URL(), "Layout: Framed Cards", "outline"))
+	b.WriteString(gnoButton(relativeRealmPath+":source:"+page.Handle, "View Croftfile", "outline"))
+	b.WriteString("\n\n</gno-frame>\n\n")
+
+	b.WriteString("> [!TIP]\n")
+	b.WriteString("> **Using an AI agent with `gnomcp`?** Call `PublishCroftfile(\"" + croftkit.SanitizeInline(page.Handle) + "\", src)` on `gno.land/r/nym-croft001/croft/v0` to update this page in place.\n\n")
+
+	b.WriteString("## Ownership & visibility\n\n")
+	b.WriteString("_Owner: `" + page.Owner.String() + "`_\n\n")
+	b.WriteString(gnoButton(txlink.NewLink("AddEditor").AddArgs("handle", page.Handle).URL(), "+ Add co-editor", "outline"))
 	b.WriteByte(' ')
-	b.WriteString(gnoButton(txlink.NewLink("SetStyleFor").AddArgs("handle", page.Handle, "buttonStyle", "", "cardStyle", "compact").URL(), "Layout: Compact", "outline"))
+	b.WriteString(gnoButton(txlink.NewLink("OfferTransfer").AddArgs("handle", page.Handle).URL(), "Offer ownership transfer", "outline"))
 	b.WriteByte(' ')
 	if page.Hidden {
 		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "false").URL(), "Republish page", "info"))
 	} else {
 		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "true").URL(), "Unpublish page", "caution outline"))
 	}
-	b.WriteString("\n\n")
-
-	// Images & Avatar controls
-	b.WriteString("## Images & avatar\n\n")
-	b.WriteString("Set a custom `https://` cover banner or avatar URL, or pick one of the built-in avatar presets:\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("SetPageImagesFor").AddArgs("handle", page.Handle).URL(), "Set cover & custom avatar URL", "info"))
-	b.WriteString("\n\n")
-	for i, id := range croftkit.AvatarPresets() {
-		if i > 0 {
-			b.WriteByte(' ')
-		}
-		lbl := croftkit.AvatarLabel(id)
-		u := txlink.NewLink("SetPageImagesFor").AddArgs("handle", page.Handle, "avatar", strings.ToLower(lbl), "coverImgURL", "").URL()
-		b.WriteString(gnoButton(u, lbl, "outline"))
-	}
-	b.WriteString("\n\n")
-
-	// Slot list with Edit, reorder & remove buttons
-	b.WriteString("## Widget slots (" + strconv.Itoa(len(page.Slots)) + "/" + strconv.Itoa(croftkit.MaxSlots) + ")\n\n")
-	if len(page.Slots) == 0 {
-		b.WriteString("_No widgets yet — add your first widget below!_\n\n")
-	} else {
-		for i, slot := range page.Slots {
-			idxStr := strconv.Itoa(i)
-			b.WriteString("**" + strconv.Itoa(i+1) + ". `" + croftkit.SanitizeInline(slot.Kind) + "`**")
-			if slot.Cfg != "" {
-				b.WriteString(" — `" + croftkit.SanitizeInline(croftkit.EnforceBudget(slot.Cfg, 60)) + "`")
-			}
-			b.WriteString(" ")
-			if i > 0 {
-				upURL := txlink.NewLink("MoveSlotFor").AddArgs("handle", page.Handle, "index", idxStr, "dir", "-1").URL()
-				b.WriteString(gnoButton(upURL, "↑", "outline"))
-				b.WriteByte(' ')
-			}
-			if i < len(page.Slots)-1 {
-				dnURL := txlink.NewLink("MoveSlotFor").AddArgs("handle", page.Handle, "index", idxStr, "dir", "1").URL()
-				b.WriteString(gnoButton(dnURL, "↓", "outline"))
-				b.WriteByte(' ')
-			}
-			edURL := txlink.NewLink("EditSlotFor").AddArgs("handle", page.Handle, "index", idxStr).URL()
-			b.WriteString(gnoButton(edURL, "✏️ Edit", "outline"))
-			b.WriteByte(' ')
-			rmURL := txlink.NewLink("RemoveSlotFor").AddArgs("handle", page.Handle, "index", idxStr).URL()
-			b.WriteString(gnoButton(rmURL, "Remove", "caution outline"))
-			b.WriteByte('\n')
-		}
-		b.WriteByte('\n')
-	}
-
-	b.WriteString("## Add a widget to `" + croftkit.SanitizeInline(page.Handle) + "`\n\n")
-	writeWidgetTips(&b)
-	writeAddWidgetButtons(&b, page.Handle)
-	b.WriteString("\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("AddSlotFor").AddArgs("handle", page.Handle).URL(), "+ Add custom/3rd-party slot", "info"))
-	b.WriteByte(' ')
-	b.WriteString(gnoButton(txlink.NewLink("ApplyCroftfileFor").AddArgs("handle", page.Handle).URL(), "Apply Croftfile", "outline"))
-	b.WriteString("\n\n")
-
-	// Editors & Ownership Transfer (owner-only)
-	b.WriteString("## Editors & ownership\n\n")
-	if page.Editors.Size() == 0 {
-		b.WriteString("_No co-editors._\n\n")
-	} else {
-		b.WriteString("**Editors:**\n")
-		page.Editors.Iterate("", "", func(key string, _ any) bool {
-			b.WriteString("- `" + key + "` ")
-			rmEd := txlink.NewLink("RemoveEditor").AddArgs("handle", page.Handle, "editor", key).URL()
-			b.WriteString(gnoButton(rmEd, "Revoke", "caution outline"))
-			b.WriteByte('\n')
-			return false
-		})
-		b.WriteByte('\n')
-	}
-	b.WriteString(gnoButton(txlink.NewLink("AddEditor").AddArgs("handle", page.Handle).URL(), "+ Add editor", "outline"))
-	b.WriteByte(' ')
-	b.WriteString(gnoButton(txlink.NewLink("OfferTransfer").AddArgs("handle", page.Handle).URL(), "Offer ownership transfer", "outline"))
-	if page.PendingOwner != "" {
-		b.WriteString("\n\n_Pending transfer to `" + page.PendingOwner.String() + "`._ ")
-		b.WriteString(gnoButton(txlink.NewLink("AcceptTransfer").AddArgs("handle", page.Handle).URL(), "Accept transfer", "info"))
-	}
 	b.WriteString("\n\n---\n")
 	b.WriteString("[View page](" + relativeRealmPath + ":" + page.Handle + ") · [Croftfile](" + relativeRealmPath + ":source:" + page.Handle + ") · [Widget catalog](" + relativeRealmPath + ":catalog)\n")
 	return b.String()
 }
 
-// renderCatalog renders all active widget kinds, their trust tiers, budgets, and source paths.
 func renderCatalog() string {
 	var b strings.Builder
 	b.WriteString("# " + inlineCroftIcon() + " Croft Widget Catalog\n\n")

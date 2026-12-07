@@ -71,8 +71,11 @@ widget: links | GitHub=https://github.com/alice ; Blog=https://alice.dev
 		t.Errorf("unexpected Croftfile export:\n%s", exported)
 	}
 	srcOut := Render("source:" + handle)
-	if !strings.Contains(srcOut, "Fork this page") || !strings.Contains(srcOut, "ApplyCroftfile") {
-		t.Errorf("source route missing fork button:\n%s", srcOut)
+	if !strings.Contains(srcOut, "Fork this page") || !strings.Contains(srcOut, "ApplyCroftfile") || !strings.Contains(srcOut, "Fork in Croft Studio") {
+		t.Errorf("source route missing fork buttons:\n%s", srcOut)
+	}
+	if strings.Contains(srcOut, "title%3A+") || strings.Contains(srcOut, "tags%3A+") {
+		t.Errorf("source route fork URL contains '+' instead of '%%20':\n%s", srcOut)
 	}
 }
 
@@ -270,7 +273,7 @@ func TestM3RoutesAndAdminGates(cur realm, t *testing.T) {
 
 	// :edit:<handle> route has MoveSlot and RemoveSlot controls
 	editOut := Render("edit:" + h)
-	for _, want := range []string{"Edit: " + h, "MoveSlot", "RemoveSlot", "Unpublish page"} {
+	for _, want := range []string{"Croft Studio", studioURL + "?edit=" + h, "PublishCroftfile", "AddEditor"} {
 		if !strings.Contains(editOut, want) {
 			t.Errorf("edit route missing %q:\n%s", want, editOut)
 		}

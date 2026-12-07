@@ -7,6 +7,7 @@ import { createStarterPage } from "@/lib/templates";
 import {
   compileCroftfile,
   hasFieldErrors,
+  parseCroftfile,
   validateStudioFields,
 } from "@/lib/croftfile";
 import {
@@ -20,13 +21,6 @@ import {
   publishViaAdena,
 } from "@/lib/adena";
 import { cn } from "@/lib/utils";
-import {
-  MorphSelect,
-  MorphSelectContent,
-  MorphSelectItem,
-  MorphSelectTrigger,
-  MorphSelectValue,
-} from "@/components/motion/select-morph";
 import VisualBuilder from "./VisualBuilder";
 import PromptBuilder from "./PromptBuilder";
 import LivePreview from "./LivePreview";
@@ -49,7 +43,7 @@ const MAX_CANVAS_PCT = 70; // Live Preview minimum width: 30% (100 - 70)
 
 export default function StudioApp() {
   const [mode, setMode] = useState<"visual" | "prompt">("visual");
-  const [network, setNetwork] = useState<NetworkId>(DEFAULT_NETWORK);
+  const [network] = useState<NetworkId>(DEFAULT_NETWORK);
   const [activeType, setActiveType] = useState<PageType>("community");
   const [drafts, setDrafts] = useState<Record<PageType, { page: StudioPage; rawTags: string }>>(() => ({
     community: { page: createStarterPage("community", true), rawTags: "" },
@@ -58,6 +52,45 @@ export default function StudioApp() {
     campaign: { page: createStarterPage("campaign", true), rawTags: "" },
     portfolio: { page: createStarterPage("portfolio", true), rawTags: "" },
   }));
+
+  // Auto-load on-chain page when opened with ?edit=<slug> or ?fork=<slug>
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const editSlug = (params.get("edit") || "").trim();
+    const forkSlug = (params.get("fork") || "").trim();
+    const targetSlug = editSlug || forkSlug;
+    if (!targetSlug) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/get-page?network=${encodeURIComponent(network)}&slug=${encodeURIComponent(targetSlug)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (!data.found || !data.croftfile || cancelled) return;
+        const parsed = parseCroftfile(data.croftfile, editSlug ? targetSlug : "");
+        setActiveType(parsed.type);
+        setDrafts((prev) => ({
+          ...prev,
+          [parsed.type]: { page: parsed, rawTags: parsed.tags.join(", ") },
+        }));
+        setActionToast({
+          ok: true,
+          msg: editSlug
+            ? `Loaded "${targetSlug}" for editing — click Publish Page to update on-chain.`
+            : `Forked "${targetSlug}" — pick your own slug and click Publish Page.`,
+        });
+      } catch {
+        // Ignore if chain is unreachable
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [network]);
 
   const page = drafts[activeType].page;
   const rawTags = drafts[activeType].rawTags;
@@ -360,20 +393,16 @@ export default function StudioApp() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Network Switcher using BeUI MorphSelect */}
-            <MorphSelect
-              value={network}
-              onValueChange={(v) => setNetwork(v as NetworkId)}
-              className="w-52"
+            {/* Direct link back to the Croft realm on active network */}
+            <a
+              href={`${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v0`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50 hover:text-white"
             >
-              <MorphSelectTrigger className="h-9 rounded-lg border-zinc-800 bg-zinc-900 px-3 text-xs">
-                <MorphSelectValue placeholder="Network" />
-              </MorphSelectTrigger>
-              <MorphSelectContent>
-                <MorphSelectItem value="local">Local gnodev (:8888)</MorphSelectItem>
-                <MorphSelectItem value="onyx">Onyx Testnet (onyx-1)</MorphSelectItem>
-              </MorphSelectContent>
-            </MorphSelect>
+              <ExternalLink className="h-3.5 w-3.5 text-emerald-400" />
+              Croft Realm ({network === "onyx" ? "Onyx" : "Local"})
+            </a>
 
             {/* View Croftfile */}
             <button
@@ -416,7 +445,7 @@ export default function StudioApp() {
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
             >
               <Rocket className="h-3.5 w-3.5" />
-              {publishing ? "Signing in Adena…" : "Publish Page (1 tx)"}
+              {publishing ? "Signing in Adena…" : "Publish Page"}
             </button>
           </div>
         </div>

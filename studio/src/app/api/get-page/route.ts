@@ -1,0 +1,68 @@
+import { NextRequest, NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+
+const RPC_URLS: Record<string, string> = {
+  local: "http://127.0.0.1:26657",
+  onyx:
+    process.env.NEXT_PUBLIC_ONYX_RPC ||
+    "https://rpc.onyx.testnets.gno.land:443",
+};
+
+const REALM_PATH =
+  process.env.NEXT_PUBLIC_CROFT_REALM_PATH ||
+  "gno.land/r/nym-croft001/croft/v0";
+
+function escapeGnoString(s: string): string {
+  return s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+function unescapeGnoQuotedString(raw: string): string {
+  // qeval returns: ("escaped string content" string)
+  const m = raw.match(/^\("([\s\S]*)"\s+string\)\s*$/);
+  if (!m) return "";
+  try {
+    return JSON.parse(`"${m[1]}"`);
+  } catch {
+    return m[1].replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+  }
+}
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const network = searchParams.get("network") === "onyx" ? "onyx" : "local";
+  const slug = (searchParams.get("slug") || "").trim();
+
+  if (!slug || slug.length > 80) {
+    return NextResponse.json({ found: false, croftfile: "" });
+  }
+
+  const rpcUrl = RPC_URLS[network];
+  try {
+    const payload = `${REALM_PATH}.Croftfile("${escapeGnoString(slug)}")`;
+    const hexData = "0x" + Buffer.from(payload, "utf8").toString("hex");
+    const res = await fetch(rpcUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: "croft-get-page",
+        method: "abci_query",
+        params: { path: "vm/qeval", data: hexData },
+      }),
+      cache: "no-store",
+    });
+    if (!res.ok) return NextResponse.json({ found: false, croftfile: "" });
+    const json = await res.json();
+    const valB64 = json?.result?.response?.ResponseBase?.Data;
+    if (!valB64) return NextResponse.json({ found: false, croftfile: "" });
+    const decoded = Buffer.from(valB64, "base64").toString("utf8");
+    const croftfile = unescapeGnoQuotedString(decoded);
+    if (!croftfile.trim()) {
+      return NextResponse.json({ found: false, croftfile: "" });
+    }
+    return NextResponse.json({ found: true, croftfile });
+  } catch {
+    return NextResponse.json({ found: false, croftfile: "" });
+  }
+}
