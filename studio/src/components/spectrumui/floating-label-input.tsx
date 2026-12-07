@@ -53,7 +53,7 @@ function FieldTooltip({ text }: { text: string }) {
       </button>
       <div
         role="tooltip"
-        className="pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-56 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-[11px] font-normal leading-snug text-zinc-200 opacity-0 shadow-xl transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100"
+        className="pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-[11px] font-normal leading-snug text-zinc-200 opacity-0 shadow-xl transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100"
       >
         {text}
       </div>
@@ -219,7 +219,7 @@ const FloatingLabelTextarea = React.forwardRef<HTMLTextAreaElement, TextareaProp
               </button>
               <div
                 role="tooltip"
-                className="pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-56 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-[11px] font-normal leading-snug text-zinc-200 opacity-0 shadow-xl transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100"
+                className="pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-[11px] font-normal leading-snug text-zinc-200 opacity-0 shadow-xl transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100"
               >
                 {tooltip}
               </div>

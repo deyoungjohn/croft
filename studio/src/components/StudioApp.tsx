@@ -30,6 +30,7 @@ import {
   Code2,
   Copy,
   ExternalLink,
+  Eye,
   GripVertical,
   Layers,
   Rocket,
@@ -190,6 +191,20 @@ export default function StudioApp() {
     msg: string;
     url?: string;
   } | null>(null);
+
+  const switchMode = useCallback((next: "visual" | "prompt") => {
+    setMode(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  // Auto-dismiss transient toasts (keep publish success toasts with a live URL visible)
+  useEffect(() => {
+    if (!actionToast || actionToast.url) return;
+    const t = setTimeout(() => setActionToast(null), 6000);
+    return () => clearTimeout(t);
+  }, [actionToast]);
   const [copiedCf, setCopiedCf] = useState(false);
 
   // Resizable desktop split state (default 50/50, clamped 50%–70% for canvas / 30%–50% for preview)
@@ -410,39 +425,39 @@ export default function StudioApp() {
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans font-[450] text-foreground">
       {/* Bold Top Studio Bar */}
-      <header className="border-b border-zinc-800 bg-zinc-950 px-6 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <header className="border-b border-zinc-800 bg-zinc-950 px-4 py-3 sm:px-6 sm:py-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-3">
               <img
                 src={CROFT_ICON_URL}
                 alt="Croft"
-                className="h-12 w-12 shrink-0 rounded-xl shadow-sm ring-1 ring-emerald-500/25"
+                className="h-10 w-10 shrink-0 rounded-xl shadow-sm ring-1 ring-emerald-500/25 sm:h-12 sm:w-12"
               />
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-2xl font-extrabold tracking-tight text-white">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                   Croft Studio
                 </span>
-                <span className="rounded-md border border-emerald-500/25 bg-emerald-950/40 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                <span className="max-w-full truncate rounded-md border border-emerald-500/25 bg-emerald-950/40 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 sm:text-[11px]">
                   gno.land/r/nym-croft001/croft/v0
                 </span>
               </div>
             </div>
-            <div className="text-xs font-medium tracking-wide text-zinc-400">
+            <div className="text-[11px] font-medium tracking-wide text-zinc-400 sm:text-xs">
               Visual Drag &amp; Drop + AI Prompt → 1-Tx On-Chain gnoweb Publish
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
             {/* Direct link back to the Croft realm on active network */}
             <a
               href={`${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v0`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50 hover:text-white"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50 hover:text-white"
             >
-              <ExternalLink className="h-3.5 w-3.5 text-emerald-400" />
-              Croft Realm ({network === "onyx" ? "Onyx" : "Local"})
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <span className="truncate">Croft Realm ({network === "onyx" ? "Onyx" : "Local"})</span>
             </a>
 
             {/* View Croftfile */}
@@ -450,14 +465,14 @@ export default function StudioApp() {
               type="button"
               onClick={() => setShowCroftfile(true)}
               className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-lg border bg-zinc-900 px-3 text-xs font-semibold transition",
+                "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border bg-zinc-900 px-3 text-xs font-semibold transition",
                 fieldErrors.totalBytes
                   ? "border-red-500/70 text-red-300 hover:border-red-400"
                   : "border-zinc-800 text-zinc-300 hover:border-emerald-500/50 hover:text-white"
               )}
             >
-              <Code2 className="h-3.5 w-3.5" />
-              Croftfile
+              <Code2 className="h-3.5 w-3.5 shrink-0" />
+              <span>Croftfile</span>
               <span
                 className={cn(
                   "text-[10px] font-normal",
@@ -472,10 +487,12 @@ export default function StudioApp() {
             <button
               type="button"
               onClick={handleConnect}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50"
             >
-              <Wallet className="h-3.5 w-3.5 text-emerald-400" />
-              {walletAddr ? `${walletAddr.slice(0, 8)}…${walletAddr.slice(-4)}` : "Connect Adena"}
+              <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <span className="truncate">
+                {walletAddr ? `${walletAddr.slice(0, 8)}…${walletAddr.slice(-4)}` : "Connect Adena"}
+              </span>
             </button>
 
             {/* 1-Click Publish */}
@@ -483,10 +500,10 @@ export default function StudioApp() {
               type="button"
               disabled={publishing || checkingSlug}
               onClick={handlePublish}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
             >
-              <Rocket className="h-3.5 w-3.5" />
-              {publishing ? "Signing in Adena…" : "Publish Page"}
+              <Rocket className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{publishing ? "Signing…" : "Publish Page"}</span>
             </button>
           </div>
         </div>
@@ -499,6 +516,7 @@ export default function StudioApp() {
       >
         {/* Left Pane: Builder Canvas */}
         <div
+          id="studio-canvas"
           style={isDesktop ? { width: `${canvasPct}%` } : undefined}
           className="flex min-w-0 flex-1 flex-col lg:flex-none"
         >
@@ -513,7 +531,7 @@ export default function StudioApp() {
                 type="button"
                 role="tab"
                 aria-selected={mode === "visual"}
-                onClick={() => setMode("visual")}
+                onClick={() => switchMode("visual")}
                 className={cn(
                   "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
                   mode === "visual" ? "text-white" : "text-zinc-400 hover:text-zinc-200"
@@ -533,7 +551,7 @@ export default function StudioApp() {
                 type="button"
                 role="tab"
                 aria-selected={mode === "prompt"}
-                onClick={() => setMode("prompt")}
+                onClick={() => switchMode("prompt")}
                 className={cn(
                   "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
                   mode === "prompt" ? "text-white" : "text-zinc-400 hover:text-zinc-200"
@@ -577,7 +595,7 @@ export default function StudioApp() {
                   <PromptBuilder
                     page={page}
                     onApplyPage={applyPageFromPrompt}
-                    onSwitchToVisual={() => setMode("visual")}
+                    onSwitchToVisual={() => switchMode("visual")}
                   />
                 )}
               </motion.div>
@@ -632,11 +650,32 @@ export default function StudioApp() {
 
         {/* Right Pane: Shared Live gnoweb Preview */}
         <div
+          id="studio-preview"
           style={isDesktop ? { width: `${100 - canvasPct}%` } : undefined}
           className="min-w-0 flex-1 border-t border-zinc-800 lg:flex-none lg:border-t-0"
         >
           <LivePreview page={page} walletAddress={walletAddr} />
         </div>
+      </div>
+
+      {/* Mobile-only quick jump between Builder Canvas and Live Preview */}
+      <div className="fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-950/90 p-1 shadow-xl backdrop-blur-md lg:hidden">
+        <button
+          type="button"
+          onClick={() => document.getElementById("studio-canvas")?.scrollIntoView({ behavior: "smooth" })}
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-800 hover:text-white"
+        >
+          <Layers className="h-3.5 w-3.5 text-emerald-400" />
+          Builder
+        </button>
+        <button
+          type="button"
+          onClick={() => document.getElementById("studio-preview")?.scrollIntoView({ behavior: "smooth" })}
+          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600/20 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-600/30"
+        >
+          <Eye className="h-3.5 w-3.5 text-emerald-400" />
+          Preview
+        </button>
       </div>
 
       {/* Zero-layout-shift floating toast for wallet / publish button outcomes */}
@@ -650,7 +689,7 @@ export default function StudioApp() {
             role="status"
             aria-live="polite"
             className={cn(
-              "fixed bottom-4 right-4 z-50 flex max-w-md items-center gap-3 rounded-xl border px-4 py-3 text-xs shadow-2xl backdrop-blur-md",
+              "fixed bottom-16 inset-x-3 z-50 flex items-center gap-3 rounded-xl border px-4 py-3 text-xs shadow-2xl backdrop-blur-md sm:inset-x-auto sm:bottom-4 sm:right-4 sm:max-w-md",
               actionToast.ok
                 ? "border-emerald-500/40 bg-zinc-950/95 text-emerald-200"
                 : "border-red-500/40 bg-zinc-950/95 text-red-200"

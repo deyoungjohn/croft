@@ -391,6 +391,7 @@ export default function VisualBuilder({
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-normal text-zinc-400">Color:</span>
             <PalettePicker
+              title="Page Color"
               value={page.accent}
               onValueChange={(accent) => patch({ accent })}
             />
@@ -400,6 +401,7 @@ export default function VisualBuilder({
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-normal text-zinc-400">Links:</span>
             <PalettePicker
+              title="Link Color"
               value={page.linkColor || page.accent}
               onValueChange={(linkColor) =>
                 patch({ linkColor: linkColor === (page.accent || "blue") ? undefined : linkColor })
@@ -852,7 +854,7 @@ export default function VisualBuilder({
                     <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                       {group.category}
                     </div>
-                    <div className="grid grid-cols-6 gap-2 sm:grid-cols-7">
+                    <div className="grid grid-cols-5 gap-2 sm:grid-cols-7">
                       {group.emojis.map(({ emoji, name }) => {
                         const selected = draftEmoji === emoji;
                         return (
