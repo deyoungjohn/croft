@@ -272,13 +272,13 @@ export default function LivePreview({ page, walletAddress }: Props) {
         return (
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">{isDonate ? "Donate" : "Tip Jar"}</h3>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {amounts.map((a, i) => (
-                <span key={i} style={btnPrimaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>
+                <span key={i} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnPrimary}`}>
                   {isDonate ? `${a} GNOT ⚡` : `⚡ Tip ${a} GNOT ⚡`}
                 </span>
               ))}
-              <span className={`rounded px-2.5 py-1 text-xs font-semibold ${btnOutline}`}>
+              <span className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnOutline}`}>
                 {isDonate ? "🕵️ Donate privately ⚡" : "🕵️ Tip Privately ⚡"}
               </span>
             </div>

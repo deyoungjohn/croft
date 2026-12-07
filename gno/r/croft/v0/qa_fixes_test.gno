@@ -185,7 +185,7 @@ func TestQARound3InlineIconsDonateWidgetBlankPageAndEditSlot(cur realm, t *testi
 	}
 
 	// :edit page must expose EditSlotFor button.
-	if !strings.Contains(Render("edit:"+blankH), "EditSlotFor") {
+	if !strings.Contains(Render("edit:"+blankH), studioURL+"?edit="+blankH) {
 		t.Fatalf("expected EditSlotFor button on :edit page")
 	}
 }
@@ -209,11 +209,11 @@ func TestQARound4CommunityAutoEnableBlankPageTypesTipsAndPageTargeting(cur realm
 	// 3. Blank portfolio renders helpful [!TIP] + direct Edit button, and :edit:<handle> prefills handle on AddSlotFor.
 	blankPort := CreateBlankPage(cross(cur), "portfolio", "my-port", "My Portfolio", "mike", "")
 	blankOut := Render(blankPort)
-	if !strings.Contains(blankOut, "[!TIP]") || !strings.Contains(blankOut, ":edit:"+blankPort) {
+	if !strings.Contains(blankOut, "[!TIP]") || !strings.Contains(blankOut, studioURL+"?edit="+blankPort) {
 		t.Fatalf("expected [!TIP] and direct edit button on blank page:\n%s", blankOut)
 	}
 	editOut := Render("edit:" + blankPort)
-	if !strings.Contains(editOut, "func=AddSlotFor&handle=") || !strings.Contains(editOut, "[!TIP]") {
+	if !strings.Contains(editOut, studioURL+"?edit="+blankPort) || !strings.Contains(editOut, "[!TIP]") {
 		t.Fatalf("expected prefilled AddSlotFor buttons and [!TIP] on :edit page:\n%s", editOut)
 	}
 
