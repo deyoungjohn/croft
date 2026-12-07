@@ -14,6 +14,7 @@ import {
   buildGnowebPageURL,
   buildGnowebTxLink,
   connectAdena,
+  DEFAULT_NETWORK,
   hasAdena,
   NETWORKS,
   publishViaAdena,
@@ -48,7 +49,7 @@ const MAX_CANVAS_PCT = 70; // Live Preview minimum width: 30% (100 - 70)
 
 export default function StudioApp() {
   const [mode, setMode] = useState<"visual" | "prompt">("visual");
-  const [network, setNetwork] = useState<NetworkId>("local");
+  const [network, setNetwork] = useState<NetworkId>(DEFAULT_NETWORK);
   const [activeType, setActiveType] = useState<PageType>("community");
   const [drafts, setDrafts] = useState<Record<PageType, { page: StudioPage; rawTags: string }>>(() => ({
     community: { page: createStarterPage("community", true), rawTags: "" },

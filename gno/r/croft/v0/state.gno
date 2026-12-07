@@ -13,7 +13,7 @@ import (
 	"gno.land/r/nym-croft001/tipjar/v0"
 )
 
-var studioURL = "http://localhost:4000"
+var studioURL = "https://croft.incepture.dev"
 
 const (
 	realmPath         = "gno.land/r/nym-croft001/croft/v0"

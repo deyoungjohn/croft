@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 const RPC_URLS: Record<string, string> = {
   local: "http://127.0.0.1:26657",
-  onyx: "https://rpc.onyx.testnets.gno.land:443",
+  onyx:
+    process.env.NEXT_PUBLIC_ONYX_RPC ||
+    "https://rpc.onyx.testnets.gno.land:443",
 };
 
-const REALM_PATH = "gno.land/r/nym-croft001/croft/v0";
+const REALM_PATH =
+  process.env.NEXT_PUBLIC_CROFT_REALM_PATH ||
+  "gno.land/r/nym-croft001/croft/v0";
 
 function escapeGnoString(s: string): string {
   return s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
