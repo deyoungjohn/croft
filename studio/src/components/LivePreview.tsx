@@ -416,6 +416,117 @@ export default function LivePreview({ page, walletAddress }: Props) {
         );
       }
 
+      case "services": {
+        const items = cfg
+          .split(";")
+          .map((x) => {
+            const [t, ...rest] = x.split("::");
+            return { title: (t || "").trim(), desc: rest.join("::").trim() };
+          })
+          .filter((x) => x.title || x.desc);
+        return (
+          <div className="space-y-2.5">
+            <h3 className="text-sm font-semibold">
+              {page.type === "project" ? "Highlights" : "Services"}
+            </h3>
+            {items.length === 0 ? (
+              <p className={`text-xs font-normal italic ${muted}`}>Add items to display here.</p>
+            ) : (
+              <div className="space-y-2">
+                {items.map((it, i) => (
+                  <div key={i} className={frameCls}>
+                    <div className="text-sm font-semibold">{it.title}</div>
+                    {it.desc && <p className={`mt-1 text-xs font-normal leading-relaxed ${muted}`}>{it.desc}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      case "showcase": {
+        const items = cfg
+          .split(";")
+          .map((x) => x.trim())
+          .filter(Boolean)
+          .map((entry) => {
+            const [head = "", status = "", desc = ""] = entry.split("|").map((p) => p.trim());
+            const eq = head.indexOf("=");
+            const title = eq >= 0 ? head.slice(0, eq).trim() : head;
+            const url = eq >= 0 ? head.slice(eq + 1).trim() : "";
+            return { title, url, status, desc };
+          })
+          .filter((x) => x.title);
+        return (
+          <div className="space-y-2.5">
+            <h3 className="text-sm font-semibold">
+              {page.type === "portfolio" ? "Selected Works" : "Showcase"}
+            </h3>
+            {items.length === 0 ? (
+              <p className={`text-xs font-normal italic ${muted}`}>Add showcase cards to display here.</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {items.map((it, i) => (
+                  <div key={i} className={frameCls}>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-sm font-semibold" style={{ color: linkHex }}>
+                        {it.title}
+                      </span>
+                      {it.status && (
+                        <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${dark ? "bg-[#1f1f1f] text-zinc-300" : "bg-[#ececec] text-zinc-700"}`}>
+                          {it.status}
+                        </span>
+                      )}
+                    </div>
+                    {it.desc && <p className={`mt-1.5 text-xs font-normal leading-relaxed ${muted}`}>{it.desc}</p>}
+                    {it.url && (
+                      <div className={`mt-1.5 truncate text-[11px] font-normal italic ${muted}`}>
+                        {it.url.replace(/^https?:\/\//, "")}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      case "experience": {
+        const [workRaw = "", awardsRaw = ""] = cfg.split("||");
+        const work = workRaw.split(";").map((x) => x.trim()).filter(Boolean);
+        const awards = awardsRaw.split(";").map((x) => x.trim()).filter(Boolean);
+        return (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Working Experience</h3>
+              {work.length === 0 ? (
+                <p className={`text-xs font-normal italic ${muted}`}>Add work history entries.</p>
+              ) : (
+                <ul className="list-disc space-y-1.5 pl-4 text-xs font-[450] leading-relaxed">
+                  {work.map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Awards &amp; Highlights</h3>
+              {awards.length === 0 ? (
+                <p className={`text-xs font-normal italic ${muted}`}>Optional awards or highlights.</p>
+              ) : (
+                <ul className="list-disc space-y-1.5 pl-4 text-xs font-[450] leading-relaxed">
+                  {awards.map((a, i) => (
+                    <li key={i}>{a}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        );
+      }
+
       default:
         return (
           <div className={frameCls}>
