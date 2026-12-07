@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CROFT_ICON_URL, NetworkId, PageType, StudioPage } from "@/lib/types";
 import { createStarterPage } from "@/lib/templates";
 import {
@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import VisualBuilder from "./VisualBuilder";
 import PromptBuilder from "./PromptBuilder";
 import LivePreview from "./LivePreview";
+import ModalDialog from "@/components/ui/modal-dialog";
 import {
   AlertCircle,
   Check,
@@ -43,6 +44,7 @@ const MIN_CANVAS_PCT = 50; // Canvas minimum width: 50%
 const MAX_CANVAS_PCT = 70; // Live Preview minimum width: 30% (100 - 70)
 
 export default function StudioApp() {
+  const reduceMotion = useReducedMotion() ?? false;
   const [mode, setMode] = useState<"visual" | "prompt">("visual");
   const [network, setNetwork] = useState<NetworkId>(() => {
     if (typeof window !== "undefined") {
@@ -425,13 +427,15 @@ export default function StudioApp() {
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans font-[450] text-foreground">
       {/* Bold Top Studio Bar */}
-      <header className="border-b border-zinc-800 bg-zinc-950 px-4 py-3 sm:px-6 sm:py-4">
+      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-3.5">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-3">
               <img
                 src={CROFT_ICON_URL}
                 alt="Croft"
+                width={48}
+                height={48}
                 className="h-10 w-10 shrink-0 rounded-xl shadow-sm ring-1 ring-emerald-500/25 sm:h-12 sm:w-12"
               />
               <div className="flex flex-wrap items-center gap-2">
@@ -448,7 +452,7 @@ export default function StudioApp() {
             </div>
           </div>
 
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
+          <nav aria-label="Studio actions" className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
             {/* Direct link back to the Croft realm on active network */}
             <a
               href={`${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v0`}
@@ -505,12 +509,12 @@ export default function StudioApp() {
               <Rocket className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{publishing ? "Signing…" : "Publish Page"}</span>
             </button>
-          </div>
+          </nav>
         </div>
       </header>
 
       {/* Main Split-Screen Workspace: Unified Full-Page Scroll + Slidable Divider (Canvas >= 50%, Preview >= 30%) */}
-      <div
+      <main
         ref={splitRef}
         className="flex flex-1 flex-col items-stretch lg:flex-row"
       >
@@ -571,14 +575,12 @@ export default function StudioApp() {
           </div>
 
           <div className="flex-1 p-4 pb-16">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={mode}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              >
+            <motion.div
+              key={mode}
+              initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+            >
                 {mode === "visual" ? (
                   <VisualBuilder
                     page={page}
@@ -598,8 +600,7 @@ export default function StudioApp() {
                     onSwitchToVisual={() => switchMode("visual")}
                   />
                 )}
-              </motion.div>
-            </AnimatePresence>
+            </motion.div>
           </div>
         </div>
 
@@ -649,14 +650,15 @@ export default function StudioApp() {
         </div>
 
         {/* Right Pane: Shared Live gnoweb Preview */}
-        <div
+        <aside
           id="studio-preview"
+          aria-label="Live gnoweb preview"
           style={isDesktop ? { width: `${100 - canvasPct}%` } : undefined}
-          className="min-w-0 flex-1 border-t border-zinc-800 lg:flex-none lg:border-t-0"
+          className="min-w-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:flex-none lg:border-t-0"
         >
           <LivePreview page={page} walletAddress={walletAddr} />
-        </div>
-      </div>
+        </aside>
+      </main>
 
       {/* Mobile-only quick jump between Builder Canvas and Live Preview */}
       <div className="fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-950/90 p-1 shadow-xl backdrop-blur-md lg:hidden">
@@ -723,13 +725,18 @@ export default function StudioApp() {
         )}
       </AnimatePresence>
 
-      {/* Background Croftfile + Fallback Drawer Modal */}
-      {showCroftfile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-2xl border border-zinc-800 bg-zinc-950 p-5 shadow-2xl">
+      {/* Background Croftfile + Fallback Modal (Native <dialog> via showModal) */}
+      <ModalDialog
+        open={showCroftfile}
+        onClose={() => setShowCroftfile(false)}
+        ariaLabelledBy="croftfile-dialog-title"
+        className="max-w-2xl p-5"
+      >
             <div className="mb-2 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-white">Compiled Croftfile ({bytes} / 4096 B)</h3>
+                <h2 id="croftfile-dialog-title" className="text-sm font-bold text-white">
+                  Compiled Croftfile ({bytes} / 4096 B)
+                </h2>
                 <p className="text-xs font-normal text-zinc-400">
                   Generated live in the background — signed in 1 tx via{" "}
                   <code className="font-semibold text-zinc-200">PublishCroftfile</code>.
@@ -737,8 +744,9 @@ export default function StudioApp() {
               </div>
               <button
                 type="button"
+                aria-label="Close Croftfile dialog"
                 onClick={() => setShowCroftfile(false)}
-                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -783,9 +791,7 @@ export default function StudioApp() {
                 {buildGnokeyCommand(network, page.slug || "my-page", croftfile)}
               </pre>
             </div>
-          </div>
-        </div>
-      )}
+      </ModalDialog>
     </div>
   );
 }

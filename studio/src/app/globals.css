@@ -4,26 +4,54 @@
 
 :root,
 .dark {
+  color-scheme: dark;
   --background: 240 10% 3.9%;
   --foreground: 0 0% 96%;
   --card: 240 6% 7%;
   --muted: 240 5% 14%;
   --muted-foreground: 240 5% 60%;
-  --secondary: 199 89% 48%;
+  --secondary: 160 84% 39%;
   --border: 240 5% 17%;
   --input: 240 5% 20%;
-  --ring: 199 89% 48%;
+  --ring: 160 84% 39%;
   --destructive: 0 72% 51%;
 }
 
 @layer base {
+  html {
+    /* WCAG 2.4.11 Focus Not Obscured: offset focus & scroll jumps below sticky header */
+    scroll-padding-top: 6.5rem;
+  }
+
   body {
     font-family: "Inter Variable", "Inter", system-ui, -apple-system, sans-serif;
     font-weight: 450;
+  }
+
+  /* Modern Web Guidance: prevent scroll chaining under native <dialog> without locking body */
+  dialog {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overscroll-behavior: contain;
   }
 }
 
 * {
   scrollbar-width: thin;
   scrollbar-color: #27272a transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
