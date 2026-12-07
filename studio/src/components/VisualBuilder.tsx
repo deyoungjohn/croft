@@ -13,6 +13,7 @@ import {
   WidgetKind,
 } from "@/lib/types";
 import PalettePicker from "@/components/motion/palette-picker";
+import ModalDialog from "@/components/ui/modal-dialog";
 import {
   MAX_SLOTS,
   nextSlotId,
@@ -493,7 +494,7 @@ export default function VisualBuilder({
                     <img
                       src={`${ASSET_BASE}/avatars/${av.file}`}
                       alt={av.label}
-                      className="h-5 w-5 rounded-full object-cover"
+                      width={20} height={20} className="h-5 w-5 rounded-full object-cover"
                     />
                     <span>{av.label}</span>
                   </button>
@@ -655,30 +656,18 @@ export default function VisualBuilder({
       </section>
 
       {/* State-Aware Add Widget Modal */}
-      <AnimatePresence>
-        {showModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={() => setShowModal(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
-            >
+      <ModalDialog
+        open={showModal}
+        onClose={() => setShowModal(false)}
+        ariaLabelledBy="add-widget-dialog-title"
+        className="flex max-w-2xl flex-col"
+      >
               {/* Modal Header */}
               <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
                 <div>
-                  <h3 className="text-base font-bold text-white">
+                  <h2 id="add-widget-dialog-title" className="text-base font-bold text-white">
                     Add Widgets for {currentPageMeta.emoji} {currentPageMeta.label}
-                  </h3>
+                  </h2>
                   <p className="mt-0.5 text-xs font-normal text-zinc-400">
                     Select one or more widgets to add ({remainingSlots} slot{remainingSlots === 1 ? "" : "s"} remaining).
                   </p>
@@ -717,7 +706,7 @@ export default function VisualBuilder({
                               className={cn(
                                 "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition",
                                 alreadyAdded
-                                  ? "cursor-not-allowed border-zinc-800/60 bg-zinc-950/50 text-zinc-500 opacity-45"
+                                  ? "cursor-not-allowed border-zinc-800 bg-zinc-950/90 text-zinc-400 opacity-75"
                                   : checked
                                     ? "border-emerald-500/80 bg-emerald-500/10 text-white"
                                     : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
@@ -726,14 +715,14 @@ export default function VisualBuilder({
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className={cn("text-xs font-semibold", alreadyAdded ? "text-zinc-500" : "text-zinc-100")}>
+                                  <span className={cn("text-xs font-semibold", alreadyAdded ? "text-zinc-300" : "text-zinc-100")}>
                                     {w.label}
                                   </span>
                                   <span className="rounded bg-zinc-950/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
                                     {w.kind}
                                   </span>
                                   {alreadyAdded && (
-                                    <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
+                                    <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
                                       Already added
                                     </span>
                                   )}
@@ -807,33 +796,18 @@ export default function VisualBuilder({
                   </button>
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </ModalDialog>
 
-      {/* Page Emoji Picker Modal (32 curated page-worthy emojis + OK / Cancel) */}
-      <AnimatePresence>
-        {showEmojiModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={() => setShowEmojiModal(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
-            >
+      {/* Page Emoji Picker Modal (32 curated page-worthy emojis + OK / Cancel, native <dialog>) */}
+      <ModalDialog
+        open={showEmojiModal}
+        onClose={() => setShowEmojiModal(false)}
+        ariaLabelledBy="emoji-picker-dialog-title"
+        className="flex max-w-lg flex-col"
+      >
               <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
                 <div>
-                  <h3 className="text-base font-bold text-white">Choose Page Emoji</h3>
+                  <h2 id="emoji-picker-dialog-title" className="text-base font-bold text-white">Choose Page Emoji</h2>
                   <p className="mt-0.5 text-xs font-normal text-zinc-400">
                     Rendered bare alongside your page title — no box or border.
                   </p>
@@ -947,10 +921,7 @@ export default function VisualBuilder({
                   </button>
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </ModalDialog>
     </div>
   );
 }

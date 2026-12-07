@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronDown } from "lucide-react";
 import { AccentColor, getAccentPalette, GNOWEB_ACCENT_PALETTES } from "@/lib/types";
 import { SPRING_LAYOUT, SPRING_PANEL, SPRING_PRESS } from "@/lib/ease";
@@ -29,6 +29,7 @@ export default function PalettePicker({
   const rootRef = useRef<HTMLDivElement>(null);
   const ringId = useId();
   const active = getAccentPalette(value);
+  const reduce = useReducedMotion() ?? false;
 
   const handleToggle = () => {
     setOpen((prev) => {
@@ -95,24 +96,24 @@ export default function PalettePicker({
             initial={{ opacity: 0, scale: 0.94, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: -4 }}
-            transition={SPRING_PANEL}
+            transition={reduce ? { duration: 0 } : SPRING_PANEL}
             style={{
               transformOrigin: align === "right" ? "top right" : "top left",
             }}
             className={cn(
-              "absolute top-full z-50 mt-2 max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-800 bg-zinc-950 p-3 shadow-2xl",
+              "absolute top-full z-50 mt-2 w-max min-w-[264px] max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-700/90 bg-[#09090b] p-3.5 shadow-2xl",
               align === "right" ? "right-0" : "left-0"
             )}
           >
             <div className="mb-2 flex items-center justify-between gap-4">
-              <span className="text-[11px] font-semibold text-zinc-300">
+              <span className="whitespace-nowrap text-[11px] font-semibold text-zinc-200">
                 {title}
               </span>
-              <span className="text-[11px] font-normal text-zinc-500">
+              <span className="whitespace-nowrap text-[11px] font-normal text-zinc-400">
                 {active.label}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
               {GNOWEB_ACCENT_PALETTES.map((pal) => {
                 const selected = pal.id === active.id;
                 return (
