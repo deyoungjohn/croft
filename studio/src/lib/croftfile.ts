@@ -322,6 +322,8 @@ export function compileCroftfile(page: StudioPage): string {
   if (page.cover.trim()) lines.push(`cover: ${page.cover.trim()}`);
   if (page.buttons && page.buttons !== "filled") lines.push(`buttons: ${page.buttons}`);
   if (page.accent && page.accent !== "blue") lines.push(`accent: ${page.accent}`);
+  const effAccent = page.accent || "blue";
+  if (page.linkColor && page.linkColor !== effAccent) lines.push(`link-color: ${page.linkColor}`);
   if (page.cards && page.cards !== "cards") lines.push(`cards: ${page.cards}`);
 
   for (const slot of page.slots) {
@@ -396,6 +398,9 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
         break;
       case "accent":
         if (VALID_ACCENTS.has(val as AccentColor)) page.accent = val as AccentColor;
+        break;
+      case "link-color":
+        if (VALID_ACCENTS.has(val as AccentColor)) page.linkColor = val as AccentColor;
         break;
       case "cards":
         if (val === "cards" || val === "compact") page.cards = val as CardStyle;

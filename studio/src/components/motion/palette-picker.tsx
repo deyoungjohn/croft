@@ -47,7 +47,7 @@ export default function PalettePicker({ value, onValueChange }: Props) {
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-8 items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 focus-visible:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/35"
+        className="inline-flex h-8 items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 focus-visible:border-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/35"
       >
         <span
           className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-white/15"
@@ -98,7 +98,7 @@ export default function PalettePicker({ value, onValueChange }: Props) {
                     title={pal.label}
                     aria-label={pal.label}
                     aria-pressed={selected}
-                    className="relative flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                    className="relative flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   >
                     {selected && (
                       <motion.span

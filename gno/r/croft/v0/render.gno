@@ -225,6 +225,7 @@ func renderPage(handle string) string {
 			Theme:       page.Theme,
 			ButtonStyle: page.ButtonStyle,
 			Accent:      page.Accent,
+			LinkColor:   page.LinkColor,
 			CardStyle:   page.CardStyle,
 			GoalReached: goalReached,
 			AvatarURL:   avURL,

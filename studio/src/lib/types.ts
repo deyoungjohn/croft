@@ -163,6 +163,7 @@ export interface StudioPage {
   cover: string; // optional https:// URL
   buttons: ButtonStyle;
   accent?: AccentColor;
+  linkColor?: AccentColor; // optional override; defaults to page accent
   cards: CardStyle;
   slots: WidgetSlot[];
 }
