@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
   const rpcUrl = RPC_URLS[network];
   try {
     const payload = `${REALM_PATH}.Croftfile("${escapeGnoString(slug)}")`;
-    const hexData = "0x" + Buffer.from(payload, "utf8").toString("hex");
+    const b64Data = Buffer.from(payload, "utf8").toString("base64");
     const res = await fetch(rpcUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
         jsonrpc: "2.0",
         id: "croft-get-page",
         method: "abci_query",
-        params: { path: "vm/qeval", data: hexData },
+        params: { path: "vm/qeval", data: b64Data },
       }),
       cache: "no-store",
     });

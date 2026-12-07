@@ -19,7 +19,7 @@ function escapeGnoString(s: string): string {
 
 async function qeval(rpcUrl: string, expr: string): Promise<string | null> {
   const payload = `${REALM_PATH}.${expr}`;
-  const hexData = "0x" + Buffer.from(payload, "utf8").toString("hex");
+  const b64Data = Buffer.from(payload, "utf8").toString("base64");
   const res = await fetch(rpcUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -29,7 +29,7 @@ async function qeval(rpcUrl: string, expr: string): Promise<string | null> {
       method: "abci_query",
       params: {
         path: "vm/qeval",
-        data: hexData,
+        data: b64Data,
       },
     }),
     cache: "no-store",
