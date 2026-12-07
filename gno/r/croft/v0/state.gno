@@ -43,6 +43,7 @@ type Page struct {
 	CoverURL     string // optional https:// cover banner URL
 	ButtonStyle  string // filled | outline
 	Accent       string // green | blue | amber | coral | purple | neutral
+	LinkColor    string // optional link color override (defaults to Accent)
 	CardStyle    string // cards | compact
 	Slots        []croftkit.Slot
 	Created      int64 // block height

@@ -334,143 +334,184 @@ export default function StudioApp() {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background font-sans font-[450] text-foreground">
-      {/* Top Studio Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-950 px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <img src={CROFT_ICON_URL} alt="Croft" className="h-8 w-8 rounded-lg" />
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold tracking-tight text-white">Croft Studio</span>
-              <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
-                gno.land/r/nym-croft001/croft/v0
-              </span>
+    <div className="flex min-h-screen flex-col bg-background font-sans font-[450] text-foreground">
+      {/* Bold Top Studio Bar */}
+      <header className="border-b border-zinc-800 bg-zinc-950 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-3.5">
+              <img
+                src={CROFT_ICON_URL}
+                alt="Croft"
+                className="h-12 w-12 shrink-0 rounded-xl shadow-sm ring-1 ring-emerald-500/25"
+              />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-2xl font-extrabold tracking-tight text-white">
+                  Croft Studio
+                </span>
+                <span className="rounded-md border border-emerald-500/25 bg-emerald-950/40 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                  gno.land/r/nym-croft001/croft/v0
+                </span>
+              </div>
             </div>
-            <div className="text-[11px] font-normal text-zinc-500">
+            <div className="text-xs font-medium tracking-wide text-zinc-400">
               Visual Drag &amp; Drop + AI Prompt → 1-Tx On-Chain gnoweb Publish
             </div>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Network Switcher using BeUI MorphSelect */}
-          <MorphSelect
-            value={network}
-            onValueChange={(v) => setNetwork(v as NetworkId)}
-            className="w-48"
-          >
-            <MorphSelectTrigger className="h-8 rounded-lg border-zinc-800 bg-zinc-900 px-2.5 text-xs">
-              <MorphSelectValue placeholder="Network" />
-            </MorphSelectTrigger>
-            <MorphSelectContent>
-              <MorphSelectItem value="local">Local gnodev (:8888)</MorphSelectItem>
-              <MorphSelectItem value="onyx">Onyx Testnet (onyx-1)</MorphSelectItem>
-            </MorphSelectContent>
-          </MorphSelect>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Network Switcher using BeUI MorphSelect */}
+            <MorphSelect
+              value={network}
+              onValueChange={(v) => setNetwork(v as NetworkId)}
+              className="w-52"
+            >
+              <MorphSelectTrigger className="h-9 rounded-lg border-zinc-800 bg-zinc-900 px-3 text-xs">
+                <MorphSelectValue placeholder="Network" />
+              </MorphSelectTrigger>
+              <MorphSelectContent>
+                <MorphSelectItem value="local">Local gnodev (:8888)</MorphSelectItem>
+                <MorphSelectItem value="onyx">Onyx Testnet (onyx-1)</MorphSelectItem>
+              </MorphSelectContent>
+            </MorphSelect>
 
-          {/* View Croftfile */}
-          <button
-            type="button"
-            onClick={() => setShowCroftfile(true)}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-lg border bg-zinc-900 px-2.5 text-xs font-semibold transition",
-              fieldErrors.totalBytes
-                ? "border-red-500/70 text-red-300 hover:border-red-400"
-                : "border-zinc-800 text-zinc-300 hover:border-zinc-600"
-            )}
-          >
-            <Code2 className="h-3.5 w-3.5" />
-            Croftfile
-            <span
+            {/* View Croftfile */}
+            <button
+              type="button"
+              onClick={() => setShowCroftfile(true)}
               className={cn(
-                "text-[10px] font-normal",
-                fieldErrors.totalBytes ? "text-red-400" : "text-zinc-500"
+                "inline-flex h-9 items-center gap-1.5 rounded-lg border bg-zinc-900 px-3 text-xs font-semibold transition",
+                fieldErrors.totalBytes
+                  ? "border-red-500/70 text-red-300 hover:border-red-400"
+                  : "border-zinc-800 text-zinc-300 hover:border-emerald-500/50 hover:text-white"
               )}
             >
-              {bytes}B
-            </span>
-          </button>
+              <Code2 className="h-3.5 w-3.5" />
+              Croftfile
+              <span
+                className={cn(
+                  "text-[10px] font-normal",
+                  fieldErrors.totalBytes ? "text-red-400" : "text-zinc-500"
+                )}
+              >
+                {bytes}B
+              </span>
+            </button>
 
-          {/* Connect Adena */}
-          <button
-            type="button"
-            onClick={handleConnect}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600"
-          >
-            <Wallet className="h-3.5 w-3.5 text-sky-400" />
-            {walletAddr ? `${walletAddr.slice(0, 8)}…${walletAddr.slice(-4)}` : "Connect Adena"}
-          </button>
+            {/* Connect Adena */}
+            <button
+              type="button"
+              onClick={handleConnect}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50"
+            >
+              <Wallet className="h-3.5 w-3.5 text-emerald-400" />
+              {walletAddr ? `${walletAddr.slice(0, 8)}…${walletAddr.slice(-4)}` : "Connect Adena"}
+            </button>
 
-          {/* 1-Click Publish */}
-          <button
-            type="button"
-            disabled={publishing || checkingSlug}
-            onClick={handlePublish}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-500 disabled:opacity-40"
-          >
-            <Rocket className="h-3.5 w-3.5" />
-            {publishing ? "Signing in Adena…" : "Publish Page (1 tx)"}
-          </button>
+            {/* 1-Click Publish */}
+            <button
+              type="button"
+              disabled={publishing || checkingSlug}
+              onClick={handlePublish}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
+            >
+              <Rocket className="h-3.5 w-3.5" />
+              {publishing ? "Signing in Adena…" : "Publish Page (1 tx)"}
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Main Split-Screen Workspace: Slidable Divider (Canvas >= 50%, Preview >= 30%) */}
+      {/* Main Split-Screen Workspace: Unified Full-Page Scroll + Slidable Divider (Canvas >= 50%, Preview >= 30%) */}
       <div
         ref={splitRef}
-        className="flex min-h-0 flex-1 flex-col lg:flex-row"
+        className="flex flex-1 flex-col items-stretch lg:flex-row"
       >
         {/* Left Pane: Builder Canvas */}
         <div
           style={isDesktop ? { width: `${canvasPct}%` } : undefined}
-          className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-none"
+          className="flex min-w-0 flex-1 flex-col lg:flex-none"
         >
-          <div className="flex items-center gap-1 border-b border-zinc-800 bg-zinc-950/80 px-4 py-2">
-            <button
-              type="button"
-              onClick={() => setMode("visual")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                mode === "visual"
-                  ? "bg-zinc-800 text-white"
-                  : "text-zinc-400 hover:text-zinc-200"
-              }`}
+          {/* Centered Mode Switcher with Smooth Sliding Pill */}
+          <div className="flex items-center justify-center border-b border-zinc-800 bg-zinc-950/80 px-4 py-2.5">
+            <div
+              role="tablist"
+              aria-label="Builder mode"
+              className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1"
             >
-              <Layers className="h-3.5 w-3.5 text-sky-400" />
-              Visual Drag &amp; Drop
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("prompt")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                mode === "prompt"
-                  ? "bg-zinc-800 text-white"
-                  : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5 text-purple-400" />
-              AI Prompt / gnomcp
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "visual"}
+                onClick={() => setMode("visual")}
+                className={cn(
+                  "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                  mode === "visual" ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+                )}
+              >
+                {mode === "visual" && (
+                  <motion.span
+                    layoutId="canvas-mode-tab-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-lg border border-emerald-500/40 bg-emerald-600/20 shadow-sm"
+                  />
+                )}
+                <Layers className="relative z-10 h-3.5 w-3.5 text-emerald-400" />
+                <span className="relative z-10">Visual Drag &amp; Drop</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "prompt"}
+                onClick={() => setMode("prompt")}
+                className={cn(
+                  "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                  mode === "prompt" ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+                )}
+              >
+                {mode === "prompt" && (
+                  <motion.span
+                    layoutId="canvas-mode-tab-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-lg border border-emerald-500/40 bg-emerald-600/20 shadow-sm"
+                  />
+                )}
+                <Sparkles className="relative z-10 h-3.5 w-3.5 text-emerald-400" />
+                <span className="relative z-10">AI Prompt / gnomcp</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4">
-            {mode === "visual" ? (
-              <VisualBuilder
-                page={page}
-                rawTags={rawTags}
-                onRawTagsChange={setRawTags}
-                onChange={setPage}
-                onSelectPageType={handleSelectPageType}
-                fieldErrors={fieldErrors}
-                showAllErrors={showAllErrors}
-                focusSlotId={focusSlotId}
-                onClearFocusSlot={() => setFocusSlotId(null)}
-              />
-            ) : (
-              <PromptBuilder
-                page={page}
-                onApplyPage={applyPageFromPrompt}
-                onSwitchToVisual={() => setMode("visual")}
-              />
-            )}
+          <div className="flex-1 p-4 pb-16">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={mode}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              >
+                {mode === "visual" ? (
+                  <VisualBuilder
+                    page={page}
+                    rawTags={rawTags}
+                    onRawTagsChange={setRawTags}
+                    onChange={setPage}
+                    onSelectPageType={handleSelectPageType}
+                    fieldErrors={fieldErrors}
+                    showAllErrors={showAllErrors}
+                    focusSlotId={focusSlotId}
+                    onClearFocusSlot={() => setFocusSlotId(null)}
+                  />
+                ) : (
+                  <PromptBuilder
+                    page={page}
+                    onApplyPage={applyPageFromPrompt}
+                    onSwitchToVisual={() => setMode("visual")}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
 
@@ -505,13 +546,13 @@ export default function StudioApp() {
           }}
           title="Drag to resize (double-click to reset 50/50)"
           className={cn(
-            "group relative hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-zinc-800/80 transition-colors hover:bg-sky-500/50 focus:bg-sky-500/60 focus:outline-none lg:flex",
-            draggingSplit && "bg-sky-500"
+            "group relative hidden w-1.5 shrink-0 cursor-col-resize justify-center bg-zinc-800/80 transition-colors hover:bg-emerald-500/50 focus:bg-emerald-500/60 focus:outline-none lg:flex",
+            draggingSplit && "bg-emerald-500"
           )}
         >
           <div
             className={cn(
-              "flex h-10 w-3.5 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-500 shadow-sm transition group-hover:border-emerald-500/70 group-hover:text-emerald-300",
+              "sticky top-1/2 flex h-10 w-3.5 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-500 shadow-sm transition group-hover:border-emerald-500/70 group-hover:text-emerald-300",
               draggingSplit && "border-emerald-400 text-emerald-300"
             )}
           >
@@ -522,7 +563,7 @@ export default function StudioApp() {
         {/* Right Pane: Shared Live gnoweb Preview */}
         <div
           style={isDesktop ? { width: `${100 - canvasPct}%` } : undefined}
-          className="min-h-0 min-w-0 flex-1 overflow-hidden border-t border-zinc-800 lg:flex-none lg:border-t-0"
+          className="min-w-0 flex-1 border-t border-zinc-800 lg:flex-none lg:border-t-0"
         >
           <LivePreview page={page} walletAddress={walletAddr} />
         </div>
@@ -541,7 +582,7 @@ export default function StudioApp() {
             className={cn(
               "fixed bottom-4 right-4 z-50 flex max-w-md items-center gap-3 rounded-xl border px-4 py-3 text-xs shadow-2xl backdrop-blur-md",
               actionToast.ok
-                ? "border-sky-500/40 bg-zinc-950/95 text-sky-200"
+                ? "border-emerald-500/40 bg-zinc-950/95 text-emerald-200"
                 : "border-red-500/40 bg-zinc-950/95 text-red-200"
             )}
           >

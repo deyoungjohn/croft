@@ -112,6 +112,7 @@ type RenderCtx struct {
 	Theme       string  // page theme name (ember | oak | moss)
 	ButtonStyle string  // filled | outline
 	Accent      string  // green | blue | amber | coral | purple | neutral
+	LinkColor   string  // optional link color override (defaults to Accent)
 	CardStyle   string  // cards | compact
 	GoalReached bool    // true when a page's campaign/tipjar funding goal has been met
 	AvatarURL   string  // optional resolved https:// avatar URL for the page/owner

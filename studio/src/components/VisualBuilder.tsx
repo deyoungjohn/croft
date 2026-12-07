@@ -221,7 +221,7 @@ export default function VisualBuilder({
                 setTouched({});
                 setExpandedId(tpl.slots[0]?.id || null);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-300 transition hover:border-sky-400/70 hover:bg-sky-500/20"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:border-emerald-400/70 hover:bg-emerald-500/20"
             >
               <Wand2 className="h-3.5 w-3.5" />
               Use template
@@ -244,7 +244,7 @@ export default function VisualBuilder({
                 className={cn(
                   "flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition",
                   active
-                    ? "border-sky-500/70 bg-sky-500/10 text-white"
+                    ? "border-emerald-500/70 bg-emerald-500/10 text-white"
                     : "border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700"
                 )}
               >
@@ -359,7 +359,7 @@ export default function VisualBuilder({
                 className={cn(
                   "rounded-md border px-2.5 py-1 text-xs font-semibold capitalize transition",
                   page.theme === t
-                    ? "border-sky-500/70 bg-sky-500/15 text-sky-200"
+                    ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-200"
                     : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
                 )}
               >
@@ -378,7 +378,7 @@ export default function VisualBuilder({
                 className={cn(
                   "rounded-md border px-2.5 py-1 text-xs font-semibold capitalize transition",
                   page.buttons === bs
-                    ? "border-sky-500/70 bg-sky-500/15 text-sky-200"
+                    ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-200"
                     : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
                 )}
               >
@@ -396,6 +396,27 @@ export default function VisualBuilder({
             />
           </div>
 
+          {/* Customizable Page Link Color (defaults to selected page Color) */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-normal text-zinc-400">Links:</span>
+            <PalettePicker
+              value={page.linkColor || page.accent}
+              onValueChange={(linkColor) =>
+                patch({ linkColor: linkColor === (page.accent || "blue") ? undefined : linkColor })
+              }
+            />
+            {page.linkColor && page.linkColor !== (page.accent || "blue") && (
+              <button
+                type="button"
+                onClick={() => patch({ linkColor: undefined })}
+                title="Reset links to match page color"
+                className="rounded-md border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 transition hover:border-emerald-500/50 hover:text-emerald-300"
+              >
+                Match
+              </button>
+            )}
+          </div>
+
           {/* Page Emoji Modal Trigger */}
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-normal text-zinc-400">Emoji:</span>
@@ -407,7 +428,7 @@ export default function VisualBuilder({
                 setCustomEmojiError("");
                 setShowEmojiModal(true);
               }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 focus-visible:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/35"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 focus-visible:border-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/35"
             >
               <span className="text-sm leading-none">{page.icon || currentPageMeta.emoji}</span>
               <span>Choose</span>
@@ -424,7 +445,7 @@ export default function VisualBuilder({
                 className={cn(
                   "rounded-md border px-2.5 py-1 text-xs font-semibold capitalize transition",
                   page.cards === cs
-                    ? "border-sky-500/70 bg-sky-500/15 text-sky-200"
+                    ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-200"
                     : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
                 )}
               >
@@ -463,7 +484,7 @@ export default function VisualBuilder({
                     className={cn(
                       "flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs font-semibold transition",
                       selected
-                        ? "border-sky-500 bg-sky-500/15 text-white"
+                        ? "border-emerald-500 bg-emerald-500/15 text-white"
                         : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200"
                     )}
                   >
@@ -509,7 +530,7 @@ export default function VisualBuilder({
             type="button"
             disabled={page.slots.length >= MAX_SLOTS}
             onClick={openWidgetModal}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
           >
             <Plus className="h-3.5 w-3.5" /> Add Widget
           </button>
@@ -571,7 +592,7 @@ export default function VisualBuilder({
                               <ChevronRight
                                 className={cn(
                                   "h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 ease-out",
-                                  isOpen && "rotate-90 text-sky-400"
+                                  isOpen && "rotate-90 text-emerald-400"
                                 )}
                               />
                               <span className="text-sm font-semibold text-zinc-100">
@@ -696,7 +717,7 @@ export default function VisualBuilder({
                                 alreadyAdded
                                   ? "cursor-not-allowed border-zinc-800/60 bg-zinc-950/50 text-zinc-500 opacity-45"
                                   : checked
-                                    ? "border-sky-500/80 bg-sky-500/10 text-white"
+                                    ? "border-emerald-500/80 bg-emerald-500/10 text-white"
                                     : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
                                 !alreadyAdded && disabled && "cursor-not-allowed opacity-40"
                               )}
@@ -735,7 +756,7 @@ export default function VisualBuilder({
                                 className={cn(
                                   "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition",
                                   checked
-                                    ? "border-sky-500 bg-sky-500 text-zinc-950"
+                                    ? "border-emerald-500 bg-emerald-500 text-zinc-950"
                                     : "border-zinc-700 bg-zinc-950 text-transparent"
                                 )}
                               >
@@ -778,7 +799,7 @@ export default function VisualBuilder({
                     type="button"
                     disabled={selectedKinds.length === 0}
                     onClick={commitSelectedWidgets}
-                    className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:opacity-40"
+                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
                   >
                     OK{selectedKinds.length > 0 ? ` (${selectedKinds.length})` : ""}
                   </button>
@@ -844,7 +865,7 @@ export default function VisualBuilder({
                             className={cn(
                               "flex h-10 w-10 items-center justify-center rounded-xl border text-xl transition",
                               selected
-                                ? "border-sky-500 bg-sky-500/15 ring-1 ring-sky-500/50"
+                                ? "border-emerald-500 bg-emerald-500/15 ring-1 ring-emerald-500/50"
                                 : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-600 hover:bg-zinc-900"
                             )}
                           >
@@ -883,7 +904,7 @@ export default function VisualBuilder({
                         "h-8 w-24 rounded-lg border bg-zinc-900 px-2 text-center text-sm text-zinc-100 focus:outline-none",
                         customEmojiError
                           ? "border-red-500 focus:border-red-500"
-                          : "border-zinc-800 focus:border-sky-500"
+                          : "border-zinc-800 focus:border-emerald-500"
                       )}
                     />
                   </div>
@@ -918,7 +939,7 @@ export default function VisualBuilder({
                       patch({ icon: draftEmoji === currentPageMeta.emoji ? "" : draftEmoji });
                       setShowEmojiModal(false);
                     }}
-                    className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:opacity-40"
+                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
                   >
                     OK
                   </button>

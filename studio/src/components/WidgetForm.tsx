@@ -134,7 +134,7 @@ function PollForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
         <button
           type="button"
           onClick={() => update({ ...st, options: [...st.options, ""] })}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400 transition hover:text-sky-300"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
         >
           <Plus className="h-3.5 w-3.5" /> Add option ({st.options.length}/5)
         </button>
@@ -305,7 +305,7 @@ function ScheduleForm({ cfg, onChange }: { cfg: string; onChange: (c: string) =>
             onClick={() =>
               update([...st.sessions, { time: "", title: "", location: "" }], st.passes)
             }
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400 transition hover:text-sky-300"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
           >
             <Plus className="h-3.5 w-3.5" /> Add session
           </button>
@@ -363,7 +363,7 @@ function ScheduleForm({ cfg, onChange }: { cfg: string; onChange: (c: string) =>
           <button
             type="button"
             onClick={() => update(st.sessions, [...st.passes, { name: "", detail: "" }])}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400 transition hover:text-sky-300"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
           >
             <Plus className="h-3.5 w-3.5" /> Add pass
           </button>
@@ -579,7 +579,7 @@ function LinksForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => vo
         <button
           type="button"
           onClick={() => update([...rows, { label: "", url: "" }])}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400 transition hover:text-sky-300"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
         >
           <Plus className="h-3.5 w-3.5" /> Add link
         </button>
@@ -772,7 +772,7 @@ function RoadmapForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => 
         <button
           type="button"
           onClick={() => update([...rows, { status: "planned", text: "" }])}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400 transition hover:text-sky-300"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
         >
           <Plus className="h-3.5 w-3.5" /> Add milestone
         </button>
@@ -865,7 +865,7 @@ function PairListForm({
       <button
         type="button"
         onClick={() => update([...rows, { q: "", a: "" }])}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400 transition hover:text-sky-300"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
       >
         <Plus className="h-3.5 w-3.5" /> Add {kind === "faq" ? "Q&A" : "item"}
       </button>

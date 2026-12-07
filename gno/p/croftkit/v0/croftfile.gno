@@ -27,6 +27,7 @@ type Spec struct {
 	Cover       string // optional https:// cover image URL
 	ButtonStyle string // filled | outline
 	Accent      string // green | blue | amber | coral | purple | neutral
+	LinkColor   string // optional link color (defaults to Accent)
 	CardStyle   string // cards | compact
 	Slots       []Slot
 }
@@ -65,6 +66,7 @@ func Parse(src string) (Spec, error) {
 	seenCover := false
 	seenButtons := false
 	seenAccent := false
+	seenLinkColor := false
 	seenCards := false
 
 	lines := strings.Split(normalized, "\n")
@@ -185,6 +187,17 @@ func Parse(src string) (Spec, error) {
 			}
 			spec.Accent = ac
 
+		case "link-color":
+			if seenLinkColor {
+				return Spec{}, lineErr(lineNum, "duplicate 'link-color' key")
+			}
+			seenLinkColor = true
+			lc := strings.ToLower(val)
+			if !IsValidAccent(lc) {
+				return Spec{}, lineErr(lineNum, "unknown link-color '"+val+"' (allowed: green, blue, amber, coral, purple, neutral)")
+			}
+			spec.LinkColor = lc
+
 		case "cards":
 			if seenCards {
 				return Spec{}, lineErr(lineNum, "duplicate 'cards' key")
@@ -207,7 +220,7 @@ func Parse(src string) (Spec, error) {
 			spec.Slots = append(spec.Slots, slot)
 
 		default:
-			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, icon, avatar, cover, buttons, accent, cards, widget)")
+			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, icon, avatar, cover, buttons, accent, link-color, cards, widget)")
 		}
 	}
 
@@ -222,6 +235,9 @@ func Parse(src string) (Spec, error) {
 	}
 	if spec.Accent == "" {
 		spec.Accent = DefaultAccent
+	}
+	if spec.LinkColor == "" {
+		spec.LinkColor = spec.Accent
 	}
 	if spec.CardStyle == "" {
 		spec.CardStyle = DefaultCardStyle
@@ -278,6 +294,15 @@ func Format(s Spec) string {
 	if s.Accent != "" && s.Accent != DefaultAccent {
 		b.WriteString("accent: ")
 		b.WriteString(s.Accent)
+		b.WriteByte('\n')
+	}
+	effAccent := s.Accent
+	if effAccent == "" {
+		effAccent = DefaultAccent
+	}
+	if s.LinkColor != "" && s.LinkColor != effAccent {
+		b.WriteString("link-color: ")
+		b.WriteString(s.LinkColor)
 		b.WriteByte('\n')
 	}
 	if s.CardStyle != "" && s.CardStyle != DefaultCardStyle {

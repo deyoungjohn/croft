@@ -29,6 +29,8 @@ export default function LivePreview({ page, walletAddress }: Props) {
     ? "border border-[#292929] bg-[#141414] rounded-md p-3.5"
     : "border border-[#e2e2e2] bg-[#fafafa] rounded-md p-3.5";
   const pal = getAccentPalette(page.accent);
+  const linkPal = getAccentPalette(page.linkColor || page.accent);
+  const linkHex = dark ? linkPal.textDark : linkPal.textLight;
   const btnPrimaryStyle: React.CSSProperties =
     page.buttons === "outline"
       ? {
@@ -81,7 +83,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
               <div className="space-y-1.5 text-sm font-[450]">
                 {subtitle && <p className="leading-relaxed">{subtitle}</p>}
                 {ctaLabel && ctaURL && (
-                  <div className="font-semibold text-emerald-500">
+                  <div className="font-semibold" style={{ color: linkHex }}>
                     👉 {ctaLabel}{" "}
                     <span className={`font-normal italic ${muted}`}>
                       ({ctaURL.replace(/^https?:\/\//, "").split("/")[0]})
@@ -116,7 +118,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
               <ul className="list-disc space-y-1 pl-5 text-sm font-[450]">
                 {items.map((it, i) => (
                   <li key={i}>
-                    <span className="font-semibold text-emerald-500">{it.l || "Link"}</span>{" "}
+                    <span className="font-semibold" style={{ color: linkHex }}>{it.l || "Link"}</span>{" "}
                     {it.u && (
                       <span className={`text-xs font-normal italic ${muted}`}>
                         ({it.u.replace(/^https?:\/\//, "").split("/")[0]})
@@ -417,7 +419,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
       default:
         return (
           <div className={frameCls}>
-            <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-sky-400">
+            <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-400">
               {slot.kind}
             </div>
             <p className="text-xs font-normal leading-relaxed opacity-90">{cfg || "(empty)"}</p>
@@ -427,7 +429,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-full flex-col">
       {/* gnoweb Chrome Header */}
       <div className="flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950 px-3.5 py-2">
         <div className="flex items-center gap-1 overflow-hidden text-xs font-normal text-zinc-400">
@@ -449,7 +451,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
       </div>
 
       {/* Rendered gnoweb Body */}
-      <div className={`flex-1 overflow-y-auto p-5 transition-colors ${surface}`}>
+      <div className={`flex-1 p-5 pb-16 transition-colors ${surface}`}>
         <div className="mx-auto max-w-xl space-y-4">
           {page.cover && page.cover.startsWith("https://") && (
             <img
@@ -498,7 +500,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
 
           {/* Slots */}
           {page.slots.length === 0 ? (
-            <div className={`rounded-md border-l-4 border-sky-500 px-3.5 py-3 text-xs font-normal ${dark ? "bg-sky-950/25 text-sky-200" : "bg-sky-50 text-sky-900"}`}>
+            <div className={`rounded-md border-l-4 border-emerald-500 px-3.5 py-3 text-xs font-normal ${dark ? "bg-emerald-950/25 text-emerald-200" : "bg-emerald-50 text-emerald-900"}`}>
               <strong className="font-semibold">Blank page preview:</strong> Fill in your title and slug, add widgets on the left (or switch to AI Prompt mode), and watch your on-chain gnoweb page render live here.
             </div>
           ) : (
@@ -515,10 +517,10 @@ export default function LivePreview({ page, walletAddress }: Props) {
           {/* Croft In-Page Footer */}
           <hr className={dark ? "border-[#292929]" : "border-[#e2e2e2]"} />
           <div className={`text-xs font-normal ${muted}`}>
-            Built with Croft · <span className="font-semibold text-emerald-500">view source</span> ·{" "}
-            <span className="font-semibold text-emerald-500">Croftfile</span> ·{" "}
-            <span className="font-semibold text-emerald-500">Edit page</span> ·{" "}
-            <span className="font-semibold text-emerald-500">Make yours</span>
+            Built with Croft · <span className="font-semibold" style={{ color: linkHex }}>view source</span> ·{" "}
+            <span className="font-semibold" style={{ color: linkHex }}>Croftfile</span> ·{" "}
+            <span className="font-semibold" style={{ color: linkHex }}>Edit page</span> ·{" "}
+            <span className="font-semibold" style={{ color: linkHex }}>Make yours</span>
           </div>
         </div>
       </div>
