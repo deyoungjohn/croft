@@ -16,9 +16,9 @@ func renderStart() string {
 	b.WriteString("> [!TIP]\n> **New to Croft?** Start by setting your display name & avatar in Step 1 (takes 1 transaction). Your name and PFP will immediately appear when you comment, sign guestbooks, donate, or RSVP across every Croft page.\n\n")
 
 	// Step 1: Optional Profile & Visual Avatar Picker
-	b.WriteString("## 1. Set your display name & PFP (optional)\n\n")
-	b.WriteString("Pick a built-in avatar below (zero hosting needed) or paste any custom `https://` image URL. Adena will prompt you for your preferred `displayName`.\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("SetProfile").URL(), "Set display name & custom PFP", "info"))
+	b.WriteString("## 1. Set your username & avatar (optional)\n\n")
+	b.WriteString("Set your on-chain username below, or pick any built-in avatar (zero hosting needed).\n\n")
+	b.WriteString(gnoButton(txlink.NewLink("SetProfile").URL(), "Set username", "success"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(txlink.NewLink("SetProfile").AddArgs("avatar", "default").URL(), "Use default avatar", "outline"))
 	b.WriteString("\n\n")
@@ -41,8 +41,8 @@ func renderStart() string {
 	b.WriteString("</gno-columns>\n\n")
 
 	// Step 2: Launch any page type directly
-	b.WriteString("## 2. Launch a page in 1 transaction (optional)\n\n")
-	b.WriteString("> [!TIP]\n> **How page creation works:** Both `slug` (e.g. `my-guild`, lowercase letters/digits/`-`) and `title` are required. `avatar` (`mike`..`zara` or `https://...`) and `coverImgURL` (`https://...`) are optional. After creating your page, open it and click **Edit page** in the footer to customize or add widgets directly to that page.\n\n")
+	b.WriteString("## 2. Launch a page in Croft Studio (optional)\n\n")
+	b.WriteString("> [!TIP]\n> **Pick a starter template or blank canvas below** — each button opens **Croft Studio** pre-loaded for that page type so you can customize visually (or prompt an AI agent via `gnomcp`) and publish on-chain in one signature.\n\n")
 	writeQuickCreateButtons(&b)
 	b.WriteString("\n\n")
 
@@ -54,7 +54,7 @@ func renderStart() string {
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":dir/active", "🔥 Most Active", "outline"))
 	b.WriteByte(' ')
-	b.WriteString(gnoButton(relativeRealmPath+":build", "Advanced Builder", "outline"))
+	b.WriteString(gnoButton(studioURL, "🚀 Open Croft Studio", "outline"))
 	b.WriteString("\n\n---\n")
 	b.WriteString("[← Home](" + relativeRealmPath + ") · [Directory](" + relativeRealmPath + ":dir) · [Widget catalog](" + relativeRealmPath + ":catalog) · [Metrics](" + relativeRealmPath + ":metrics)\n")
 	return b.String()
@@ -71,9 +71,9 @@ func renderBuild() string {
 	b.WriteString("### Launch Croft Studio\n\n")
 	b.WriteString("- **Visual Drag & Drop:** Pick a page type, customize your color palette, drag-reorder widgets, and inspect the live `gnoweb` preview before signing.\n")
 	b.WriteString("- **AI Agents (`gnomcp`):** Describe the page you want in plain English — your AI agent writes and validates the Croftfile via `gnomcp` and publishes it on-chain in 1 transaction.\n\n")
-	b.WriteString(gnoButton(studioURL, "🚀 Open Croft Studio", "info"))
+	b.WriteString(gnoButton(studioURL, "🚀 Open Croft Studio", "success"))
 	b.WriteByte(' ')
-	b.WriteString(gnoButton(relativeRealmPath+":start", "Set display name & avatar", "outline"))
+	b.WriteString(gnoButton(relativeRealmPath+":start", "Set username & avatar", "outline"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":dir", "Explore directory", "outline"))
 	b.WriteString("\n\n</gno-frame>\n\n")
@@ -100,15 +100,15 @@ func writeQuickCreateButtons(b *strings.Builder) {
 			b.WriteByte(' ')
 		}
 		first = false
-		u := txlink.NewLink("QuickCreatePage").AddArgs("pageType", pt).URL()
-		b.WriteString(gnoButton(u, croftkit.PageTypeLabel(pt), "info"))
+		u := studioURL + "?type=" + pt + "&template=1"
+		b.WriteString(gnoButton(u, croftkit.PageTypeLabel(pt), "success"))
 	}
 	b.WriteString("\n\n**Project page templates:**\n\n")
 	for i, pv := range croftkit.ProjectTemplateVariants() {
 		if i > 0 {
 			b.WriteByte(' ')
 		}
-		u := txlink.NewLink("QuickCreatePage").AddArgs("pageType", "project:"+pv).URL()
+		u := studioURL + "?type=project:" + pv + "&template=1"
 		b.WriteString(gnoButton(u, croftkit.ProjectTemplateLabel(pv), "outline"))
 	}
 	b.WriteString("\n\n**Or start completely blank (0 prefilled widgets — build to your taste):**\n\n")
@@ -116,7 +116,7 @@ func writeQuickCreateButtons(b *strings.Builder) {
 		if i > 0 {
 			b.WriteByte(' ')
 		}
-		u := txlink.NewLink("CreateBlankPage").AddArgs("pageType", pt).URL()
+		u := studioURL + "?type=" + pt
 		b.WriteString(gnoButton(u, "✨ Blank "+croftkit.PageTypeLabel(pt), "outline"))
 	}
 }
@@ -175,7 +175,7 @@ func writeAddWidgetButtons(b *strings.Builder, prefillHandle string) {
 func renderEdit(handle string) string {
 	page := getPage(handle)
 	if page == nil {
-		return "# Page not found\n\nNo Croft page exists at `" + croftkit.SanitizeInline(handle) + "`.\n\n" + gnoButton(studioURL, "🚀 Open Croft Studio", "info")
+		return "# Page not found\n\nNo Croft page exists at `" + croftkit.SanitizeInline(handle) + "`.\n\n" + gnoButton(studioURL, "🚀 Open Croft Studio", "success")
 	}
 
 	editURL := studioURL + "?edit=" + page.Handle
@@ -188,7 +188,7 @@ func renderEdit(handle string) string {
 	b.WriteString("<gno-frame>\n\n")
 	b.WriteString("### Open in Croft Studio\n\n")
 	b.WriteString("Your current on-chain Croftfile for `" + croftkit.SanitizeInline(page.Handle) + "` loads automatically in Croft Studio. Reorder widgets, customize colors or emojis, and publish your update in one signature.\n\n")
-	b.WriteString(gnoButton(editURL, "🚀 Edit in Croft Studio", "info"))
+	b.WriteString(gnoButton(editURL, "🚀 Edit in Croft Studio", "success"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":"+page.Handle, "← View page", "outline"))
 	b.WriteByte(' ')
@@ -205,7 +205,7 @@ func renderEdit(handle string) string {
 	b.WriteString(gnoButton(txlink.NewLink("OfferTransfer").AddArgs("handle", page.Handle).URL(), "Offer ownership transfer", "outline"))
 	b.WriteByte(' ')
 	if page.Hidden {
-		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "false").URL(), "Republish page", "info"))
+		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "false").URL(), "Republish page", "success"))
 	} else {
 		b.WriteString(gnoButton(txlink.NewLink("SetHiddenFor").AddArgs("handle", page.Handle, "hidden", "true").URL(), "Unpublish page", "caution outline"))
 	}

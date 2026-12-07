@@ -58,11 +58,11 @@ func renderLanding() string {
 	b.WriteString("<gno-frame>\n\n")
 	b.WriteString("On-chain spaces for **communities, events, projects, campaigns & portfolios** on Gno.land. Join and participate immediately — no portfolio required, zero hosting, source one click away, and third-party widgets sandboxed by tier.\n\n")
 
-	b.WriteString(gnoButton(relativeRealmPath+":start", "Get started", "info"))
+	b.WriteString(gnoButton(relativeRealmPath+":start", "Get started", "success"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":dir", "Explore directory", "outline"))
 	b.WriteByte(' ')
-	b.WriteString(gnoButton(relativeRealmPath+":build", "Build a page", "outline"))
+	b.WriteString(gnoButton(studioURL, "🚀 Open Croft Studio", "outline"))
 	b.WriteByte(' ')
 	b.WriteString(gnoButton(relativeRealmPath+":catalog", "Widget catalog", "outline"))
 	b.WriteByte(' ')
@@ -268,9 +268,7 @@ func renderPage(handle string) string {
 	b.WriteString(relativeRealmPath)
 	b.WriteString(":source:")
 	b.WriteString(page.Handle)
-	b.WriteString(") · [Edit page](" + studioURL + "?edit=" + page.Handle + ") · [Make yours](")
-	b.WriteString(relativeRealmPath)
-	b.WriteString(":build)\n")
+	b.WriteString(") · [Edit page](" + studioURL + "?edit=" + page.Handle + ") · [Make yours](" + studioURL + ")\n")
 	return b.String()
 }
 
@@ -293,7 +291,7 @@ func renderSource(handle string) string {
 
 	// Replace '+' with '%20' because gnoweb $help txlinks decode '%20' but pass '+' literally.
 	forkURL := strings.ReplaceAll(txlink.NewLink("ApplyCroftfile").AddArgs("src", src).URL(), "+", "%20")
-	b.WriteString(gnoButton(studioURL+"?fork="+handle, "🚀 Fork in Croft Studio", "info"))
+	b.WriteString(gnoButton(studioURL+"?fork="+handle, "🚀 Fork in Croft Studio", "success"))
 	b.WriteByte(' ')
 	b.WriteString(`<gno-button href="`)
 	b.WriteString(forkURL)

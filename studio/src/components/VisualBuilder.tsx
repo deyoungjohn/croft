@@ -408,10 +408,10 @@ export default function VisualBuilder({
               title="Link Color"
               value={page.linkColor || page.accent}
               onValueChange={(linkColor) =>
-                patch({ linkColor: linkColor === (page.accent || "blue") ? undefined : linkColor })
+                patch({ linkColor: linkColor === (page.accent || "green") ? undefined : linkColor })
               }
             />
-            {page.linkColor && page.linkColor !== (page.accent || "blue") && (
+            {page.linkColor && page.linkColor !== (page.accent || "green") && (
               <button
                 type="button"
                 onClick={() => patch({ linkColor: undefined })}

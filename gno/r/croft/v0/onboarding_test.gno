@@ -83,7 +83,7 @@ func TestOnboardingProfileAndCommunityFirstQuickCreate(cur realm, t *testing.T) 
 		croftkit.CroftIconURL,
 		"Welcome to Croft",
 		"SetProfile",
-		"QuickCreatePage",
+		studioURL + "?type=community&template=1",
 		"Use Mike", "Use David", "Use Maya", "Use Zara",
 	} {
 		if !strings.Contains(startOut, want) {
