@@ -53,7 +53,7 @@ const (
 	AccentCoral   = "coral"   // gnoweb "caution" (#EB6C49 / #C95C3E)
 	AccentPurple  = "purple"  // gnoweb "tip" (#7F49EB / #6C3EC9)
 	AccentNeutral = "neutral" // gnoweb default monochrome
-	DefaultAccent = AccentBlue
+	DefaultAccent = AccentGreen
 )
 
 // IsValidAccent reports whether s is one of the gnoweb-supported Croft accent palettes.
@@ -71,6 +71,8 @@ func AccentToGnowebVariant(accent string) string {
 	switch accent {
 	case AccentGreen:
 		return "success"
+	case AccentBlue:
+		return "info"
 	case AccentAmber:
 		return "warning"
 	case AccentCoral:
@@ -80,7 +82,7 @@ func AccentToGnowebVariant(accent string) string {
 	case AccentNeutral:
 		return ""
 	default:
-		return "info"
+		return "success"
 	}
 }
 

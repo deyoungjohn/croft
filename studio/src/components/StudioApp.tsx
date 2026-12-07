@@ -75,7 +75,33 @@ export default function StudioApp() {
     const editSlug = (params.get("edit") || "").trim();
     const forkSlug = (params.get("fork") || "").trim();
     const targetSlug = editSlug || forkSlug;
-    if (!targetSlug) return;
+    if (!targetSlug) {
+      const rawType = (params.get("type") || "").trim().toLowerCase();
+      const useTpl = params.get("template") === "1" || params.get("template") === "true";
+      if (rawType) {
+        const mappedKey =
+          rawType === "project:technical"
+            ? "project"
+            : rawType === "project:creative" || rawType === "project:research"
+            ? rawType
+            : rawType === "community" ||
+              rawType === "event" ||
+              rawType === "project" ||
+              rawType === "campaign" ||
+              rawType === "portfolio"
+            ? rawType
+            : null;
+        if (mappedKey) {
+          const starter = createStarterPage(mappedKey, !useTpl);
+          setActiveType(starter.type);
+          setDrafts((prev) => ({
+            ...prev,
+            [starter.type]: { page: starter, rawTags: starter.tags.join(", ") },
+          }));
+        }
+      }
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {

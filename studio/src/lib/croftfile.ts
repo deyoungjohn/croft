@@ -321,8 +321,8 @@ export function compileCroftfile(page: StudioPage): string {
   if (page.avatar.trim()) lines.push(`avatar: ${page.avatar.trim()}`);
   if (page.cover.trim()) lines.push(`cover: ${page.cover.trim()}`);
   if (page.buttons && page.buttons !== "filled") lines.push(`buttons: ${page.buttons}`);
-  if (page.accent && page.accent !== "blue") lines.push(`accent: ${page.accent}`);
-  const effAccent = page.accent || "blue";
+  if (page.accent && page.accent !== "green") lines.push(`accent: ${page.accent}`);
+  const effAccent = page.accent || "green";
   if (page.linkColor && page.linkColor !== effAccent) lines.push(`link-color: ${page.linkColor}`);
   if (page.cards && page.cards !== "cards") lines.push(`cards: ${page.cards}`);
 
@@ -351,7 +351,7 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
     avatar: "",
     cover: "",
     buttons: "filled",
-    accent: "blue",
+    accent: "green",
     cards: "cards",
     slots: [],
   };
