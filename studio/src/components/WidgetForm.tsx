@@ -928,12 +928,39 @@ function CalloutForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => 
 /* -------------------------------------------------------------------------- */
 /* CodeForm: local state so spaces work freely                                */
 /* -------------------------------------------------------------------------- */
-function parseCodeCfg(cfg: string) {
+const CODE_LANGUAGES: { id: string; label: string }[] = [
+  { id: "go", label: "Go / Gno" },
+  { id: "sh", label: "Shell (sh)" },
+  { id: "ts", label: "TypeScript" },
+  { id: "js", label: "JavaScript" },
+  { id: "py", label: "Python" },
+  { id: "rust", label: "Rust" },
+  { id: "sol", label: "Solidity" },
+  { id: "json", label: "JSON" },
+  { id: "toml", label: "TOML" },
+  { id: "md", label: "Markdown" },
+  { id: "text", label: "Plain text" },
+];
+
+function decodeCodeBody(raw: string): string {
+  return raw.replace(/\\n/g, "\n").replace(/\\t/g, "\t");
+}
+
+function encodeCodeBody(raw: string): string {
+  return raw
+    .replace(/\r\n/g, "\n")
+    .replace(/\n/g, "\\n")
+    .replace(/\t/g, "\\t");
+}
+
+function parseCodeCfg(cfg: string): { lang: string; body: string } {
   const hasSep = cfg.includes("::");
   const [langRaw, ...rest] = cfg.split("::");
+  const rawLang = hasSep ? langRaw.trim().toLowerCase() : "go";
+  const rawBody = hasSep ? rest.join("::").trim() : cfg.trim();
   return {
-    lang: hasSep ? langRaw.trim() : "",
-    body: hasSep ? rest.join("::").trim() : cfg.trim(),
+    lang: rawLang || "go",
+    body: decodeCodeBody(rawBody),
   };
 }
 
@@ -951,25 +978,45 @@ function CodeForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
   const update = (patch: Partial<typeof st>) => {
     const next = { ...st, ...patch };
     setSt(next);
-    const serialized =
-      next.lang.trim() || next.body.trim()
-        ? `${next.lang.trim() || "sh"} :: ${next.body.trim()}`
-        : "";
+    const encoded = encodeCodeBody(next.body.trim());
+    const serialized = encoded
+      ? `${next.lang.trim() || "go"} :: ${encoded}`
+      : "";
     lastEmitted.current = serialized;
     onChange(serialized);
   };
 
+  const hasCustomLang =
+    st.lang && !CODE_LANGUAGES.some((l) => l.id === st.lang);
+
   return (
-    <div className="grid grid-cols-1 items-start gap-2.5 pt-1 sm:grid-cols-[120px_1fr]">
-      <FloatingLabelInput
-        label="Language"
-        hint="go, sh, ts"
-        value={st.lang}
-        onChange={(e) => update({ lang: stripSpaces(e.target.value) })}
-      />
-      <FloatingLabelInput
+    <div className="space-y-2.5 pt-1">
+      <div className="w-full sm:w-48">
+        <MorphSelect
+          value={st.lang || "go"}
+          onValueChange={(lang) => update({ lang })}
+        >
+          <MorphSelectTrigger>
+            <MorphSelectValue placeholder="Language" />
+          </MorphSelectTrigger>
+          <MorphSelectContent>
+            {CODE_LANGUAGES.map((l) => (
+              <MorphSelectItem key={l.id} value={l.id}>
+                {l.label}
+              </MorphSelectItem>
+            ))}
+            {hasCustomLang && (
+              <MorphSelectItem value={st.lang}>{st.lang}</MorphSelectItem>
+            )}
+          </MorphSelectContent>
+        </MorphSelect>
+      </div>
+      <FloatingLabelTextarea
+        rows={4}
         label="Code snippet"
-        hint="gno test ./..."
+        hint="func Apply(tx Tx) error { ... }"
+        tooltip="Supports multi-line snippets (newlines encode cleanly for on-chain Croftfiles)."
+        className="font-mono text-xs leading-relaxed"
         value={st.body}
         onChange={(e) => update({ body: e.target.value })}
       />

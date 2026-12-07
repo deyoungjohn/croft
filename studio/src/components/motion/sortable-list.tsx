@@ -248,7 +248,7 @@ export function SortableList<T extends { id: string }>({
 
   return (
     <ListContext.Provider value={context}>
-      <div ref={root} className={cn("w-full max-w-md", className)}>
+      <div ref={root} className={cn("w-full", className)}>
         <p id={instructions} className="sr-only">
           {t("instructions")}
         </p>

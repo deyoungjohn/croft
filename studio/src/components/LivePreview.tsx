@@ -373,12 +373,22 @@ export default function LivePreview({ page, walletAddress }: Props) {
       }
 
       case "code": {
-        const [, ...rest] = cfg.split("::");
-        const body = rest.length ? rest.join("::").trim() : cfg;
+        const hasSep = cfg.includes("::");
+        const [langRaw, ...rest] = cfg.split("::");
+        const lang = hasSep ? langRaw.trim() : "";
+        const rawBody = hasSep ? rest.join("::").trim() : cfg;
+        const body = rawBody.replace(/\\n/g, "\n").replace(/\\t/g, "  ");
         return (
-          <pre className={`overflow-x-auto rounded-md p-3 text-xs font-normal ${dark ? "bg-[#141414]" : "bg-[#f0f0f0]"}`}>
-            {body || "// code snippet"}
-          </pre>
+          <div className="space-y-1">
+            {lang && (
+              <span className={`inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${dark ? "bg-[#1f1f1f] text-zinc-400" : "bg-[#eaeaea] text-zinc-600"}`}>
+                {lang}
+              </span>
+            )}
+            <pre className={`overflow-x-auto rounded-md p-3 font-mono text-xs leading-relaxed ${dark ? "bg-[#141414]" : "bg-[#f0f0f0]"}`}>
+              {body || "// code snippet"}
+            </pre>
+          </div>
         );
       }
 
