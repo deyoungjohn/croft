@@ -170,10 +170,14 @@ func renderPage(handle string) string {
 	}
 	b.WriteString(heading)
 	b.WriteString("\n\n")
-	if page.Type != "" && page.Type != croftkit.DefaultPageType || len(page.Tags) > 0 || authorName != "" {
+	ownerShort := shortOwnerAddr(page.Owner.String())
+	if page.Type != "" && page.Type != croftkit.DefaultPageType || len(page.Tags) > 0 || authorName != "" || ownerShort != "" {
 		metaStarted := false
 		if authorName != "" {
-			b.WriteString("by **" + croftkit.SanitizeInline(authorName) + "**")
+			b.WriteString("by **" + croftkit.SanitizeInline(authorName) + "** (`" + ownerShort + "`)")
+			metaStarted = true
+		} else if ownerShort != "" {
+			b.WriteString("by `" + ownerShort + "`")
 			metaStarted = true
 		}
 		if page.Type != "" && page.Type != croftkit.DefaultPageType {
@@ -277,9 +281,13 @@ func renderSource(handle string) string {
 	}
 
 	var b strings.Builder
+	page := getPage(handle)
 	b.WriteString("# Croftfile: ")
 	b.WriteString(croftkit.SanitizeInline(handle))
 	b.WriteString("\n\n")
+	if page != nil {
+		b.WriteString("_Owner: `" + page.Owner.String() + "` · Created at block #" + strconv.FormatInt(page.Created, 10) + "_\n\n")
+	}
 	b.WriteString(sanitize.LanguageCodeBlock("text", src))
 	b.WriteString("\n\n")
 
@@ -307,4 +315,11 @@ func countVisiblePages() int {
 		}
 	}
 	return n
+}
+
+func shortOwnerAddr(addr string) string {
+	if len(addr) <= 12 {
+		return addr
+	}
+	return addr[:6] + "…" + addr[len(addr)-4:]
 }
