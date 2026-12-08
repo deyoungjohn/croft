@@ -61,7 +61,7 @@ Treat `Catalog()` as the authoritative source for registered widget kinds and on
 - **Stateful widgets:**
   - `feed`: No `cfg` required (`widget: feed`). On `community` pages, member posting is auto-enabled on publish.
   - `poll`: `Question? :: Option 1 ; Option 2 ; Option 3` (2–5 options, question ≤ 140 chars, option ≤ 60 chars). **Synced live on-chain in the same `PublishCroftfile` transaction**—no separate `poll.Create` call needed.
-  - `rsvp`: No `cfg` required (`widget: rsvp`). **Note:** Capacity cap and event RSVP title are configured via a separate follow-up call to `gno.land/r/nym-croft001/rsvp/v0` `Configure(pageID, title, capacity)` (do **not** pass `cap=50` inside the Croftfile `widget: rsvp` line).
+  - `rsvp`: Optional `cap=50` (1–500 seats, default `50`) and/or `title=Event Name` (e.g. `widget: rsvp` or `widget: rsvp | cap=100`). **Auto-configured live on-chain in the same `PublishCroftfile` transaction**—no separate `rsvp.Configure` call needed! Always include `widget: rsvp` on `event` pages.
   - `tipjar`: `amounts=1,5,10` (1–3 GNOT presets) + optional escrowed Funding Goal keys: `goal=50 ; label=Campaign Headline ; beneficiary=g1...` (when `goal > 0`, funds escrow on-chain until target is met, then auto-payout 100% to `beneficiary` or page owner; creator self-contributions allowed).
   - `donate`: `amounts=1,5` (non-custodial quick donations for projects).
   - `guestbook`: Optional `max=200` (20–280 bytes). Omit on `community` pages (use `feed` for Member Updates instead).
@@ -127,7 +127,7 @@ Call `gno_eval` on `gno.land/r/nym-croft001/croft/v0`:
 **Preferred entrypoint:** `PublishCroftfile(slug, src)` on `gno.land/r/nym-croft001/croft/v0`.
 - **Flat top-level URL:** Publishes to `v0:<slug>` (e.g. `v0:lagos-meetup`).
 - **Idempotent create-or-update:** If `<slug>` is unclaimed, `PublishCroftfile` creates the page (up to 10 pages per owner) and applies `src` in **1 transaction** (also syncing `poll` and enabling community `feed`). If you already own `<slug>` (or are listed as an editor), calling `PublishCroftfile` again **updates the page in place**. If another address owns `<slug>`, it aborts.
-- **Optional RSVP capacity follow-up:** If the user specified an RSVP seat cap (e.g., *"for 50 people"*), call `Configure(slug, title, 50)` on `gno.land/r/nym-croft001/rsvp/v0` right after `PublishCroftfile`.
+- **1-Portfolio-Per-Wallet Rule:** Each wallet can own at most **1 `portfolio` page** (and up to 10 pages total across communities, events, projects, and campaigns). Before creating a `portfolio`, check `PortfolioOf("<caller_addr>")` via `gno_eval`—if it returns an existing slug, update that slug in place via `PublishCroftfile` instead of creating a second portfolio.
 
 Choose the `gnomcp` write identity that matches the user's setup:
 

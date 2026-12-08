@@ -18,7 +18,9 @@ import (
 )
 
 const (
-	realmPath     = "gno.land/r/nym-croft001/rsvp/v0"
+	realmPath        = "gno.land/r/nym-croft001/rsvp/v0"
+	croftHostPkgPath = "gno.land/r/nym-croft001/croft/v0"
+	DefaultCapacity  = 50
 	MaxTitleBytes = 100
 	MaxNoteBytes  = 80
 	MaxCapacity   = 500
@@ -68,6 +70,71 @@ func ConfigureForOwner(cur realm, owner address, pageID, title string, capacity 
 		panic("unauthorized: only the page owner can configure RSVP on this page")
 	}
 	configureEvent(caller, pageID, title, capacity)
+}
+
+// SyncFromHost auto-configures an event's RSVP from the croft host realm in the
+// same PublishCroftfile transaction so events are immediately open for registration.
+func SyncFromHost(cur realm, owner address, pageID, fallbackTitle, cfg string) {
+	if cur.Previous().PkgPath() != croftHostPkgPath {
+		panic("unauthorized: SyncFromHost may only be called by croft host realm")
+	}
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	title, capVal, err := parseRsvpCfg(cfg)
+	if err != nil {
+		return
+	}
+	if title == "" {
+		title = strings.TrimSpace(fallbackTitle)
+	}
+	if title == "" {
+		title = "Event RSVP"
+	}
+	if len(title) > MaxTitleBytes {
+		title = title[:MaxTitleBytes]
+	}
+	if capVal <= 0 {
+		capVal = DefaultCapacity
+	}
+	configureEvent(owner, pageID, title, capVal)
+}
+
+func parseRsvpCfg(cfg string) (string, int, error) {
+	trimmed := strings.TrimSpace(cfg)
+	if trimmed == "" {
+		return "", DefaultCapacity, nil
+	}
+	if len(trimmed) > croftkit.MaxSlotCfgBytes {
+		return "", 0, errors.New("rsvp config too long")
+	}
+	if err := croftkit.CheckPrintableSingleLine(trimmed); err != nil {
+		return "", 0, err
+	}
+	title := ""
+	capVal := DefaultCapacity
+	for _, raw := range strings.Split(trimmed, ";") {
+		part := strings.TrimSpace(raw)
+		if part == "" {
+			continue
+		}
+		if strings.HasPrefix(part, "cap=") {
+			n, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(part, "cap=")))
+			if err != nil || n < 1 || n > MaxCapacity {
+				return "", 0, errors.New("rsvp cap must be a whole number between 1 and " + strconv.Itoa(MaxCapacity))
+			}
+			capVal = n
+		} else if strings.HasPrefix(part, "title=") {
+			t := strings.TrimSpace(strings.TrimPrefix(part, "title="))
+			if len(t) > MaxTitleBytes {
+				return "", 0, errors.New("rsvp title exceeds " + strconv.Itoa(MaxTitleBytes) + " bytes")
+			}
+			title = t
+		} else {
+			return "", 0, errors.New("rsvp config accepts optional 'cap=50' and 'title=...' separated by ';'")
+		}
+	}
+	return title, capVal, nil
 }
 
 func configureEvent(owner address, pageID, title string, capacity int) {
@@ -272,10 +339,8 @@ func (adapter) Describe() string {
 }
 
 func (adapter) ValidateCfg(cfg string) error {
-	if strings.TrimSpace(cfg) != "" {
-		return errors.New("rsvp widget takes no config in Croftfile; configure on-chain via rsvp.Configure")
-	}
-	return nil
+	_, _, err := parseRsvpCfg(cfg)
+	return err
 }
 
 func (adapter) Render(ctx croftkit.RenderCtx) string {

@@ -68,7 +68,7 @@ func TestQAFixesOwnerGuardsGoalCapDonateAndButtons(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(owner))
 	evHandle := QuickCreatePage(cross(cur), "event", "qa-ev", "QA Event", "woman-3", "")
 	evOut := Render(evHandle)
-	if !strings.Contains(evOut, "func=ConfigureForOwner") || !strings.Contains(evOut, "capacity=50") {
+	if !strings.Contains(evOut, "0 / 50 seats") || !strings.Contains(evOut, "func=Join") {
 		t.Fatalf("expected RSVP ConfigureForOwner with capacity=50 prefilled:\n%s", evOut)
 	}
 	testing.SetRealm(testing.NewUserRealm(visitor))
