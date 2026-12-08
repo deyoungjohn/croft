@@ -82,7 +82,8 @@ func TestOnboardingProfileAndCommunityFirstQuickCreate(cur realm, t *testing.T) 
 	for _, want := range []string{
 		croftkit.CroftIconURL,
 		"Welcome to Croft",
-		"SetProfile",
+		"SetUsername",
+		"SetAvatar",
 		studioURL + "?type=community&template=1",
 		"Use Mike", "Use David", "Use Maya", "Use Zara",
 	} {
@@ -99,5 +100,35 @@ func TestOnboardingProfileAndCommunityFirstQuickCreate(cur realm, t *testing.T) 
 	dirOut := Render("dir/community")
 	if !strings.Contains(dirOut, "Lagos Builders Guild") || !strings.Contains(dirOut, "by Ada Lovelace") {
 		t.Fatalf("expected community page with author display name in :dir/community:\n%s", dirOut)
+	}
+}
+
+func TestSetUsernameAndSetAvatarIndependentNoPortfolio(cur realm, t *testing.T) {
+	resetState()
+	bob := testutils.TestAddress("bob-profile-only")
+	testing.SetRealm(testing.NewUserRealm(bob))
+
+	// User can pick an avatar FIRST without setting displayName and without creating a portfolio.
+	SetAvatar(cross(cur), "daniel")
+	if AvatarOf(bob.String()) == "" {
+		t.Fatalf("expected avatar URL after SetAvatar")
+	}
+	if len(PagesOf(bob.String())) != 0 || PortfolioOf(bob.String()) != "" {
+		t.Fatalf("SetAvatar must not auto-create any page or portfolio")
+	}
+
+	// User can set username independently — still zero pages/portfolio created.
+	SetUsername(cross(cur), "Bob Builder")
+	if got := DisplayNameOf(bob.String()); got != "Bob Builder" {
+		t.Fatalf("DisplayNameOf = %q, want Bob Builder", got)
+	}
+	if len(PagesOf(bob.String())) != 0 || PortfolioOf(bob.String()) != "" {
+		t.Fatalf("SetUsername must not auto-create any page or portfolio")
+	}
+
+	// Updating avatar again preserves existing username cleanly.
+	SetAvatar(cross(cur), "mike")
+	if got := DisplayNameOf(bob.String()); got != "Bob Builder" {
+		t.Fatalf("SetAvatar overwrote DisplayNameOf: got %q", got)
 	}
 }

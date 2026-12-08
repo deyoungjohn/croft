@@ -18,9 +18,9 @@ func renderStart() string {
 	// Step 1: Optional Profile & Visual Avatar Picker
 	b.WriteString("## 1. Set your username & avatar (optional)\n\n")
 	b.WriteString("Set your on-chain username below, or pick any built-in avatar (zero hosting needed).\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("SetProfile").URL(), "Set username", "success"))
+	b.WriteString(gnoButton(txlink.NewLink("SetUsername").URL(), "Set username", "success"))
 	b.WriteByte(' ')
-	b.WriteString(gnoButton(txlink.NewLink("SetProfile").AddArgs("avatar", "default").URL(), "Use default avatar", "outline"))
+	b.WriteString(gnoButton(txlink.NewLink("SetAvatar").AddArgs("avatar", "default").URL(), "Use default avatar", "outline"))
 	b.WriteString("\n\n")
 
 	b.WriteString("### Built-in Avatars\n\n")
@@ -28,14 +28,14 @@ func renderStart() string {
 	for _, id := range croftkit.MaleAvatarPresets() {
 		lbl := croftkit.AvatarLabel(id)
 		b.WriteString("![" + lbl + "](" + croftkit.PresetAvatarURL(id) + ")\n\n")
-		b.WriteString(gnoButton(txlink.NewLink("SetProfile").AddArgs("avatar", strings.ToLower(lbl)).URL(), "Use "+lbl, "outline"))
+		b.WriteString(gnoButton(txlink.NewLink("SetAvatar").AddArgs("avatar", strings.ToLower(lbl)).URL(), "Use "+lbl, "outline"))
 		b.WriteString("\n\n")
 	}
 	b.WriteString("<gno-columns-sep />\n\n")
 	for _, id := range croftkit.FemaleAvatarPresets() {
 		lbl := croftkit.AvatarLabel(id)
 		b.WriteString("![" + lbl + "](" + croftkit.PresetAvatarURL(id) + ")\n\n")
-		b.WriteString(gnoButton(txlink.NewLink("SetProfile").AddArgs("avatar", strings.ToLower(lbl)).URL(), "Use "+lbl, "outline"))
+		b.WriteString(gnoButton(txlink.NewLink("SetAvatar").AddArgs("avatar", strings.ToLower(lbl)).URL(), "Use "+lbl, "outline"))
 		b.WriteString("\n\n")
 	}
 	b.WriteString("</gno-columns>\n\n")
@@ -82,9 +82,9 @@ func renderBuild() string {
 	b.WriteString("> **Using an AI agent with `gnomcp`?** Point your agent at `agent/SKILL.md` and call `PublishCroftfile(slug, croftfile)` on `gno.land/r/nym-croft001/croft/v0` to publish any page in a single transaction.\n\n")
 
 	b.WriteString("### Direct Realm Endpoints (for AI Agents & Advanced Users)\n\n")
-	b.WriteString(gnoButton(txlink.NewLink("PublishCroftfile").URL(), "PublishCroftfile (1 tx)", "outline"))
+	b.WriteString(gnoButton(txlink.NewLink("PublishCroftfile").URL(), "PublishCroftfile", "outline"))
 	b.WriteByte(' ')
-	b.WriteString(gnoButton(txlink.NewLink("Claim").URL(), "Claim Gno username", "outline"))
+	b.WriteString(gnoButton(txlink.NewLink("SetUsername").URL(), "Set username", "outline"))
 	b.WriteString("\n\n---\n")
 	b.WriteString("[← Home](" + relativeRealmPath + ") · [Guided start](" + relativeRealmPath + ":start) · [Widget catalog](" + relativeRealmPath + ":catalog) · [Metrics](" + relativeRealmPath + ":metrics)\n")
 	return b.String()
