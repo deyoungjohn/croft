@@ -459,7 +459,6 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString("This campaign has reached its target and is no longer accepting contributions.\n\n")
 			sb.WriteString("_✅ Target met · Escrowed funds automatically paid out to `" + shortAddr(payoutWallet.String()) + "`._\n\n")
 		} else {
-			sb.WriteString("### Fuel the Change\n\n")
 			for _, amt := range parsed.Presets {
 				url := buildTipURL(ctx.Owner, pid, amt)
 				sb.WriteString(`<gno-button href="`)

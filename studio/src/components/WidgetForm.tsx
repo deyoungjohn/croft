@@ -1016,6 +1016,171 @@ function CodeForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
 }
 
 /* -------------------------------------------------------------------------- */
+/* ShowcaseForm (Selected Works / Showcase): structured rows with add/remove  */
+/* -------------------------------------------------------------------------- */
+interface ShowcaseRow {
+  title: string;
+  url: string;
+  status: string;
+  desc: string;
+}
+
+function parseShowcaseCfg(cfg: string): ShowcaseRow[] {
+  if (!cfg.trim()) return [{ title: "", url: "", status: "", desc: "" }];
+  const rows = cfg
+    .split(";")
+    .map((raw) => raw.trim())
+    .filter(Boolean)
+    .map((item) => {
+      const parts = item.split("|").map((x) => x.trim());
+      const head = parts[0] || "";
+      const eq = head.indexOf("=");
+      const title = eq >= 0 ? head.slice(0, eq).trim() : head;
+      const url = eq >= 0 ? head.slice(eq + 1).trim() : "";
+      const status = parts[1] || "";
+      const desc = parts.slice(2).filter((f) => !f.startsWith("img=")).join(" | ");
+      return { title, url, status, desc };
+    });
+  return rows.length > 0 ? rows : [{ title: "", url: "", status: "", desc: "" }];
+}
+
+function serializeShowcaseRows(rows: ShowcaseRow[]): string {
+  const clean = (s: string) => s.replace(/[;|]/g, "").trim();
+  const filled = rows.filter(
+    (r) => r.title.trim() || r.url.trim() || r.status.trim() || r.desc.trim()
+  );
+  if (filled.length === 0) return "";
+  return filled
+    .map((r) => {
+      const title = clean(r.title).replace(/=/g, "");
+      const url = clean(r.url);
+      const status = clean(r.status);
+      const desc = clean(r.desc);
+      const base = `${title}=${url}`;
+      if (desc) return `${base} | ${status} | ${desc}`;
+      if (status) return `${base} | ${status}`;
+      return base;
+    })
+    .join(" ; ");
+}
+
+function ShowcaseForm({
+  pageType,
+  cfg,
+  onChange,
+}: {
+  pageType: PageType;
+  cfg: string;
+  onChange: (c: string) => void;
+}) {
+  const [rows, setRows] = useState<ShowcaseRow[]>(() => parseShowcaseCfg(cfg));
+  const lastEmitted = useRef(cfg);
+
+  useEffect(() => {
+    if (cfg !== lastEmitted.current) {
+      lastEmitted.current = cfg;
+      setRows(parseShowcaseCfg(cfg));
+    }
+  }, [cfg]);
+
+  const update = (next: ShowcaseRow[]) => {
+    const safe =
+      next.length > 0 ? next : [{ title: "", url: "", status: "", desc: "" }];
+    setRows(safe);
+    const out = serializeShowcaseRows(safe);
+    lastEmitted.current = out;
+    onChange(out);
+  };
+
+  const itemNoun = pageType === "portfolio" ? "work" : "item";
+
+  return (
+    <div className="space-y-3 pt-1">
+      {rows.map((r, i) => (
+        <div
+          key={i}
+          className="space-y-1 rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-3"
+        >
+          <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-[1.3fr_0.9fr_auto]">
+            <FloatingLabelInput
+              label={pageType === "portfolio" ? "Work title" : "Title"}
+              hint="e.g. Croft Platform"
+              value={r.title}
+              onChange={(e) =>
+                update(
+                  rows.map((x, idx) =>
+                    idx === i ? { ...x, title: e.target.value } : x
+                  )
+                )
+              }
+            />
+            <FloatingLabelInput
+              label="Status (optional)"
+              hint="e.g. live, beta"
+              tooltip="Short status badge shown next to the title."
+              value={r.status}
+              onChange={(e) =>
+                update(
+                  rows.map((x, idx) =>
+                    idx === i ? { ...x, status: e.target.value } : x
+                  )
+                )
+              }
+            />
+            <button
+              type="button"
+              onClick={() => update(rows.filter((_, idx) => idx !== i))}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400"
+              title={`Remove ${itemNoun}`}
+              aria-label={`Remove ${itemNoun} ${i + 1}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+          <FloatingLabelInput
+            label="Link URL"
+            hint="https://... or /r/nym-croft001/croft/v0"
+            tooltip="Required https:// URL or on-chain Gno realm path (/r/...)."
+            value={r.url}
+            error={validateRealHttpsURL(r.url, true)}
+            onChange={(e) =>
+              update(
+                rows.map((x, idx) =>
+                  idx === i ? { ...x, url: stripSpaces(e.target.value) } : x
+                )
+              )
+            }
+          />
+          <FloatingLabelInput
+            label="Description"
+            hint="Short description of what you built..."
+            value={r.desc}
+            onChange={(e) =>
+              update(
+                rows.map((x, idx) =>
+                  idx === i ? { ...x, desc: e.target.value } : x
+                )
+              )
+            }
+          />
+        </div>
+      ))}
+      {rows.length < 6 && (
+        <button
+          type="button"
+          onClick={() =>
+            update([...rows, { title: "", url: "", status: "", desc: "" }])
+          }
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
+        >
+          <Plus className="h-3.5 w-3.5" /> Add {itemNoun} ({rows.length}/6)
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* Main WidgetForm Router                                                     */
 /* -------------------------------------------------------------------------- */
 export default function WidgetForm({ slot, pageType, onChange, slotError }: Props) {
@@ -1125,6 +1290,8 @@ export default function WidgetForm({ slot, pageType, onChange, slotError }: Prop
       return <PairListForm kind={kind} cfg={cfg} onChange={onChange} />;
     if (kind === "callout") return <CalloutForm cfg={cfg} onChange={onChange} />;
     if (kind === "code") return <CodeForm cfg={cfg} onChange={onChange} />;
+    if (kind === "showcase")
+      return <ShowcaseForm pageType={pageType} cfg={cfg} onChange={onChange} />;
 
     const hints: Record<string, string> = {
       showcase: "Title=https://url | status | Short description ; Second=/r/ns/pkg | live | Desc",
@@ -1151,7 +1318,7 @@ export default function WidgetForm({ slot, pageType, onChange, slotError }: Prop
   return (
     <div>
       {renderInner()}
-      {kind !== "bio" && kind !== "showcase" && kind !== "experience" && (
+      {kind !== "bio" && kind !== "experience" && (
         <p
           role={slotError ? "alert" : undefined}
           aria-live="polite"

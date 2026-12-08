@@ -272,7 +272,7 @@ func PostCountPage(owner address, pageID string) int {
 func Render(path string) string {
 	p := strings.TrimSpace(path)
 	if p == "" {
-		return "# Croft Timeline\n\nOn-chain X-style timelines & community feeds. Pass `:<owner_address>` to view."
+		return "# Croft Updates\n\nOn-chain status updates & community feeds. Pass `:<owner_address>` to view."
 	}
 	ownerStr := p
 	pageID := ""
@@ -298,7 +298,7 @@ type adapter struct{}
 func (adapter) Kind() string { return "feed" }
 
 func (adapter) Describe() string {
-	return "On-chain X-style timeline & community feed with ❤️ Likes and 💬 Replies"
+	return "On-chain status updates & community feed with ❤️ Likes and 💬 Replies"
 }
 
 func (adapter) ValidateCfg(cfg string) error {
@@ -330,20 +330,20 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString(`" />`)
 		sb.WriteString(" _Member updates · non-members can ❤️ like & 💬 reply below._\n\n")
 	} else {
-		sb.WriteString("### Timeline\n\n")
+		sb.WriteString("### Updates\n\n")
 		postURL := txlink.Realm(realmPath).NewLink("PostForOwner").
 			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
 			URL()
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(postURL)
-		sb.WriteString(`" label="✍️ Post to timeline" variant="`)
+		sb.WriteString(`" label="✍️ Post update" variant="`)
 		sb.WriteString(btnVariant)
 		sb.WriteString(`" />`)
 		sb.WriteString(" _Owner updates · visitors can ❤️ like & 💬 reply below._\n\n")
 	}
 
 	if f == nil || f.posts.Size() == 0 {
-		sb.WriteString("_No posts on this timeline yet._\n")
+		sb.WriteString("_No updates posted yet._\n")
 		return sb.String()
 	}
 

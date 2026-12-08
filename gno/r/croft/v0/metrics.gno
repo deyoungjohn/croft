@@ -84,7 +84,7 @@ func renderMetrics() string {
 	b.WriteString("| Tips & campaign funds forwarded (non-owner) | " + strconv.Itoa(tipCount) + " (unique tippers: " + strconv.Itoa(tippers) + ", volume: " + formatUgnot(tipVolume) + " GNOT) |\n")
 	b.WriteString("| Poll votes (non-owner) | " + strconv.Itoa(pollVotes) + " (unique voters: " + strconv.Itoa(pollVoters) + ") |\n")
 	b.WriteString("| Event RSVPs (non-owner) | " + strconv.Itoa(rsvpCount) + " (unique attendees: " + strconv.Itoa(rsvpAttendees) + ") |\n")
-	b.WriteString("| Timeline & community posts | " + strconv.Itoa(feedPosts) + " (❤️ " + strconv.Itoa(feedLikes) + " likes, 💬 " + strconv.Itoa(feedReplies) + " replies, " + strconv.Itoa(feedEngagers) + " engagers) |\n")
+	b.WriteString("| Updates & community posts | " + strconv.Itoa(feedPosts) + " (❤️ " + strconv.Itoa(feedLikes) + " likes, 💬 " + strconv.Itoa(feedReplies) + " replies, " + strconv.Itoa(feedEngagers) + " engagers) |\n")
 	b.WriteString("| Third-party widget kinds registered | " + strconv.Itoa(len(metrics.ImportsKnown)) + " |\n\n")
 
 	if len(metrics.ImportsKnown) > 0 {

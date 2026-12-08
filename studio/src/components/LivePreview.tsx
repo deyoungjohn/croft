@@ -136,10 +136,10 @@ export default function LivePreview({ page, walletAddress }: Props) {
         const isComm = page.type === "community";
         return (
           <div className="space-y-2.5">
-            <h3 className="text-sm font-semibold">{isComm ? "Member updates" : "Timeline"}</h3>
+            <h3 className="text-sm font-semibold">{isComm ? "Member updates" : "Updates"}</h3>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span style={btnPrimaryStyle} className={`inline-flex items-center rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>
-                ✍️ {isComm ? "Post member update" : "Post to timeline"} ⚡
+                ✍️ {isComm ? "Post member update" : "Post update"} ⚡
               </span>
               <span className={`font-normal italic ${muted}`}>
                 {isComm
@@ -258,7 +258,6 @@ export default function LivePreview({ page, walletAddress }: Props) {
                 <div className="mt-2 text-xs font-normal">░░░░░░░░░░</div>
               </div>
               <div className={frameCls}>
-                <div className="mb-2 text-sm font-semibold">Fuel the Change</div>
                 <div className="flex flex-col gap-1.5">
                   {amounts.map((a, i) => (
                     <span key={i} style={btnPrimaryStyle} className={`w-full rounded px-2.5 py-1 text-center text-xs font-semibold ${btnPrimary}`}>

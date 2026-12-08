@@ -207,7 +207,10 @@ func TestTipjarFundingGoalModeT16(cur realm, t *testing.T) {
 		PageID: "alice/campaign",
 		Cfg:    `amounts=1,5 ; goal=10 ; label=Docs <gno-button href="/r/x$help" />`,
 	})
-	for _, want := range []string{"🎯", "5 / 10 GNOT", "50% funded", "Fuel the Change", "⚡ Fund 1 GNOT", "Top tippers", "Recent tips"} {
+	if strings.Contains(out, "Fuel the Change") {
+		t.Errorf("tipjar render must not include default Fuel the Change headline:\n%s", out)
+	}
+	for _, want := range []string{"🎯", "5 / 10 GNOT", "50% funded", "⚡ Fund 1 GNOT", "Top tippers", "Recent tips"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("goal render missing %q:\n%s", want, out)
 		}
