@@ -192,10 +192,57 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 // Works for any wallet without requiring a portfolio or any Croft page.
 // avatar accepts built-in presets ("man-1".."man-5", "woman-1".."woman-5", "default"),
 // a custom https:// image URL, or "" to keep/clear.
+// SetUsername sets or updates the caller's Croft username/display name
+// without creating any portfolio or other page.
+func SetUsername(cur realm, username string) {
+	caller := requireUserCaller(cur)
+	name := strings.TrimSpace(username)
+	if name == "" {
+		panic("username is required — please enter your preferred username")
+	}
+	if err := croftkit.CheckPrintableSingleLine(name); err != nil {
+		panic("invalid username: " + err.Error())
+	}
+	if utf8.RuneCountInString(name) > croftkit.MaxDisplayChars {
+		panic("username exceeds max length of " + strconv.Itoa(croftkit.MaxDisplayChars) + " characters")
+	}
+	prof := getProfile(caller)
+	if prof == nil {
+		prof = &Profile{}
+	}
+	prof.DisplayName = name
+	prof.Updated = runtime.ChainHeight()
+	profiles.Set(caller.String(), prof)
+	recordAction(caller, "SetUsername")
+}
+
+// SetAvatar sets or updates the caller's avatar PFP ("mike".."zara", "default",
+// or https:// image URL) without requiring a display name or creating any page.
+func SetAvatar(cur realm, avatar string) {
+	caller := requireUserCaller(cur)
+	raw := strings.TrimSpace(avatar)
+	if raw == "" {
+		panic("avatar is required — choose a built-in preset (e.g. mike, jenny, default) or https:// URL")
+	}
+	avURL, err := croftkit.ResolveAvatarURL(raw)
+	if err != nil {
+		panic(err.Error())
+	}
+	prof := getProfile(caller)
+	if prof == nil {
+		prof = &Profile{}
+	}
+	prof.AvatarURL = avURL
+	prof.Updated = runtime.ChainHeight()
+	profiles.Set(caller.String(), prof)
+	recordAction(caller, "SetAvatar")
+}
+
 func SetProfile(cur realm, displayName, avatar string) {
 	caller := requireUserCaller(cur)
+	prof := getProfile(caller)
 	name := strings.TrimSpace(displayName)
-	if name == "" {
+	if name == "" && (prof == nil || prof.DisplayName == "") {
 		panic("display name is required — please enter your preferred display name")
 	}
 	if err := croftkit.CheckPrintableSingleLine(name); err != nil {
@@ -208,7 +255,6 @@ func SetProfile(cur realm, displayName, avatar string) {
 	if err != nil {
 		panic(err.Error())
 	}
-	prof := getProfile(caller)
 	if prof == nil {
 		prof = &Profile{}
 	}

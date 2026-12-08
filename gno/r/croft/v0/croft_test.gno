@@ -265,7 +265,7 @@ func TestM3RoutesAndAdminGates(cur realm, t *testing.T) {
 
 	// :build route redirects to Croft Studio and exposes AI agent / gnomcp endpoints
 	buildOut := Render("build")
-	for _, want := range []string{"Croft Studio", "gnomcp", "PublishCroftfile", "Claim", studioURL} {
+	for _, want := range []string{"Croft Studio", "gnomcp", "PublishCroftfile", "SetUsername", studioURL} {
 		if !strings.Contains(buildOut, want) {
 			t.Errorf("build route missing %q:\n%s", want, buildOut)
 		}
