@@ -482,15 +482,6 @@ function HeroForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
         error={validateRealHttpsURL(st.ctaURL)}
         onChange={(e) => update({ ctaURL: stripSpaces(e.target.value) })}
       />
-      <FloatingLabelInput
-        containerClassName="sm:col-span-2"
-        label="Hero Image URL"
-        hint="https://example.com/banner.png"
-        tooltip="Optional https:// cover image rendered above your hero banner."
-        value={st.imgURL}
-        error={validateRealHttpsURL(st.imgURL)}
-        onChange={(e) => update({ imgURL: stripSpaces(e.target.value) })}
-      />
     </div>
   );
 }

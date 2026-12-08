@@ -322,6 +322,7 @@ export default function VisualBuilder({
           />
           <FloatingLabelInput
             id="field-page-tags"
+            containerClassName="sm:col-span-2"
             label="Discovery Tags"
             hint="gno, dao, builders"
             tooltip="Up to 5 comma-separated lowercase tags for the Croft directory."
@@ -334,19 +335,6 @@ export default function VisualBuilder({
               onRawTagsChange(raw);
               const { tags } = validateDiscoveryTags(raw);
               patch({ tags });
-            }}
-          />
-          <FloatingLabelInput
-            id="field-page-cover"
-            label="Cover Banner URL"
-            hint="https://example.com/cover.png"
-            tooltip="Optional https:// image displayed at the top of your published page."
-            value={page.cover}
-            error={showErr("cover")}
-            onBlur={() => markTouched("cover")}
-            onChange={(e) => {
-              markTouched("cover");
-              patch({ cover: e.target.value.replace(/\s+/g, "") });
             }}
           />
         </div>
