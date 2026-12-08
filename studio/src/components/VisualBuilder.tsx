@@ -267,6 +267,7 @@ export default function VisualBuilder({
                 ["project", "⚙️ Technical"],
                 ["project:creative", "🎨 Creative"],
                 ["project:research", "🔬 Research"],
+                ["project:swarm", "🤖 Agent Swarm"],
               ] as const
             ).map(([tpl, lbl]) => (
               <button

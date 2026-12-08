@@ -82,7 +82,7 @@ export default function StudioApp() {
         const mappedKey =
           rawType === "project:technical"
             ? "project"
-            : rawType === "project:creative" || rawType === "project:research"
+            : rawType === "project:creative" || rawType === "project:research" || rawType === "project:swarm"
             ? rawType
             : rawType === "community" ||
               rawType === "event" ||
