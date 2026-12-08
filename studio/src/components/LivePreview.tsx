@@ -25,9 +25,10 @@ export default function LivePreview({ page, walletAddress }: Props) {
   const surface = dark
     ? "bg-[#0e0e0e] text-[#e2e2e2] border-[#292929]"
     : "bg-white text-[#141414] border-[#e2e2e2]";
+  const compact = page.cards === "compact";
   const frameCls = dark
-    ? "border border-[#292929] bg-[#141414] rounded-md p-3.5"
-    : "border border-[#e2e2e2] bg-[#fafafa] rounded-md p-3.5";
+    ? `border border-[#292929] bg-[#141414] rounded-md ${compact ? "p-2.5" : "p-3.5"}`
+    : `border border-[#e2e2e2] bg-[#fafafa] rounded-md ${compact ? "p-2.5" : "p-3.5"}`;
   const pal = getAccentPalette(page.accent);
   const linkPal = getAccentPalette(page.linkColor || page.accent);
   const linkHex = dark ? linkPal.textDark : linkPal.textLight;
@@ -147,15 +148,25 @@ export default function LivePreview({ page, walletAddress }: Props) {
                   : "Owner updates · visitors can ❤️ like & 💬 reply."}
               </span>
             </div>
-            <div className={frameCls}>
-              <div className="text-xs font-semibold">@{page.slug || "owner"}</div>
-              <p className="mt-1.5 text-sm font-[450]">Your on-chain posts will appear here with UTC timestamps, ❤️ likes, and 💬 replies.</p>
-              <div className={`mt-2 flex items-center gap-2 text-xs ${muted}`}>
-                <span className="font-normal italic">Live UTC timestamp</span>
-                <span className={`rounded px-2 py-0.5 font-semibold ${btnOutline}`}>❤️ 0 ⚡</span>
-                <span className={`rounded px-2 py-0.5 font-semibold ${btnOutline}`}>💬 0 ⚡</span>
+            {compact ? (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-[450]">
+                <span className="font-semibold">@{page.slug || "owner"}</span>
+                <span>— Your on-chain posts will appear here cleanly inline.</span>
+                <span className={`italic ${muted}`}>(Live UTC)</span>
+                <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnOutline}`}>❤️ 0 ⚡</span>
+                <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnOutline}`}>💬 0 ⚡</span>
               </div>
-            </div>
+            ) : (
+              <div className={frameCls}>
+                <div className="text-xs font-semibold">@{page.slug || "owner"}</div>
+                <p className="mt-1.5 text-sm font-[450]">Your on-chain posts will appear here with UTC timestamps, ❤️ likes, and 💬 replies.</p>
+                <div className={`mt-2 flex items-center gap-2 text-xs ${muted}`}>
+                  <span className="font-normal italic">Live UTC timestamp</span>
+                  <span className={`rounded px-2 py-0.5 font-semibold ${btnOutline}`}>❤️ 0 ⚡</span>
+                  <span className={`rounded px-2 py-0.5 font-semibold ${btnOutline}`}>💬 0 ⚡</span>
+                </div>
+              </div>
+            )}
           </div>
         );
       }
@@ -448,6 +459,15 @@ export default function LivePreview({ page, walletAddress }: Props) {
             </h3>
             {items.length === 0 ? (
               <p className={`text-xs font-normal italic ${muted}`}>Add items to display here.</p>
+            ) : compact ? (
+              <ul className="list-disc space-y-1 pl-5 text-xs font-[450] leading-relaxed">
+                {items.map((it, i) => (
+                  <li key={i}>
+                    <span className="font-semibold">{it.title}</span>
+                    {it.desc && <span className={muted}> — {it.desc}</span>}
+                  </li>
+                ))}
+              </ul>
             ) : (
               <div className="space-y-2">
                 {items.map((it, i) => (
@@ -482,6 +502,22 @@ export default function LivePreview({ page, walletAddress }: Props) {
             </h3>
             {items.length === 0 ? (
               <p className={`text-xs font-normal italic ${muted}`}>Add showcase cards to display here.</p>
+            ) : compact ? (
+              <ul className="list-disc space-y-1 pl-5 text-xs font-[450] leading-relaxed">
+                {items.map((it, i) => (
+                  <li key={i}>
+                    <span className="font-semibold" style={{ color: linkHex }}>
+                      {it.title}
+                    </span>
+                    {it.status && (
+                      <span className={`ml-1.5 rounded px-1 py-0.5 text-[10px] font-semibold uppercase ${dark ? "bg-[#1f1f1f] text-zinc-300" : "bg-[#ececec] text-zinc-700"}`}>
+                        {it.status}
+                      </span>
+                    )}
+                    {it.desc && <span className={muted}> — {it.desc}</span>}
+                  </li>
+                ))}
+              </ul>
             ) : (
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {items.map((it, i) => (
@@ -632,10 +668,10 @@ export default function LivePreview({ page, walletAddress }: Props) {
               <strong className="font-semibold">Blank page preview:</strong> Fill in your title and slug, add widgets on the left (or switch to AI Prompt mode), and watch your on-chain gnoweb page render live here.
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className={compact ? "space-y-2.5" : "space-y-4"}>
               {page.slots.map((slot, i) => (
                 <div key={slot.id}>
-                  {i > 0 && <hr className={`mb-4 ${dark ? "border-[#292929]" : "border-[#e2e2e2]"}`} />}
+                  {i > 0 && <hr className={`${compact ? "mb-2.5" : "mb-4"} ${dark ? "border-[#292929]" : "border-[#e2e2e2]"}`} />}
                   {renderSlot(slot)}
                 </div>
               ))}
