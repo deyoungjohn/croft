@@ -4,7 +4,7 @@ import { nextSlotId, slugify } from "./croftfile";
 export const EXAMPLE_PROMPTS = [
   "Create a Lagos Gno Meetup event page for Friday with RSVP, schedule, FAQ, and links to https://gno.land",
   "Build an open Gno Builders Guild community hub with member updates, a poll, and links to https://docs.gno.land",
-  "Make a crowdfunding campaign called 'Translate Gno Docs' with a 100 GNOT goal, roadmap, and timeline updates",
+  "Make a crowdfunding campaign called 'Translate Gno Docs' with a 100 GNOT goal, roadmap, and status updates",
   "Launch a technical project page for 'PulseDB' with showcase, code snippet, roadmap, poll, and 1/5 GNOT donate widget",
   "Create a personal portfolio for 'Young — Gno Builder in Lagos' with Mike avatar, bio, links, guestbook, and tip jar",
 ];

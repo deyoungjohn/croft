@@ -607,9 +607,9 @@
     },
     {
       "kind": "feed",
-      "label": "Timeline",
+      "label": "Updates",
       "category": "Interactive",
-      "desc": "Personal micro-updates with visitor likes and replies.",
+      "desc": "Personal status updates with visitor likes and replies.",
       "features": [
         "Owner posts",
         "Visitor likes & replies",

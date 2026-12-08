@@ -69,7 +69,7 @@ func TestFeedSecurityAndLimits(cur realm, t *testing.T) {
 	if strings.Contains(out, `<gno-button href="/r/evil`) || strings.Contains(out, "/r/evil$help") {
 		t.Fatalf("forged button survived in feed render:\n%s", out)
 	}
-	if !strings.Contains(out, "### Timeline") || !strings.Contains(out, "<gno-frame>") || !strings.Contains(out, "**@alice**") {
+	if !strings.Contains(out, "### Updates") || !strings.Contains(out, "<gno-frame>") || !strings.Contains(out, "**@alice**") {
 		t.Fatalf("expected X-style Timeline cards in feed render:\n%s", out)
 	}
 }
