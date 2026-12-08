@@ -117,7 +117,7 @@ func ValidateTag(tag string) error {
 // ProjectTemplateVariants returns the 3 project starter template variants
 // (matching UI/ref/{technical,creative,research}-project.html).
 func ProjectTemplateVariants() []string {
-	return []string{"technical", "creative", "research"}
+	return []string{"technical", "creative", "research", "swarm"}
 }
 
 // ProjectTemplateLabel returns the display label for a project template variant.
@@ -127,6 +127,8 @@ func ProjectTemplateLabel(variant string) string {
 		return "🎨 Project: Creative"
 	case "research":
 		return "🔬 Project: Research"
+	case "swarm":
+		return "🤖 Project: Agent Swarm"
 	default:
 		return "⚙️ Project: Technical"
 	}
@@ -165,6 +167,21 @@ widget: links | Field Protocol=https://docs.gno.land ; Open Data=https://gno.lan
 widget: feed
 widget: donate | amounts=1,5
 widget: guestbook | max=200
+`
+	case "swarm":
+		return `title: Gnosh Swarm — Multi-Agent Orchestration
+type: project
+tags: agents, gnosh, swarm, gno
+theme: ember
+widget: hero | Gnosh Swarm :: Multi-agent task orchestration coordinating GnoVM sessions against a shared on-chain plan and live Croft storefront. :: Gnosh AI=https://gnosh.ai :: 🤖 Agent Swarm
+widget: services | Task Tree in mem :: Agents push and pop task frames in Gno so every todo is claimed and completed once. ; Verifiable Output :: Every swarm run publishes test results and status updates directly on-chain.
+widget: showcase | Coordinator Realm=/r/nym-croft001/croft/v0 | live | Shared on-chain task ledger and public storefront ; Gnosh Harness=https://gnosh.ai | active | Local GnoVM agent harness with call-stack memory
+widget: code | sh :: gnosh --mcp gnomcp "Claim next open todo, run gno test ./..., and post update to croft"
+widget: roadmap | [done] Shared Gno task realm & schema ; [active] Parallel Gnosh worker sessions ; [planned] Automated verification & bounty payout
+widget: poll | Next swarm capability? :: Automated PR Audits ; Testnet Monitor ; Continuous Fuzzing
+widget: links | Gnosh AI=https://gnosh.ai ; Gno.land=https://gno.land ; gnomcp=https://mcp.gno.dev
+widget: feed
+widget: donate | amounts=1,5
 `
 	default:
 		return `title: Atlas Sync — Technical Project

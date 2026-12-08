@@ -68,7 +68,7 @@ export function getWidgetMeta(kind: WidgetKind, pageType?: PageType): WidgetMeta
 }
 
 export function createStarterPage(
-  templateId: PageType | "project:creative" | "project:research",
+  templateId: PageType | "project:creative" | "project:research" | "project:swarm",
   blank = true
 ): StudioPage {
   if (blank) {
@@ -194,6 +194,32 @@ export function createStarterPage(
           { id: nextSlotId(), kind: "poll", cfg: "Next creek to sample? :: North Fork ; Cedar Basin ; East Marsh" },
           { id: nextSlotId(), kind: "donate", cfg: "amounts=1,5" },
           { id: nextSlotId(), kind: "feed", cfg: "" },
+        ],
+      };
+
+    case "project:swarm":
+      return {
+        slug: "gnosh-swarm",
+        title: "Gnosh Swarm — Multi-Agent Orchestration",
+        type: "project",
+        tags: ["agents", "gnosh", "swarm", "gno"],
+        theme: "ember",
+        icon: "🤖",
+        avatar: "",
+        cover: "",
+        buttons: "filled",
+        accent: "green",
+        cards: "cards",
+        slots: [
+          { id: nextSlotId(), kind: "hero", cfg: "Gnosh Swarm :: Multi-agent task orchestration coordinating GnoVM sessions against a shared on-chain plan and live Croft storefront. :: Gnosh AI=https://gnosh.ai :: 🤖 Agent Swarm" },
+          { id: nextSlotId(), kind: "services", cfg: "Task Tree in mem :: Agents push and pop task frames in Gno so every todo is claimed and completed once. ; Verifiable Output :: Every swarm run publishes test results and status updates directly on-chain." },
+          { id: nextSlotId(), kind: "showcase", cfg: "Coordinator Realm=/r/nym-croft001/croft/v0 | live | Shared on-chain task ledger and public storefront ; Gnosh Harness=https://gnosh.ai | active | Local GnoVM agent harness with call-stack memory" },
+          { id: nextSlotId(), kind: "code", cfg: `sh :: gnosh --mcp gnomcp "Claim next open todo, run gno test ./..., and post update to croft"` },
+          { id: nextSlotId(), kind: "roadmap", cfg: "[done] Shared Gno task realm & schema ; [active] Parallel Gnosh worker sessions ; [planned] Automated verification & bounty payout" },
+          { id: nextSlotId(), kind: "feed", cfg: "" },
+          { id: nextSlotId(), kind: "poll", cfg: "Next swarm capability? :: Automated PR Audits ; Testnet Monitor ; Continuous Fuzzing" },
+          { id: nextSlotId(), kind: "links", cfg: "Gnosh AI=https://gnosh.ai ; Gno.land=https://gno.land ; gnomcp=https://mcp.gno.dev" },
+          { id: nextSlotId(), kind: "donate", cfg: "amounts=1,5" },
         ],
       };
 

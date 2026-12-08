@@ -292,6 +292,8 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 		tplSrc = croftkit.ProjectStarterTemplate("creative")
 	case "project:research":
 		tplSrc = croftkit.ProjectStarterTemplate("research")
+	case "project:swarm":
+		tplSrc = croftkit.ProjectStarterTemplate("swarm")
 	default:
 		pt := croftkit.NormalizePageType(rawType)
 		if !croftkit.IsValidPageType(pt) {
