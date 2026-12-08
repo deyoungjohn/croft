@@ -10,6 +10,7 @@ import (
 	"gno.land/r/nym-croft001/feed/v0"
 	"gno.land/r/nym-croft001/tipjar/v0"
 	"gno.land/r/nym-croft001/poll/v0"
+	"gno.land/r/nym-croft001/rsvp/v0"
 	susers "gno.land/r/sys/users"
 )
 
@@ -135,6 +136,7 @@ func PublishCroftfile(cur realm, slug, src string) string {
 		page = createPage(caller, targetHandle, setPrimary)
 	}
 
+	requireSinglePortfolio(page.Owner, spec.Type, page.Handle)
 	applySpecToPage(cur, page, spec)
 	recordAction(caller, "PublishCroftfile")
 	return page.Handle
@@ -179,6 +181,9 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 		}
 		if s.Kind == "poll" && strings.TrimSpace(s.Cfg) != "" {
 			poll.SyncFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
+		}
+		if s.Kind == "rsvp" {
+			rsvp.SyncFromHost(cross(cur), page.Owner, page.Handle, page.Title, s.Cfg)
 		}
 	}
 }
@@ -293,6 +298,7 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 		panic("page handle already exists: " + handle)
 	}
 
+	requireSinglePortfolio(caller, spec.Type, handle)
 	page := createPage(caller, handle, setPrimary)
 	applySpecToPage(cur, page, spec)
 	if avURL != "" {
@@ -530,6 +536,7 @@ func CreateBlankPage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 	if pages.Has(handle) {
 		panic("page handle already exists: " + handle)
 	}
+	requireSinglePortfolio(caller, pt, handle)
 	page := createPage(caller, handle, setPrimary)
 	page.Type = pt
 	page.Title = t
@@ -789,6 +796,32 @@ func OwnerOf(handle string) string {
 		return ""
 	}
 	return page.Owner.String()
+}
+
+// PortfolioOf returns the slug of owner's existing portfolio page, or "" if none.
+// Each wallet is allowed at most 1 portfolio page.
+func PortfolioOf(owner string) string {
+	addr := address(strings.TrimSpace(owner))
+	if !addr.IsValid() {
+		return ""
+	}
+	for _, h := range ownerPages(addr) {
+		p := getPage(h)
+		if p != nil && (p.Type == "" || p.Type == croftkit.PageTypePortfolio) {
+			return p.Handle
+		}
+	}
+	return ""
+}
+
+func requireSinglePortfolio(owner address, pageType, targetHandle string) {
+	if pageType != "" && pageType != croftkit.PageTypePortfolio {
+		return
+	}
+	existing := PortfolioOf(owner.String())
+	if existing != "" && existing != targetHandle {
+		panic("you already have a portfolio page ('" + existing + "') — each creator can have at most 1 portfolio page")
+	}
 }
 
 // PendingOwnerOf returns the pending transfer recipient for handle, or "".

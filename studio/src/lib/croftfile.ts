@@ -452,8 +452,27 @@ export function validateWidgetSlot(
 
   switch (slot.kind) {
     case "feed":
-    case "rsvp":
       return undefined;
+    case "rsvp": {
+      if (!cfg) return undefined;
+      for (const raw of cfg.split(";")) {
+        const part = raw.trim();
+        if (!part) continue;
+        if (part.startsWith("cap=")) {
+          const n = Number(part.slice(4).trim());
+          if (!Number.isInteger(n) || n < 1 || n > 500) {
+            return "RSVP capacity must be a whole number between 1 and 500.";
+          }
+        } else if (part.startsWith("title=")) {
+          if (part.slice(6).trim().length > 100) {
+            return "RSVP heading must be 100 characters or fewer.";
+          }
+        } else {
+          return "RSVP config accepts optional cap=50 and title=... separated by ';'.";
+        }
+      }
+      return undefined;
+    }
 
     case "bio":
       if (!cfg) return "Bio / Intro text cannot be empty.";

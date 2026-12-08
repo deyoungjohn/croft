@@ -58,6 +58,7 @@ export async function GET(req: NextRequest) {
   const network = searchParams.get("network") === "onyx" ? "onyx" : "local";
   const slug = (searchParams.get("slug") || "").trim().toLowerCase();
   const caller = (searchParams.get("caller") || "").trim();
+  const pageType = (searchParams.get("type") || "").trim().toLowerCase();
 
   if (!slug || !/^[a-z0-9_-]{3,40}$/.test(slug)) {
     return NextResponse.json({ available: true, checked: false });
@@ -71,6 +72,22 @@ export async function GET(req: NextRequest) {
     }
     const owner = parseGnoStringResult(ownerRaw);
     if (!owner) {
+      if (pageType === "portfolio" && caller) {
+        const existingPortRaw = await qeval(
+          rpcUrl,
+          `PortfolioOf("${escapeGnoString(caller)}")`
+        );
+        const existingPort = parseGnoStringResult(existingPortRaw);
+        if (existingPort && existingPort !== slug) {
+          return NextResponse.json({
+            available: false,
+            checked: true,
+            existing: false,
+            owner: "",
+            reason: `You already have a portfolio page ("${existingPort}") — max 1 portfolio per wallet.`,
+          });
+        }
+      }
       return NextResponse.json({
         available: true,
         checked: true,

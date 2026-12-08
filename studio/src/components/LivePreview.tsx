@@ -204,14 +204,21 @@ export default function LivePreview({ page, walletAddress }: Props) {
         );
       }
 
-      case "rsvp":
+      case "rsvp": {
+        let cap = "50";
+        let rsvpTitle = "";
+        for (const part of cfg.split(";")) {
+          const t = part.trim();
+          if (t.startsWith("cap=") && t.slice(4).trim()) cap = t.slice(4).trim();
+          else if (t.startsWith("title=") && t.slice(6).trim()) rsvpTitle = t.slice(6).trim();
+        }
         return (
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">Event RSVP</h3>
             <div className="space-y-2.5">
               <div className={frameCls}>
-                <div className="text-sm font-semibold">{page.title || "Event RSVP"}</div>
-                <div className="mt-1.5 text-xs font-normal">░░░░░░░░░░ 0 / 50 seats</div>
+                <div className="text-sm font-semibold">{rsvpTitle || page.title || "Event RSVP"}</div>
+                <div className="mt-1.5 text-xs font-normal">░░░░░░░░░░ 0 / {cap} seats</div>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   <span style={btnPrimaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>🎟️ RSVP ⚡</span>
                   <span className={`rounded px-2.5 py-1 text-xs font-semibold ${btnOutline}`}>🕵️ Private RSVP ⚡</span>
@@ -224,6 +231,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
             </div>
           </div>
         );
+      }
 
       case "tipjar":
       case "donate": {

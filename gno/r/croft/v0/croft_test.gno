@@ -568,3 +568,32 @@ func TestTwoStepOwnershipTransfer(cur realm, t *testing.T) {
 	SetTitleFor(cross(cur), sub, "Bob's DAO Hub")
 	SetHiddenFor(cross(cur), sub, false)
 }
+
+func TestOneTxRSVPAndSinglePortfolioLimit(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-rsvp-port")
+	testing.SetRealm(testing.NewUserRealm(alice))
+
+	// 1. Publishing an event with widget: rsvp | cap=75 auto-configures RSVP in 1 tx.
+	evSrc := "title: Lagos Gno Meetup\ntype: event\ntheme: oak\nwidget: rsvp | cap=75\n"
+	evH := PublishCroftfile(cross(cur), "lagos-meetup", evSrc)
+	evOut := Render(evH)
+	if strings.Contains(evOut, "Event not configured yet") {
+		t.Fatalf("expected 1-tx auto-configured RSVP, got unconfigured state:\n%s", evOut)
+	}
+	if !strings.Contains(evOut, "0 / 75 seats") || !strings.Contains(evOut, "Lagos Gno Meetup") {
+		t.Fatalf("expected 75-seat RSVP in event render:\n%s", evOut)
+	}
+
+	// 2. First portfolio succeeds, updating it succeeds, 2nd portfolio panics.
+	port1 := PublishCroftfile(cross(cur), "alice-dev", "title: Alice Dev\ntype: portfolio\ntheme: ember\n")
+	if PortfolioOf(alice.String()) != port1 {
+		t.Fatalf("PortfolioOf = %q, want %q", PortfolioOf(alice.String()), port1)
+	}
+	PublishCroftfile(cross(cur), "alice-dev", "title: Alice Senior Dev\ntype: portfolio\ntheme: moss\n")
+	assertPanics(t, "second portfolio page rejected", func() {
+		PublishCroftfile(cross(cur), "alice-second", "title: Second Portfolio\ntype: portfolio\ntheme: ember\n")
+	})
+	// Non-portfolio pages remain allowed up to MaxPagesPerOwner.
+	PublishCroftfile(cross(cur), "alice-guild", "title: Alice Guild\ntype: community\ntheme: moss\n")
+}

@@ -1031,17 +1031,54 @@ export default function WidgetForm({ slot, pageType, onChange, slotError }: Prop
   const { kind, cfg } = slot;
 
   const renderInner = () => {
-    if (kind === "feed" || kind === "rsvp") {
-      const hints: Record<string, string> = {
-        feed:
-          pageType === "community"
-            ? "On-chain Member Updates. Community pages auto-enable member posting on publish."
-            : "On-chain Updates feed. Visitors can like and reply to your posts.",
-        rsvp: "Capacity-capped Event RSVP with private seats and deposit-fair cancellation. Configure seats on-chain after publishing.",
-      };
+    if (kind === "feed") {
       return (
         <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2.5 text-xs font-normal text-zinc-400">
-          {hints[kind]}
+          {pageType === "community"
+            ? "On-chain Member Updates. Community pages auto-enable member posting on publish."
+            : "On-chain Updates feed. Visitors can like and reply to your posts."}
+        </div>
+      );
+    }
+    if (kind === "rsvp") {
+      let capVal = "";
+      let titleVal = "";
+      for (const part of cfg.split(";")) {
+        const t = part.trim();
+        if (t.startsWith("cap=")) capVal = t.slice(4).trim();
+        else if (t.startsWith("title=")) titleVal = t.slice(6).trim();
+      }
+      const emitRsvp = (nextCap: string, nextTitle: string) => {
+        const parts: string[] = [];
+        if (nextCap.trim()) parts.push(`cap=${stripSpaces(nextCap)}`);
+        if (nextTitle.trim()) parts.push(`title=${nextTitle.trim()}`);
+        onChange(parts.join(" ; "));
+      };
+      const capNum = Number(capVal);
+      const capErr =
+        capVal && (Number.isNaN(capNum) || !Number.isInteger(capNum) || capNum < 1 || capNum > 500)
+          ? "Capacity must be a whole number between 1 and 500."
+          : undefined;
+      return (
+        <div className="grid grid-cols-1 gap-x-3 gap-y-1 pt-1 sm:grid-cols-2">
+          <FloatingLabelInput
+            type="number"
+            min={1}
+            max={500}
+            label="Seat capacity"
+            hint="50"
+            tooltip="Max attendees (1–500, defaults to 50). Auto-opens RSVP in the same publish transaction."
+            value={capVal}
+            error={capErr}
+            onChange={(e) => emitRsvp(e.target.value, titleVal)}
+          />
+          <FloatingLabelInput
+            label="RSVP heading (optional)"
+            hint="Defaults to page title"
+            tooltip="Optional custom label shown on the Event RSVP card."
+            value={titleVal}
+            onChange={(e) => emitRsvp(capVal, e.target.value)}
+          />
         </div>
       );
     }

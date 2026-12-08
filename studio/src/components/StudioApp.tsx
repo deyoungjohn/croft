@@ -294,7 +294,7 @@ export default function StudioApp() {
       const clean = slugToCheck.trim().toLowerCase();
       if (!clean || !/^[a-z0-9_-]{3,40}$/.test(clean)) return undefined;
       try {
-        const params = new URLSearchParams({ network, slug: clean });
+        const params = new URLSearchParams({ network, slug: clean, type: page.type });
         if (callerAddr) params.set("caller", callerAddr);
         const res = await fetch(`/api/check-slug?${params.toString()}`, { cache: "no-store" });
         if (!res.ok) return undefined;
@@ -307,7 +307,7 @@ export default function StudioApp() {
         return undefined;
       }
     },
-    [network]
+    [network, page.type]
   );
 
   // Live debounced slug uniqueness check against the active chain
