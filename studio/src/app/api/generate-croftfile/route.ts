@@ -197,7 +197,12 @@ widget: donate | amounts=5,25,50 ; goal=100 ; label=Back the Translation Sprint
 widget: roadmap | [done] Glossary & style guide ; [active] Core Gno language docs in Spanish & French ; [goal] Portuguese, Japanese & Korean editions
 widget: feed
 
-NEVER invent fake wallet addresses (do not emit beneficiary= unless the user explicitly gives a 40-char g1... address).`;
+FOLLOW-UP & EDIT RULES:
+- Include 2-3 concise, actionable follow-up commands in "followups" when mode is "chat" or "apply".
+- CRITICAL: Write every follow-up in "followups" as a direct imperative ACTION (e.g. "Add a poll to pick favorite carols", "Update the RSVP cap to 100 seats", "Add an FAQ widget for attendees"). NEVER phrase follow-ups as questions ("Would you like...", "Should we...", "Want me to...").
+- CRITICAL: When CURRENT PAGE IN STUDIO is provided and the user asks to add, edit, or change a widget/setting, ALWAYS use "mode": "apply" (unless it is a destructive full-page replacement), preserve ALL existing widgets intact, apply the exact edit requested, and make "reply" confirm the edit they asked for.
+- Always use full https:// URLs (e.g. https://vercel.com, https://gno.land), never bare domains.
+- NEVER invent fake wallet addresses (do not emit beneficiary= unless the user explicitly gives a 40-char g1... address).`;
 
 function extractMessageText(message: unknown): string {
   if (!message || typeof message !== "object") return "";
@@ -258,6 +263,85 @@ function extractJsonObject(raw: string): LLMResult | null {
  * - Maps common widget aliases (updates -> feed, funding -> donate, etc.)
  * - Fixes "widget: <kind>: <cfg>" colon typos into "widget: <kind> | <cfg>"
  */
+function normalizeUrlToken(rawUrl: string): string {
+  const s = rawUrl.trim();
+  if (!s) return s;
+  if (s.startsWith("/r/") || s.startsWith("https://")) return s;
+  if (s.startsWith("http://")) return "https://" + s.slice(7);
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/:?#].*)?$/i.test(s)) {
+    return "https://" + s;
+  }
+  return s;
+}
+
+function normalizeWidgetCfgUrls(kind: string, cfg: string): string {
+  if (!cfg) return cfg;
+  if (kind === "hero") {
+    return cfg
+      .split("::")
+      .map((part, idx) => {
+        const p = part.trim();
+        if (idx >= 2 && p.includes("=") && !p.toLowerCase().startsWith("badge=") && !p.toLowerCase().startsWith("img=")) {
+          const eq = p.indexOf("=");
+          const lbl = p.slice(0, eq).trim();
+          const url = normalizeUrlToken(p.slice(eq + 1));
+          return `${lbl}=${url}`;
+        }
+        return p;
+      })
+      .join(" :: ");
+  }
+  if (kind === "links") {
+    return cfg
+      .split(";")
+      .map((pair) => {
+        const p = pair.trim();
+        const eq = p.indexOf("=");
+        if (eq > 0) {
+          const lbl = p.slice(0, eq).trim();
+          const url = normalizeUrlToken(p.slice(eq + 1));
+          return `${lbl}=${url}`;
+        }
+        return p;
+      })
+      .filter(Boolean)
+      .join(" ; ");
+  }
+  if (kind === "showcase") {
+    return cfg
+      .split(";")
+      .map((item) => {
+        const parts = item.split("|").map((x) => x.trim());
+        const eq = (parts[0] || "").indexOf("=");
+        if (eq > 0) {
+          const title = parts[0].slice(0, eq).trim();
+          const url = normalizeUrlToken(parts[0].slice(eq + 1));
+          parts[0] = `${title}=${url}`;
+        }
+        return parts.join(" | ");
+      })
+      .filter(Boolean)
+      .join(" ; ");
+  }
+  return cfg;
+}
+
+function sanitizeFollowups(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const prefixRe =
+    /^(?:would you like(?: me)? to|should we|shall we|do you want(?: me)? to|want me to|can (?:i|we)|could (?:i|we)|how about(?: we)?|why not)\s+/i;
+  return raw
+    .filter((f): f is string => typeof f === "string" && f.trim().length > 0)
+    .map((f) => {
+      let s = f.trim().replace(prefixRe, "").replace(/\?+$/, "").trim();
+      if (!s) return "";
+      s = s.charAt(0).toUpperCase() + s.slice(1);
+      return s.slice(0, 120);
+    })
+    .filter(Boolean)
+    .slice(0, 4);
+}
+
 function normalizeRawCroftfile(raw: string): string {
   let text = raw.trim();
   const fenced = text.match(/```[a-z]*\s*([\s\S]*?)```/i);
@@ -298,7 +382,8 @@ function normalizeRawCroftfile(raw: string): string {
       }
 
       const mappedKind = WIDGET_KIND_ALIASES[kindRaw] || kindRaw;
-      normalizedLines.push(cfg ? `widget: ${mappedKind} | ${cfg}` : `widget: ${mappedKind}`);
+      const cleanCfg = normalizeWidgetCfgUrls(mappedKind, cfg);
+      normalizedLines.push(cleanCfg ? `widget: ${mappedKind} | ${cleanCfg}` : `widget: ${mappedKind}`);
       continue;
     }
 
@@ -680,12 +765,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const followups = Array.isArray(parsedJson.followups)
-      ? parsedJson.followups
-          .filter((f): f is string => typeof f === "string" && f.trim().length > 0)
-          .map((f) => f.trim().slice(0, 120))
-          .slice(0, 4)
-      : [];
+    const followups = sanitizeFollowups(parsedJson.followups);
 
     const inferredMode: "chat" | "confirm" | "apply" =
       parsedJson.mode === "chat" || parsedJson.mode === "confirm" || parsedJson.mode === "apply"

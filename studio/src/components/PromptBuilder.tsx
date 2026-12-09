@@ -11,7 +11,6 @@ import {
   MessageBubble,
   MessageBubbleContent,
   MessageContent,
-  MessageFooter,
   MessageGroup,
   MessageHeader,
   MessageScroller,
@@ -565,14 +564,7 @@ export default function PromptBuilder({
                         </div>
                       )}
 
-                      {msg.role === "assistant" && msg.widgetCount !== undefined && (
-                        <MessageFooter>
-                          <span className="text-emerald-400">
-                            {msg.slug ? `:${msg.slug} · ` : ""}
-                            {msg.widgetCount} widgets synced
-                          </span>
-                        </MessageFooter>
-                      )}
+
                     </MessageContent>
                   </Message>
                 ))}
