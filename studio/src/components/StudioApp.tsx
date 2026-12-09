@@ -22,7 +22,7 @@ import {
 } from "@/lib/adena";
 import { cn } from "@/lib/utils";
 import VisualBuilder from "./VisualBuilder";
-import PromptBuilder from "./PromptBuilder";
+import PromptBuilder, { createInitialPromptSession, PromptSessionState } from "./PromptBuilder";
 import LivePreview from "./LivePreview";
 import ModalDialog from "@/components/ui/modal-dialog";
 import {
@@ -54,6 +54,7 @@ export default function StudioApp() {
     return DEFAULT_NETWORK;
   });
   const [activeType, setActiveType] = useState<PageType>("community");
+  const [promptSession, setPromptSession] = useState<PromptSessionState>(createInitialPromptSession);
   const [drafts, setDrafts] = useState<Record<PageType, { page: StudioPage; rawTags: string }>>(() => ({
     community: { page: createStarterPage("community", true), rawTags: "" },
     event: { page: createStarterPage("event", true), rawTags: "" },
@@ -188,15 +189,21 @@ export default function StudioApp() {
     setShowAllErrors(false);
   }, []);
 
-  // Warn before accidental page reload / tab close whenever any draft has unsaved input
+  // Warn before accidental page reload / tab close whenever any draft or AI prompt has unsaved input
   const hasUnsavedWork = useMemo(() => {
-    return (Object.values(drafts) as { page: StudioPage; rawTags: string }[]).some(
+    const hasDraftInput = (Object.values(drafts) as { page: StudioPage; rawTags: string }[]).some(
       ({ page: p, rawTags: rt }) =>
         Boolean(p.title.trim() || p.slug.trim() || p.cover.trim() || p.avatar.trim() || p.icon?.trim() || rt.trim()) ||
         p.tags.length > 0 ||
         p.slots.length > 0
     );
-  }, [drafts]);
+    const hasPromptInput = Boolean(
+      promptSession.input.trim() ||
+        promptSession.messages.length > 0 ||
+        promptSession.rawCroftfile.trim()
+    );
+    return hasDraftInput || hasPromptInput;
+  }, [drafts, promptSession.input, promptSession.messages.length, promptSession.rawCroftfile]);
 
   useEffect(() => {
     if (!hasUnsavedWork) return;
@@ -622,6 +629,8 @@ export default function StudioApp() {
                 ) : (
                   <PromptBuilder
                     page={page}
+                    session={promptSession}
+                    onUpdateSession={setPromptSession}
                     onApplyPage={applyPageFromPrompt}
                     onSwitchToVisual={() => switchMode("visual")}
                   />
