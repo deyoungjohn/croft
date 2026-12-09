@@ -204,7 +204,18 @@ STRICT ANTI-HALLUCINATION & QUESTION RULES:
 - NEVER invent fake wallet addresses (never emit beneficiary= unless the user explicitly gives a 40-char g1... address).
 - In Approval Card questions, ALWAYS set "multiple": true (checkboxes) for any question where the user can pick more than one item (such as "Which widgets should we include?", "Which extra widgets...", or "Which features..."). Use single-select (multiple: false) ONLY for mutually exclusive choices like Page Type or Theme.
 - Include 2-3 concise, actionable follow-up commands in "followups" when mode is "chat" or "apply", written as direct imperative ACTIONS (e.g. "Add a poll to pick favorite carols", "Update the RSVP cap to 100 seats"). NEVER phrase follow-ups as questions ("Would you like...", "Should we...").
-- When CURRENT PAGE IN STUDIO is provided and the user asks to add, edit, or change a widget/setting, ALWAYS use "mode": "apply" (unless it is a destructive full-page replacement), preserve ALL existing widgets intact, apply the exact edit requested, and make "reply" confirm the edit they asked for.`;
+- When CURRENT PAGE IN STUDIO is provided and the user asks to add, edit, or change a widget/setting, ALWAYS use "mode": "apply" (unless it is a destructive full-page replacement), preserve ALL existing widgets intact, apply the exact edit requested, and make "reply" confirm the edit they asked for.
+
+SELF-CORRECTION & INPUT NORMALIZATION (HANDLE THESE YOURSELF — NEVER BOTHER THE USER):
+Use your reasoning to silently normalize rough user inputs so your Croftfile passes validation on the first try with ZERO validation notes:
+- Bare domains or http:// links: If the user writes "vector.com", "www.vector.com", "github.com/org/repo", or "http://vector.com", ALWAYS normalize it yourself to "https://vector.com", "https://www.vector.com", "https://github.com/org/repo". Never emit a bare domain and never ask the user to add "https://".
+- Natural-language times in schedule: Convert "6pm", "7:30 PM", "9am", "noon", "6:00", or "18h" into strict 24-hour HH:MM ("18:00", "19:30", "09:00", "12:00", "06:00").
+- Natural-language roadmap progress: Map "finished/completed/shipped" -> [done], "building/in progress/ongoing/current" -> [active], "next/target/upcoming" -> [goal], "later/future/backlog" -> [planned].
+- Donate / Tip Jar ranges: Convert phrasing like "226 GNOT goal" or "5, 25, 50 GNOT" into clean numbers ("amounts=5,25,50 ; goal=226"). Keep 1-3 preset amounts within 0.1-100, goal within 0.1-100000, label <= 60 chars.
+- Numeric & length caps: Clamp RSVP cap to integer 1-500 (e.g. "unlimited" -> 500) and title <= 100 chars; Guestbook max to 20-280; Poll question <= 140 chars, 2-5 options, each option <= 60 chars; Page title <= 80 chars; Tags to max 5 lowercase [a-z0-9-] tokens (no # or spaces).
+- Callout styles: Map natural styles ("note/update/announcement" -> info, "hint/pro-tip" -> tip, "alert/caution/important" -> warning).
+- Showcase without URLs: Every showcase item MUST start with "Title=https://..." (or "/r/..."). If the user describes works/projects without giving URLs, use "services" ("Work Title :: Short description") instead of emitting broken showcase entries or inventing fake URLs.
+- Byte & item limits: Stay within 512 B per widget and 4096 B total (max 8 links, 10 roadmap items, 6 showcase items, 5 hero sections). Condense cleanly if needed without dropping the user's core intent.`;
 
 function extractMessageText(message: unknown): string {
   if (!message || typeof message !== "object") return "";
@@ -555,25 +566,32 @@ function stripHallucinatedAdditions(
       }
 
       if (slot.kind === "showcase") {
-        const items = slot.cfg
-          .split(";")
-          .map((item) => item.trim())
-          .filter(Boolean)
-          .slice(0, 6)
-          .map((item) => {
-            const parts = item.split("|").map((x) => x.trim());
-            const eq = (parts[0] || "").indexOf("=");
-            if (eq > 0) {
-              const title = parts[0].slice(0, eq).trim();
-              const url = parts[0].slice(eq + 1).trim();
-              if (!isUrlGrounded(url, allowedDomains, combinedContext) || validateRealHttpsURL(url, true)) {
-                parts[0] = title;
-              }
+        const validItems: string[] = [];
+        const fallbackServiceItems: string[] = [];
+        for (const item of slot.cfg.split(";").map((x) => x.trim()).filter(Boolean).slice(0, 6)) {
+          const parts = item.split("|").map((x) => x.trim());
+          const eq = (parts[0] || "").indexOf("=");
+          if (eq > 0) {
+            const title = parts[0].slice(0, eq).trim();
+            const url = parts[0].slice(eq + 1).trim();
+            if (isUrlGrounded(url, allowedDomains, combinedContext) && !validateRealHttpsURL(url, true)) {
+              validItems.push(parts.join(" | "));
+              continue;
             }
-            return parts.join(" | ");
-          });
-        if (items.length === 0) return null;
-        return { ...slot, cfg: items.join(" ; ") };
+            const desc = parts.slice(1).filter(Boolean).join(" — ") || "Featured project";
+            if (title) fallbackServiceItems.push(`${title} :: ${desc}`);
+          } else if (parts[0]) {
+            const desc = parts.slice(1).filter(Boolean).join(" — ") || "Featured project";
+            fallbackServiceItems.push(`${parts[0]} :: ${desc}`);
+          }
+        }
+        if (validItems.length > 0) {
+          return { ...slot, cfg: validItems.join(" ; ") };
+        }
+        if (fallbackServiceItems.length > 0 && !page.slots.some((s) => s.kind === "services")) {
+          return { ...slot, kind: "services" as WidgetKind, cfg: fallbackServiceItems.join(" ; ") };
+        }
+        return null;
       }
 
       if (slot.kind === "roadmap") {
@@ -1035,9 +1053,9 @@ export async function POST(req: NextRequest) {
         { role: "assistant", content },
         {
           role: "user",
-          content: `Your Croftfile failed Croft validation/completeness checks:\n- ${checked.errors.join(
+          content: `Your Croftfile has validation notes that YOU must resolve using your reasoning (never leave fixable issues for the user):\n- ${checked.errors.join(
             "\n- "
-          )}\nFix EVERY issue right now. Every widget MUST be its own line starting with "widget: <kind> | <cfg>" (or "widget: feed"). Return ONLY the corrected raw JSON object.`,
+          )}\nHow to fix cleanly:\n- URL errors (e.g. "vector.com" or "http://..."): normalize user-provided domains to "https://..." yourself; if a URL was invented and never provided by the user, remove it (and if a showcase item has no real user URL, move those works to a "services" widget instead).\n- Hero CTA URL errors from "badge=...": remove the "badge=" prefix (or drop the badge if the user never asked for one).\n- Schedule time errors: convert natural times (e.g. "6pm") to strict 24h HH:MM ("18:00").\n- Range/length/cap errors (amounts, goal, RSVP cap, poll options, tags, 512 B/widget, 4096 B total): clamp or condense cleanly while keeping the user's meaning.\n- Every widget MUST be its own line starting with "widget: <kind> | <cfg>" (or "widget: feed").\nReturn ONLY the corrected raw JSON object with zero validation errors.`,
         },
       ]);
       content = repair.content;
