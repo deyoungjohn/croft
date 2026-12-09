@@ -3,6 +3,7 @@ import {
   compileCroftfile,
   parseCroftfile,
   slugify,
+  validateRealHttpsURL,
   validateStudioPage,
 } from "@/lib/croftfile";
 import type { StudioPage, WidgetKind } from "@/lib/types";
@@ -508,10 +509,9 @@ function stripHallucinatedAdditions(
   allUserText: string,
   currentCf: string
 ): void {
-  const combinedContext = `${allUserText}
-${currentCf}`;
+  const combinedContext = `${allUserText}\n${currentCf}`;
   const allowedDomains = extractAllowedDomains(combinedContext);
-  const userRequestedBadge = /badge|status pill|status tag/i.test(allUserText);
+  const userRequestedBadge = /\bbadge\b|\bstatus pill\b|\bstatus tag\b/i.test(allUserText);
 
   page.slots = page.slots
     .map((slot) => {
@@ -523,15 +523,19 @@ ${currentCf}`;
           if (p.toLowerCase().startsWith("img=")) continue;
           if (p.includes("=") && !p.toLowerCase().startsWith("badge=")) {
             const eq = p.indexOf("=");
+            const lbl = p.slice(0, eq).trim();
             const url = p.slice(eq + 1).trim();
-            if (isUrlGrounded(url, allowedDomains, combinedContext)) {
-              kept.push(p);
+            if (lbl && isUrlGrounded(url, allowedDomains, combinedContext) && !validateRealHttpsURL(url, false)) {
+              kept.push(`${lbl}=${url}`);
             }
           } else if (userRequestedBadge) {
-            kept.push(p.replace(/^badge\s*=\s*/i, "").trim());
+            const cleanBadge = p.replace(/^badge\s*=\s*/i, "").trim();
+            if (cleanBadge && !cleanBadge.includes("=")) {
+              kept.push(cleanBadge);
+            }
           }
         }
-        return { ...slot, cfg: kept.filter(Boolean).join(" :: ") };
+        return { ...slot, cfg: kept.filter(Boolean).slice(0, 5).join(" :: ") };
       }
 
       if (slot.kind === "links") {
@@ -541,12 +545,45 @@ ${currentCf}`;
           .filter(Boolean)
           .filter((pair) => {
             const eq = pair.indexOf("=");
-            if (eq < 0) return false;
+            if (eq <= 0) return false;
             const url = pair.slice(eq + 1).trim();
-            return isUrlGrounded(url, allowedDomains, combinedContext);
-          });
+            return isUrlGrounded(url, allowedDomains, combinedContext) && !validateRealHttpsURL(url, true);
+          })
+          .slice(0, 8);
         if (pairs.length === 0) return null;
         return { ...slot, cfg: pairs.join(" ; ") };
+      }
+
+      if (slot.kind === "showcase") {
+        const items = slot.cfg
+          .split(";")
+          .map((item) => item.trim())
+          .filter(Boolean)
+          .slice(0, 6)
+          .map((item) => {
+            const parts = item.split("|").map((x) => x.trim());
+            const eq = (parts[0] || "").indexOf("=");
+            if (eq > 0) {
+              const title = parts[0].slice(0, eq).trim();
+              const url = parts[0].slice(eq + 1).trim();
+              if (!isUrlGrounded(url, allowedDomains, combinedContext) || validateRealHttpsURL(url, true)) {
+                parts[0] = title;
+              }
+            }
+            return parts.join(" | ");
+          });
+        if (items.length === 0) return null;
+        return { ...slot, cfg: items.join(" ; ") };
+      }
+
+      if (slot.kind === "roadmap") {
+        const items = slot.cfg
+          .split(";")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 10);
+        if (items.length === 0) return null;
+        return { ...slot, cfg: items.join(" ; ") };
       }
 
       return slot;
