@@ -167,7 +167,7 @@ Header keys:
 Widget lines MUST use EXACTLY "widget: <kind> | <cfg>" (or "widget: feed" with no pipe):
 Valid <kind> values ONLY: hero, bio, links, experience, schedule, services, showcase, roadmap, faq, callout, code, feed, poll, rsvp, guestbook, donate, tipjar.
 Only "callout" and "code" may repeat; every other widget can appear at most ONCE per page.
-- hero: Headline :: Subheadline :: badge=Badge Text :: CTA Label=https://valid-domain.com (never img=)
+- hero: Headline :: Subheadline (ONLY add a 3rd plain status badge like "Open" if the user explicitly asks for a badge — NEVER write "badge="; ONLY add "CTA Label=https://..." if the user explicitly gave a URL; never img=)
 - bio: Concise intro paragraph (no newlines)
 - links: Label=https://domain.com ; Label 2=https://domain2.com (1-8 links, real https:// URLs or /r/nym-croft001/...)
 - schedule: 18:00 Doors & Welcome ; 19:00 Talks & Demos || General Admission (Free) (EVERY session MUST start with 24h HH:MM + space + title)
@@ -192,17 +192,18 @@ tags: gno, docs, translation, community
 theme: ember
 icon: 🌍
 accent: green
-widget: hero | Translate Gno Docs :: Community-funded effort to bring Gno.land documentation to builders worldwide. :: badge=100 GNOT Goal
+widget: hero | Translate Gno Docs :: Community-funded effort to bring Gno.land documentation to builders worldwide.
 widget: donate | amounts=5,25,50 ; goal=100 ; label=Back the Translation Sprint
 widget: roadmap | [done] Glossary & style guide ; [active] Core Gno language docs in Spanish & French ; [goal] Portuguese, Japanese & Korean editions
 widget: feed
 
-FOLLOW-UP & EDIT RULES:
-- Include 2-3 concise, actionable follow-up commands in "followups" when mode is "chat" or "apply".
-- CRITICAL: Write every follow-up in "followups" as a direct imperative ACTION (e.g. "Add a poll to pick favorite carols", "Update the RSVP cap to 100 seats", "Add an FAQ widget for attendees"). NEVER phrase follow-ups as questions ("Would you like...", "Should we...", "Want me to...").
-- CRITICAL: When CURRENT PAGE IN STUDIO is provided and the user asks to add, edit, or change a widget/setting, ALWAYS use "mode": "apply" (unless it is a destructive full-page replacement), preserve ALL existing widgets intact, apply the exact edit requested, and make "reply" confirm the edit they asked for.
-- Always use full https:// URLs (e.g. https://vercel.com, https://gno.land), never bare domains.
-- NEVER invent fake wallet addresses (do not emit beneficiary= unless the user explicitly gives a 40-char g1... address).`;
+STRICT ANTI-HALLUCINATION & QUESTION RULES:
+- NEVER invent or guess URLs (such as https://gno.land, https://example.com, https://vercel.com, or fake GitHub/Discord links). ONLY include a URL in hero CTA, links, or showcase if the user explicitly typed that URL or domain in the conversation (or it already exists in CURRENT PAGE IN STUDIO). If the user gave no URL, omit Hero CTA links and omit the links widget (or ask for their real URLs in the Approval Card).
+- NEVER add a Hero badge/status pill unless the user explicitly asks for a badge.
+- NEVER invent fake wallet addresses (never emit beneficiary= unless the user explicitly gives a 40-char g1... address).
+- In Approval Card questions, ALWAYS set "multiple": true (checkboxes) for any question where the user can pick more than one item (such as "Which widgets should we include?", "Which extra widgets...", or "Which features..."). Use single-select (multiple: false) ONLY for mutually exclusive choices like Page Type or Theme.
+- Include 2-3 concise, actionable follow-up commands in "followups" when mode is "chat" or "apply", written as direct imperative ACTIONS (e.g. "Add a poll to pick favorite carols", "Update the RSVP cap to 100 seats"). NEVER phrase follow-ups as questions ("Would you like...", "Should we...").
+- When CURRENT PAGE IN STUDIO is provided and the user asks to add, edit, or change a widget/setting, ALWAYS use "mode": "apply" (unless it is a destructive full-page replacement), preserve ALL existing widgets intact, apply the exact edit requested, and make "reply" confirm the edit they asked for.`;
 
 function extractMessageText(message: unknown): string {
   if (!message || typeof message !== "object") return "";
@@ -442,7 +443,13 @@ function sanitizeQuestions(raw: unknown): SerializedApprovalQuestion[] {
         typeof obj.description === "string" && obj.description.trim()
           ? obj.description.trim().slice(0, 200)
           : undefined,
-      multiple: Boolean(obj.multiple),
+      multiple:
+        typeof obj.multiple === "boolean"
+          ? obj.multiple ||
+            (/widget|extra|feature|section|include/i.test(`${id} ${title}`) &&
+              !/page.?type|theme|accent|style|avatar/i.test(`${id} ${title}`))
+          : /widget|extra|feature|section|include/i.test(`${id} ${title}`) &&
+            !/page.?type|theme|accent|style|avatar/i.test(`${id} ${title}`),
       allowCustom: obj.allowCustom !== false,
       customPlaceholder:
         typeof obj.customPlaceholder === "string" && obj.customPlaceholder.trim()
@@ -458,9 +465,99 @@ function sanitizeQuestions(raw: unknown): SerializedApprovalQuestion[] {
  * Checks both croftkit/v0 schema validation AND agent completeness rules so the LLM
  * can NEVER ship a 0-widget blank page or silently drop explicitly requested widgets/goals.
  */
+function extractAllowedDomains(text: string): Set<string> {
+  const domains = new Set<string>();
+  const matches = text.match(/(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi) || [];
+  for (const m of matches) {
+    const host = m.replace(/^https?:\/\//i, "").toLowerCase();
+    domains.add(host);
+    const parts = host.split(".");
+    if (parts.length >= 2) {
+      domains.add(parts.slice(-2).join("."));
+    }
+  }
+  return domains;
+}
+
+function isUrlGrounded(url: string, allowedDomains: Set<string>, rawContext: string): boolean {
+  const s = url.trim();
+  if (!s) return false;
+  if (s.startsWith("/r/")) {
+    return rawContext.toLowerCase().includes(s.toLowerCase());
+  }
+  try {
+    const u = new URL(s);
+    const host = u.hostname.toLowerCase();
+    if (allowedDomains.has(host)) return true;
+    const parts = host.split(".");
+    if (parts.length >= 2 && allowedDomains.has(parts.slice(-2).join("."))) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Deterministic anti-hallucination filter:
+ * - Strips unrequested Hero badges (and removes literal "badge=" prefix if a badge was requested)
+ * - Strips Hero CTA URLs whose domain was never mentioned by the user or existing Croftfile
+ * - Strips hallucinated Links entries whose domain was never mentioned by the user
+ */
+function stripHallucinatedAdditions(
+  page: StudioPage,
+  allUserText: string,
+  currentCf: string
+): void {
+  const combinedContext = `${allUserText}
+${currentCf}`;
+  const allowedDomains = extractAllowedDomains(combinedContext);
+  const userRequestedBadge = /badge|status pill|status tag/i.test(allUserText);
+
+  page.slots = page.slots
+    .map((slot) => {
+      if (slot.kind === "hero") {
+        const parts = slot.cfg.split("::").map((p) => p.trim()).filter(Boolean);
+        const kept: string[] = parts.slice(0, 2);
+        for (let i = 2; i < parts.length; i++) {
+          const p = parts[i];
+          if (p.toLowerCase().startsWith("img=")) continue;
+          if (p.includes("=") && !p.toLowerCase().startsWith("badge=")) {
+            const eq = p.indexOf("=");
+            const url = p.slice(eq + 1).trim();
+            if (isUrlGrounded(url, allowedDomains, combinedContext)) {
+              kept.push(p);
+            }
+          } else if (userRequestedBadge) {
+            kept.push(p.replace(/^badge\s*=\s*/i, "").trim());
+          }
+        }
+        return { ...slot, cfg: kept.filter(Boolean).join(" :: ") };
+      }
+
+      if (slot.kind === "links") {
+        const pairs = slot.cfg
+          .split(";")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .filter((pair) => {
+            const eq = pair.indexOf("=");
+            if (eq < 0) return false;
+            const url = pair.slice(eq + 1).trim();
+            return isUrlGrounded(url, allowedDomains, combinedContext);
+          });
+        if (pairs.length === 0) return null;
+        return { ...slot, cfg: pairs.join(" ; ") };
+      }
+
+      return slot;
+    })
+    .filter((s): s is NonNullable<typeof s> => s !== null);
+}
+
 function checkGeneratedCompleteness(
   page: StudioPage,
   latestUserPrompt: string,
+  allUserText: string,
   isFreshBuild: boolean
 ): string[] {
   const errs = validateStudioPage(page);
@@ -500,8 +597,11 @@ function checkGeneratedCompleteness(
     }
   }
 
-  // If user specified a GNOT goal (e.g. "100 GNOT goal"), ensure donate widget includes goal=<num>
-  const goalMatch = lower.match(/\b(\d+(?:\.\d+)?)\s*gnot\s+goal\b|\bgoal\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*gnot\b/);
+  // If user specified a GNOT goal anywhere in the conversation (e.g. "226 GNOT" or "goal: 226"), ensure donate includes goal=<num>
+  const allLower = allUserText.toLowerCase();
+  const goalMatch =
+    allLower.match(/\b(\d+(?:\.\d+)?)\s*gnot(?:\s+goal)?\b/) ||
+    allLower.match(/\bgoal\b[^\n\d]{0,20}(\d+(?:\.\d+)?)\b/);
   if (goalMatch) {
     const targetGoal = goalMatch[1] || goalMatch[2];
     const donateSlot = page.slots.find((s) => s.kind === "donate");
@@ -687,6 +787,10 @@ export async function POST(req: NextRequest) {
 
   const latestUserPrompt =
     [...trimmedHistory].reverse().find((m) => m.role === "user")?.content || "";
+  const allUserText = trimmedHistory
+    .filter((m) => m.role === "user")
+    .map((m) => m.content)
+    .join("\n");
   const model = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
   const currentCf = typeof body.currentCroftfile === "string" ? body.currentCroftfile.trim() : "";
   const currentSlug = typeof body.currentSlug === "string" ? body.currentSlug.trim() : "";
@@ -856,7 +960,8 @@ export async function POST(req: NextRequest) {
       const provisional = parseCroftfile(normalizedCf, currentSlug || "croft-page");
       provisional.cover = ""; // enforce zero-external-hosting invariant
       provisional.slug = sanitizeSlug(candidate.slug || currentSlug, provisional.title);
-      const errors = checkGeneratedCompleteness(provisional, latestUserPrompt, isFreshBuild);
+      stripHallucinatedAdditions(provisional, allUserText, currentCf);
+      const errors = checkGeneratedCompleteness(provisional, latestUserPrompt, allUserText, isFreshBuild);
       return { page: provisional, errors, normalizedCf };
     };
 
