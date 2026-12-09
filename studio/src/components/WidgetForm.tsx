@@ -1018,6 +1018,17 @@ function CodeForm({ cfg, onChange }: { cfg: string; onChange: (c: string) => voi
 /* -------------------------------------------------------------------------- */
 /* ShowcaseForm (Selected Works / Showcase): structured rows with add/remove  */
 /* -------------------------------------------------------------------------- */
+const SHOWCASE_STATUSES = [
+  { id: "", label: "No status" },
+  { id: "live", label: "Live" },
+  { id: "active", label: "Active" },
+  { id: "beta", label: "Beta" },
+  { id: "wip", label: "In progress" },
+  { id: "core", label: "Core" },
+  { id: "v1.0", label: "v1.0" },
+  { id: "archived", label: "Archived" },
+] as const;
+
 interface ShowcaseRow {
   title: string;
   url: string;
@@ -1114,19 +1125,33 @@ function ShowcaseForm({
                 )
               }
             />
-            <FloatingLabelInput
-              label="Status (optional)"
-              hint="e.g. live, beta"
-              tooltip="Short status badge shown next to the title."
-              value={r.status}
-              onChange={(e) =>
+            <MorphSelect
+              value={r.status || ""}
+              onValueChange={(status) =>
                 update(
                   rows.map((x, idx) =>
-                    idx === i ? { ...x, status: e.target.value } : x
+                    idx === i ? { ...x, status } : x
                   )
                 )
               }
-            />
+            >
+              <MorphSelectTrigger>
+                <MorphSelectValue placeholder="Status" />
+              </MorphSelectTrigger>
+              <MorphSelectContent>
+                {SHOWCASE_STATUSES.map((st) => (
+                  <MorphSelectItem key={st.id || "none"} value={st.id}>
+                    {st.label}
+                  </MorphSelectItem>
+                ))}
+                {r.status &&
+                  !SHOWCASE_STATUSES.some((st) => st.id === r.status) && (
+                    <MorphSelectItem value={r.status}>
+                      {r.status}
+                    </MorphSelectItem>
+                  )}
+              </MorphSelectContent>
+            </MorphSelect>
             <button
               type="button"
               onClick={() => update(rows.filter((_, idx) => idx !== i))}
