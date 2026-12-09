@@ -5,7 +5,7 @@ import {
   slugify,
   validateStudioPage,
 } from "@/lib/croftfile";
-import type { StudioPage } from "@/lib/types";
+import type { StudioPage, WidgetKind } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,6 +26,28 @@ const RESERVED_SLUGS = new Set([
   "source",
   "dir",
 ]);
+
+const WIDGET_KIND_ALIASES: Record<string, WidgetKind> = {
+  updates: "feed",
+  status: "feed",
+  "status-updates": "feed",
+  "member-updates": "feed",
+  timeline: "feed",
+  posts: "feed",
+  funding: "donate",
+  "funding-goal": "donate",
+  crowdfunding: "donate",
+  goal: "donate",
+  tip: "tipjar",
+  tips: "tipjar",
+  "tip-jar": "tipjar",
+  works: "showcase",
+  "selected-works": "showcase",
+  projects: "showcase",
+  intro: "bio",
+  about: "bio",
+  banner: "hero",
+};
 
 interface ChatTurn {
   role: "user" | "assistant";
@@ -84,19 +106,19 @@ interface LLMResult {
 }
 
 const SYSTEM_PROMPT = `You are Croft Studio's on-chain page architect for Gno.land (gnoweb).
-Your job is to decode the user's intent, ask for confirmation via an Approval Card when key choices or major changes need user sign-off, or compile a complete valid Croftfile.
+Your job is to decode the user's intent, surface an Approval Card whenever the prompt is vague or needs confirmation, or compile a complete, rich, valid Croftfile (NEVER a blank or title-only page).
 
 ALWAYS respond with a single valid JSON object (no markdown fences, no commentary outside JSON):
 {
   "mode": "chat" | "confirm" | "apply",
   "reply": "1-2 concise sentences.",
-  "slug": "lowercase-url-slug-if-building",
-  "croftfile": "title: ...\\ntype: ...\\n... (required when mode is 'apply' or 'confirm' with review)",
+  "slug": "lowercase-url-slug",
+  "croftfile": "title: ...\\ntype: ...\\nwidget: ...\\n...",
   "approval": {
     "kind": "questions" | "review",
     "title": "Short confirmation heading",
     "description": "Why you are pausing for confirmation",
-    "approveLabel": "Apply changes",
+    "approveLabel": "Approve & Apply",
     "details": [{ "label": "Page type", "value": "event" }],
     "questions": [
       {
@@ -114,32 +136,29 @@ ALWAYS respond with a single valid JSON object (no markdown fences, no commentar
   "followups": ["Short follow-up 1", "Short follow-up 2"]
 }
 
-WHEN TO USE EACH MODE:
-1. "mode": "chat" — Use ONLY for greetings (e.g. "hey", "hi"), thanks, or pure questions about Croft/widgets when the user has NOT asked to build or edit a page. Omit "croftfile" and "approval".
-2. "mode": "confirm" — Pause and surface an Approval Card to the user BEFORE changing Live Preview when:
-   - (kind: "questions") The user asks to create a page but leaves critical decisions unspecified (e.g. "build me a page", "make something for my group" without naming page type, topic, or key widgets). Ask 1 to 3 focused questions with 2-4 crisp options each (and allowCustom: true where helpful). Omit "croftfile".
-   - (kind: "review") The user asks for a major structural change to an existing non-empty page (e.g. switching page type, replacing/removing multiple widgets, or adding a funding/donation goal). Include the full proposed "croftfile" and "slug" plus a concise "details" summary so approving applies it immediately.
-3. "mode": "apply" — Use when the user gave enough detail to build or edit cleanly (e.g. "Create a Berlin Meetup event page for Gno builders with RSVP and schedule", or after they already answered a confirmation card). Return a complete, valid "croftfile" and "slug".
+STRICT MODE RULES:
+1. "mode": "chat" — ONLY for greetings ("hey", "hi") or pure questions about Croft when the user is NOT asking to build or edit a page.
+2. "mode": "confirm" — ALWAYS pause and surface an Approval Card BEFORE building when:
+   - (kind: "questions") The user's build prompt is vague or missing key details (e.g. "build me a page", "make a community page", "create my portfolio" without specifying topic, title, or desired widgets). Ask 1-3 crisp questions (page type, widgets to include, key goal/details).
+   - (kind: "review") The user asks for a major structural change to an existing non-empty page (switching page type, removing multiple widgets, or adding a funding goal). Include the complete proposed "croftfile" and "slug" + "details" so approving applies it immediately.
+3. "mode": "apply" — ONLY when the user gave enough detail to build a rich, complete page (or already answered your confirmation card). A brand-new page MUST include AT LEAST 3 well-populated widgets matching everything the user asked for (typically hero or bio + the requested interactive/content widgets). NEVER return a title-only or 0-widget Croftfile.
 
-RULES FOR SLUG:
-- 3 to 40 chars, lowercase letters, digits, '-' or '_', never starting/ending with '-'.
-- Never use reserved slugs: start, build, catalog, metrics, edit, source, dir.
-
-RULES FOR CROFTFILE (strictly validated on-chain, <= 4096 bytes total, <= 12 widgets, <= 512 bytes per widget):
-Header keys (one per line):
+EXACT CROFTFILE FORMAT (every key/widget on its own line separated by \\n, <= 4096 bytes total, <= 12 widgets, <= 512 bytes per widget):
+Header keys:
 - title: Required, <= 80 chars.
 - type: community | event | project | campaign | portfolio
 - tags: optional, up to 5 comma-separated lowercase [a-z0-9-] tags (no spaces inside a tag)
 - theme: ember | oak | moss
-- icon: optional single emoji (e.g. 📅 or 🚀)
-- avatar: ONLY for portfolio pages; one of: mike, daniel, marcus, leo, david, maya, jenny, sofia, clara, zara, default. Omit for non-portfolio pages.
+- icon: optional single emoji (e.g. 🌍 or 🚀)
+- avatar: ONLY for portfolio pages (mike, daniel, marcus, leo, david, maya, jenny, sofia, clara, zara, default). Omit for non-portfolio pages.
 - buttons: filled | outline
 - accent: green | blue | amber | coral | purple | neutral
 - cards: cards | compact
-- NEVER emit "cover:" and NEVER use "img=" in hero. Croft is zero-external-hosting.
+- NEVER emit "cover:" and NEVER use "img=" in hero.
 
-Widgets (each line: "widget: <kind> | <cfg>" or "widget: <kind>"):
-Only "callout" and "code" may repeat; every other widget kind can appear at most ONCE per page.
+Widget lines MUST use EXACTLY "widget: <kind> | <cfg>" (or "widget: feed" with no pipe):
+Valid <kind> values ONLY: hero, bio, links, experience, schedule, services, showcase, roadmap, faq, callout, code, feed, poll, rsvp, guestbook, donate, tipjar.
+Only "callout" and "code" may repeat; every other widget can appear at most ONCE per page.
 - hero: Headline :: Subheadline :: badge=Badge Text :: CTA Label=https://valid-domain.com (never img=)
 - bio: Concise intro paragraph (no newlines)
 - links: Label=https://domain.com ; Label 2=https://domain2.com (1-8 links, real https:// URLs or /r/nym-croft001/...)
@@ -153,16 +172,24 @@ Only "callout" and "code" may repeat; every other widget kind can appear at most
 - experience: Role :: Organization :: 2025 ; Award :: Event :: 2026
 - callout: info :: Message (style must be info, tip, or warning)
 - code: gno :: func Render(path string) string { return "hi" }
-- feed: (leave config empty: "widget: feed")
+- feed: (empty config: "widget: feed")
 - guestbook: max=200 (20-280)
-- donate: amounts=1,5,10 ; goal=100 ; label=Support this campaign (amounts 0.1-100, max 3; goal 0.1-100000; label <= 60 chars)
+- donate: amounts=5,25,50 ; goal=100 ; label=Support this campaign (ALWAYS include goal=<number> when user mentions a funding goal; amounts 0.1-100, max 3; goal 0.1-100000; label <= 60 chars)
 - tipjar: amounts=1,5,10 ; label=Support my work (amounts 0.1-100, max 3; label <= 60 chars)
 
-BEHAVIOR:
-- Write authentic, specific copy tailored to the user's topic, city, dates, or goals.
-- On follow-up messages, modify the existing Croftfile rather than discarding prior work unless the user asks to start over.
-- Include 2-3 helpful follow-up suggestions in "followups" when mode is "chat" or "apply".
-- Never invent fake personal wallet addresses (do not emit beneficiary= unless the user explicitly provides a 40-char g1... address).`;
+VALID EXAMPLE CROFTFILE (for a campaign with a 100 GNOT goal, roadmap, and updates):
+title: Translate Gno Docs
+type: campaign
+tags: gno, docs, translation, community
+theme: ember
+icon: 🌍
+accent: green
+widget: hero | Translate Gno Docs :: Community-funded effort to bring Gno.land documentation to builders worldwide. :: badge=100 GNOT Goal
+widget: donate | amounts=5,25,50 ; goal=100 ; label=Back the Translation Sprint
+widget: roadmap | [done] Glossary & style guide ; [active] Core Gno language docs in Spanish & French ; [goal] Portuguese, Japanese & Korean editions
+widget: feed
+
+NEVER invent fake wallet addresses (do not emit beneficiary= unless the user explicitly gives a 40-char g1... address).`;
 
 function extractMessageText(message: unknown): string {
   if (!message || typeof message !== "object") return "";
@@ -214,6 +241,63 @@ function extractJsonObject(raw: string): LLMResult | null {
     }
   }
   return null;
+}
+
+/**
+ * Normalizes minor formatting quirks from free LLMs before parseCroftfile:
+ * - Unescapes literal "\n" when no real newlines exist
+ * - Strips code fences and list bullet prefixes
+ * - Maps common widget aliases (updates -> feed, funding -> donate, etc.)
+ * - Fixes "widget: <kind>: <cfg>" colon typos into "widget: <kind> | <cfg>"
+ */
+function normalizeRawCroftfile(raw: string): string {
+  let text = raw.trim();
+  const fenced = text.match(/```[a-z]*\s*([\s\S]*?)```/i);
+  if (fenced?.[1]) {
+    text = fenced[1].trim();
+  }
+  if (!text.includes("\n") && text.includes("\\n")) {
+    text = text.replace(/\\n/g, "\n");
+  }
+
+  const normalizedLines: string[] = [];
+  for (const rawLine of text.replace(/\r\n/g, "\n").split("\n")) {
+    let line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+
+    // Strip markdown bullet/number prefixes ("- widget: ...", "* title: ...")
+    line = line.replace(/^(?:[-*•]|\d+\.)\s+/, "");
+
+    const widgetMatch = line.match(/^widget\s*:\s*(.+)$/i);
+    if (widgetMatch) {
+      const body = widgetMatch[1].trim();
+      let kindRaw = "";
+      let cfg = "";
+
+      const pipeIdx = body.indexOf("|");
+      if (pipeIdx >= 0) {
+        kindRaw = body.slice(0, pipeIdx).trim().toLowerCase();
+        cfg = body.slice(pipeIdx + 1).trim();
+      } else {
+        // Handle "widget: donate: amounts=..." or "widget: feed"
+        const colonMatch = body.match(/^([a-z0-9_-]+)\s*:\s*(.+)$/i);
+        if (colonMatch) {
+          kindRaw = colonMatch[1].trim().toLowerCase();
+          cfg = colonMatch[2].trim();
+        } else {
+          kindRaw = body.trim().toLowerCase();
+        }
+      }
+
+      const mappedKind = WIDGET_KIND_ALIASES[kindRaw] || kindRaw;
+      normalizedLines.push(cfg ? `widget: ${mappedKind} | ${cfg}` : `widget: ${mappedKind}`);
+      continue;
+    }
+
+    normalizedLines.push(line);
+  }
+
+  return normalizedLines.join("\n");
 }
 
 function sanitizeSlug(rawSlug: string | undefined, fallbackTitle: string): string {
@@ -277,6 +361,105 @@ function sanitizeQuestions(raw: unknown): SerializedApprovalQuestion[] {
   return out;
 }
 
+/**
+ * Checks both croftkit/v0 schema validation AND agent completeness rules so the LLM
+ * can NEVER ship a 0-widget blank page or silently drop explicitly requested widgets/goals.
+ */
+function checkGeneratedCompleteness(
+  page: StudioPage,
+  latestUserPrompt: string,
+  isFreshBuild: boolean
+): string[] {
+  const errs = validateStudioPage(page);
+
+  if (page.slots.length === 0) {
+    errs.push(
+      "Croftfile has 0 valid widgets — every widget MUST use 'widget: <kind> | <cfg>' (or 'widget: feed') with a valid widget kind."
+    );
+    return errs;
+  }
+
+  if (isFreshBuild && page.slots.length < 2) {
+    errs.push(
+      "A new page must include at least 2 populated widgets (e.g. hero/bio plus the requested interactive or content widgets)."
+    );
+  }
+
+  const lower = latestUserPrompt.toLowerCase();
+  const kinds = new Set(page.slots.map((s) => s.kind));
+
+  const explicitChecks: [RegExp, WidgetKind, string][] = [
+    [/\broadmap\b/, "roadmap", "roadmap"],
+    [/\bpoll\b/, "poll", "poll"],
+    [/\brsvp\b/, "rsvp", "rsvp"],
+    [/\bschedule\b/, "schedule", "schedule"],
+    [/\bfaq\b/, "faq", "faq"],
+    [/\bguestbook\b/, "guestbook", "guestbook"],
+    [/\b(status updates|member updates|updates|feed)\b/, "feed", "feed"],
+    [/\b(showcase|selected works)\b/, "showcase", "showcase"],
+    [/\b(tip jar|tipjar)\b/, "tipjar", "tipjar"],
+    [/\b(crowdfund|funding goal|donate|gnot goal)\b/, "donate", "donate"],
+  ];
+
+  for (const [re, requiredKind, label] of explicitChecks) {
+    if (re.test(lower) && !kinds.has(requiredKind)) {
+      errs.push(`User requested "${label}" — add a valid 'widget: ${requiredKind}' line.`);
+    }
+  }
+
+  // If user specified a GNOT goal (e.g. "100 GNOT goal"), ensure donate widget includes goal=<num>
+  const goalMatch = lower.match(/\b(\d+(?:\.\d+)?)\s*gnot\s+goal\b|\bgoal\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*gnot\b/);
+  if (goalMatch) {
+    const targetGoal = goalMatch[1] || goalMatch[2];
+    const donateSlot = page.slots.find((s) => s.kind === "donate");
+    if (donateSlot && !/\bgoal=\d/i.test(donateSlot.cfg)) {
+      errs.push(
+        `User requested a ${targetGoal} GNOT goal — include 'goal=${targetGoal}' in 'widget: donate | amounts=... ; goal=${targetGoal} ; label=...'.`
+      );
+    }
+  }
+
+  return errs;
+}
+
+function buildFallbackClarificationCard(latestUserPrompt: string): SerializedApprovalRequest {
+  return {
+    kind: "questions",
+    title: "Confirm your page structure before building",
+    description: `I want to make sure your page isn't half-empty for "${latestUserPrompt.slice(0, 80)}". Pick the essentials below and I'll compile the full Croftfile.`,
+    questions: [
+      {
+        id: "page_type",
+        title: "Which Croft page type should we use?",
+        options: [
+          { value: "community", label: "Community", description: "Guild or DAO hub with updates & poll" },
+          { value: "event", label: "Event", description: "Meetup or workshop with RSVP & schedule" },
+          { value: "project", label: "Project", description: "Protocol, app, or agent swarm hub" },
+          { value: "campaign", label: "Campaign", description: "Escrow funding goal with roadmap & updates" },
+          { value: "portfolio", label: "Portfolio", description: "Personal homepage & selected works" },
+        ],
+        allowCustom: true,
+        customPlaceholder: "Or describe a custom focus…",
+      },
+      {
+        id: "widgets",
+        title: "Which widgets should be included?",
+        description: "Select everything you want on the page.",
+        multiple: true,
+        options: [
+          { value: "hero + bio", label: "Hero Banner & Intro" },
+          { value: "donate (funding goal)", label: "Funding Goal (Donate Escrow)" },
+          { value: "rsvp + schedule", label: "Event RSVP & Schedule" },
+          { value: "roadmap + feed", label: "Roadmap & Status Updates" },
+          { value: "poll + faq + links", label: "Poll, FAQ & Links" },
+        ],
+        allowCustom: true,
+        customPlaceholder: "Add any specific goal, capacity, or links…",
+      },
+    ],
+  };
+}
+
 async function callOpenRouterOnce(
   apiKey: string,
   model: string,
@@ -293,7 +476,7 @@ async function callOpenRouterOnce(
     body: JSON.stringify({
       model,
       messages,
-      temperature: 0.4,
+      temperature: 0.35,
       max_tokens: 2400,
       reasoning: { exclude: true },
     }),
@@ -390,9 +573,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const latestUserPrompt =
+    [...trimmedHistory].reverse().find((m) => m.role === "user")?.content || "";
   const model = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
   const currentCf = typeof body.currentCroftfile === "string" ? body.currentCroftfile.trim() : "";
   const currentSlug = typeof body.currentSlug === "string" ? body.currentSlug.trim() : "";
+  const existingPage = currentCf ? parseCroftfile(currentCf, currentSlug || "croft-page") : null;
+  const isFreshBuild = !existingPage || existingPage.slots.length === 0;
 
   const trace: AgentTraceStep[] = [
     {
@@ -404,20 +591,20 @@ export async function POST(req: NextRequest) {
     },
   ];
 
-  if (currentCf) {
-    const existing = parseCroftfile(currentCf, currentSlug || "croft-page");
+  if (existingPage && existingPage.slots.length > 0) {
     trace.push({
       id: "inspect-page",
       type: "trace",
       kind: "read",
       label: "Inspect current Studio page",
-      detail: `${existing.type} · ${existing.slots.length} widget${existing.slots.length === 1 ? "" : "s"}${currentSlug ? ` (:${currentSlug})` : ""}`,
+      detail: `${existingPage.type} · ${existingPage.slots.length} widget${existingPage.slots.length === 1 ? "" : "s"}${currentSlug ? ` (:${currentSlug})` : ""}`,
     });
   }
 
-  const contextBlock = currentCf
-    ? `\n\nCURRENT PAGE IN STUDIO (slug: "${currentSlug || "unset"}"):\n\`\`\`\n${currentCf.slice(0, 4200)}\n\`\`\`\nIf the user asks to refine, add, or change something, update this Croftfile while keeping the rest intact. If they ask to replace the whole page with a different type or remove multiple widgets, use mode: "confirm" (kind: "review") unless they explicitly confirmed.`
-    : "";
+  const contextBlock =
+    existingPage && existingPage.slots.length > 0
+      ? `\n\nCURRENT PAGE IN STUDIO (slug: "${currentSlug || "unset"}"):\n\`\`\`\n${currentCf.slice(0, 4200)}\n\`\`\`\nUpdate this Croftfile while keeping the rest intact. If the user asks to replace the whole page with a different type or remove multiple widgets, use mode: "confirm" (kind: "review") unless they already confirmed.`
+      : "";
 
   const llmMessages: { role: "system" | "user" | "assistant"; content: string }[] = [
     { role: "system", content: SYSTEM_PROMPT + contextBlock },
@@ -428,7 +615,6 @@ export async function POST(req: NextRequest) {
     let { content, modelUsed } = await callOpenRouterWithRetry(apiKey, model, llmMessages);
     let parsedJson = extractJsonObject(content);
 
-    // If the model replied in plain prose instead of JSON, treat short conversational replies as chat
     if (!parsedJson) {
       const looksLikeCroftfile = /^title:\s/m.test(content) || /^widget:\s/m.test(content);
       if (!looksLikeCroftfile && content.length < 700) {
@@ -514,30 +700,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Human-in-the-loop confirmation (questions OR review-before-apply)
+    // 2. Human-in-the-loop confirmation (questions)
     if (inferredMode === "confirm") {
       const rawApproval = parsedJson.approval || {};
       const questions = sanitizeQuestions(rawApproval.questions);
 
       if (rawApproval.kind === "questions" || (questions.length > 0 && !parsedJson.croftfile?.trim())) {
-        const finalQuestions: SerializedApprovalQuestion[] =
+        const finalQuestions =
           questions.length > 0
             ? questions
-            : [
-                {
-                  id: "page_type",
-                  title: "Which Croft page type fits best?",
-                  options: [
-                    { value: "community", label: "Community", description: "Guild or DAO hub with updates & poll" },
-                    { value: "event", label: "Event", description: "Meetup or workshop with RSVP & schedule" },
-                    { value: "project", label: "Project", description: "Protocol, app, or agent swarm hub" },
-                    { value: "campaign", label: "Campaign", description: "Escrow funding goal with roadmap" },
-                    { value: "portfolio", label: "Portfolio", description: "Personal homepage & selected works" },
-                  ],
-                  allowCustom: true,
-                  customPlaceholder: "Describe what you want to build…",
-                },
-              ];
+            : buildFallbackClarificationCard(latestUserPrompt).questions!;
 
         trace.push({
           id: "pause-questions",
@@ -571,81 +743,116 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. Build & validate Croftfile (used by both mode="apply" and mode="confirm" review)
+    // 3. Build, normalize, validate & enforce non-blank quality gate
     const buildAndValidate = (candidate: LLMResult) => {
-      const rawCf = (candidate.croftfile || "").trim();
-      const provisional = parseCroftfile(rawCf, currentSlug || "croft-page");
+      const normalizedCf = normalizeRawCroftfile(candidate.croftfile || "");
+      const provisional = parseCroftfile(normalizedCf, currentSlug || "croft-page");
       provisional.cover = ""; // enforce zero-external-hosting invariant
       provisional.slug = sanitizeSlug(candidate.slug || currentSlug, provisional.title);
-      const errors = validateStudioPage(provisional);
-      return { page: provisional, errors };
+      const errors = checkGeneratedCompleteness(provisional, latestUserPrompt, isFreshBuild);
+      return { page: provisional, errors, normalizedCf };
     };
 
     if (!parsedJson.croftfile?.trim()) {
+      trace.push({
+        id: "pause-missing",
+        type: "trace",
+        kind: "message",
+        label: "Prompt needs clarification",
+        detail: "Surfacing Approval Card",
+      });
       return NextResponse.json(
         {
-          error:
-            "The model did not include a Croftfile for this build request. Try adding a bit more detail.",
+          mode: "confirm",
+          reply:
+            "I need a couple of quick details before generating your Croftfile so the page isn't blank.",
+          approval: buildFallbackClarificationCard(latestUserPrompt),
+          followups: [],
+          trace,
+          durationSec: Math.max(0.2, (Date.now() - startedAt) / 1000),
+          model: modelUsed,
         },
-        { status: 502, headers: { "Cache-Control": "no-store" } }
+        { status: 200, headers: { "Cache-Control": "no-store" } }
       );
     }
 
     let checked = buildAndValidate(parsedJson);
-    const compiledBytes = new TextEncoder().encode(compileCroftfile(checked.page)).length;
+    const initialErrCount = checked.errors.length;
+
+    // Up to 2 automatic repair passes if the Croftfile has 0 widgets, missing requested widgets, or schema errors
+    for (let attempt = 0; attempt < 2 && checked.errors.length > 0; attempt++) {
+      const repair = await callOpenRouterWithRetry(apiKey, model, [
+        ...llmMessages,
+        { role: "assistant", content },
+        {
+          role: "user",
+          content: `Your Croftfile failed Croft validation/completeness checks:\n- ${checked.errors.join(
+            "\n- "
+          )}\nFix EVERY issue right now. Every widget MUST be its own line starting with "widget: <kind> | <cfg>" (or "widget: feed"). Return ONLY the corrected raw JSON object.`,
+        },
+      ]);
+      content = repair.content;
+      modelUsed = repair.modelUsed;
+      const repairedJson = extractJsonObject(repair.content);
+      if (repairedJson?.croftfile) {
+        const rechecked = buildAndValidate(repairedJson);
+        if (
+          rechecked.page.slots.length > checked.page.slots.length ||
+          rechecked.errors.length <= checked.errors.length
+        ) {
+          parsedJson = repairedJson;
+          checked = rechecked;
+        }
+      }
+    }
+
+    // HARD GUARD: Never sync a 0-widget blank page to Live Preview — surface Approval Card instead!
+    if (checked.page.slots.length === 0) {
+      trace.push({
+        id: "blocked-blank",
+        type: "trace",
+        kind: "run",
+        label: "Blocked blank page output",
+        detail: "0 valid widgets parsed — requesting user confirmation",
+      });
+      return NextResponse.json(
+        {
+          mode: "confirm",
+          reply:
+            "I couldn't assemble complete widgets from that prompt alone, so I paused instead of syncing a blank page. Confirm the page type and widgets below.",
+          approval: buildFallbackClarificationCard(latestUserPrompt),
+          followups: [],
+          trace,
+          durationSec: Math.max(0.2, (Date.now() - startedAt) / 1000),
+          model: modelUsed,
+        },
+        { status: 200, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const finalCroftfile = compileCroftfile(checked.page);
+    const finalBytes = new TextEncoder().encode(finalCroftfile).length;
 
     trace.push({
       id: "draft-croftfile",
       type: "trace",
       kind: "write",
       label: "Draft Croftfile",
-      detail: `${checked.page.type} · ${checked.page.slots.length} widgets (${compiledBytes} B)`,
+      detail: `${checked.page.type} · ${checked.page.slots.length} widgets (${finalBytes} B)`,
     });
 
-    // Automatic 1-pass validation self-repair if any on-chain rule failed
-    if (checked.errors.length > 0) {
-      const initialErrCount = checked.errors.length;
-      const repair = await callOpenRouterWithRetry(apiKey, model, [
-        ...llmMessages,
-        { role: "assistant", content },
-        {
-          role: "user",
-          content: `The Croftfile failed Croft on-chain validation with these errors:\n- ${checked.errors.join(
-            "\n- "
-          )}\nFix every error and return ONLY the corrected raw JSON object.`,
-        },
-      ]);
-      modelUsed = repair.modelUsed;
-      const repairedJson = extractJsonObject(repair.content);
-      if (repairedJson?.croftfile) {
-        const rechecked = buildAndValidate(repairedJson);
-        if (rechecked.errors.length <= checked.errors.length) {
-          parsedJson = repairedJson;
-          checked = rechecked;
-        }
-      }
-      trace.push({
-        id: "validate-croftfile",
-        type: "trace",
-        kind: "run",
-        label: "Validate & auto-repair Croftfile",
-        detail:
-          checked.errors.length === 0
+    trace.push({
+      id: "validate-croftfile",
+      type: "trace",
+      kind: "run",
+      label: initialErrCount > 0 ? "Validate & auto-repair Croftfile" : "Validate on-chain rules",
+      detail:
+        checked.errors.length === 0
+          ? initialErrCount > 0
             ? `Auto-repaired ${initialErrCount} issue${initialErrCount === 1 ? "" : "s"} · Passed croftkit/v0`
-            : `${checked.errors.length} validation warning${checked.errors.length === 1 ? "" : "s"} remaining`,
-      });
-    } else {
-      trace.push({
-        id: "validate-croftfile",
-        type: "trace",
-        kind: "run",
-        label: "Validate on-chain rules",
-        detail: "Passed croftkit/v0 schema & byte limits",
-      });
-    }
-
-    const finalCroftfile = compileCroftfile(checked.page);
-    const finalBytes = new TextEncoder().encode(finalCroftfile).length;
+            : "Passed croftkit/v0 schema & completeness checks"
+          : `${checked.errors.length} validation warning${checked.errors.length === 1 ? "" : "s"} remaining`,
+    });
 
     if (inferredMode === "confirm") {
       const rawApproval = parsedJson.approval || {};
