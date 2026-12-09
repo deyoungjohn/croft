@@ -11,11 +11,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const DEFAULT_MODEL = "openrouter/free";
+const DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 const FALLBACK_MODELS = [
-  "meta-llama/llama-3.3-70b-instruct:free",
-  "google/gemma-3-27b-it:free",
-  "qwen/qwen3-coder:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "google/gemma-4-31b-it:free",
+  "nvidia/nemotron-3.5-lightning:free",
+  "openrouter/free",
 ];
 const RESERVED_SLUGS = new Set([
   "start",
@@ -139,7 +140,14 @@ ALWAYS respond with a single valid JSON object (no markdown fences, no commentar
 STRICT MODE RULES:
 1. "mode": "chat" — ONLY for greetings ("hey", "hi") or pure questions about Croft when the user is NOT asking to build or edit a page.
 2. "mode": "confirm" — ALWAYS pause and surface an Approval Card BEFORE building when:
-   - (kind: "questions") The user's build prompt is vague or missing key details (e.g. "build me a page", "make a community page", "create my portfolio" without specifying topic, title, or desired widgets). Ask 1-3 crisp questions (page type, widgets to include, key goal/details).
+   - (kind: "questions") The user's build prompt is vague or missing the minimum details needed to build a real, complete page. Ask the EXACT minimum set of missing questions required for that page (up to 6 questions — NEVER stop at 1-2 questions when the page needs more!):
+     * Unspecified page type (e.g. "create a page for me"): ask 4-5 questions covering (1) Page type, (2) Page title & short description, (3) Core widgets to include (multiple: true), (4) Key links or CTA (allowCustom: true), (5) Visual theme & accent color.
+     * Project page missing details: ask for (1) Project title & one-line tagline, (2) Project style (Technical / Creative / Research / Agent Swarm), (3) Widgets to include (Showcase, Roadmap, Code/Architecture, FAQ, Poll, Updates, Donate), (4) Key repo/site links or works, (5) Theme/accent.
+     * Event page missing details: ask for (1) Event name & location/date, (2) Schedule sessions (HH:MM), (3) RSVP seat cap, (4) Extra widgets (FAQ, Poll, Links, Updates).
+     * Campaign page missing details: ask for (1) Campaign title & mission, (2) GNOT funding goal & preset amounts, (3) Roadmap milestones, (4) Extra widgets (Updates, FAQ, Poll, Links).
+     * Community page missing details: ask for (1) Community name & focus, (2) Widgets (Updates, Poll, Links, FAQ, Funding Goal), (3) First poll topic or community links, (4) Theme/accent.
+     * Portfolio page missing details: ask for (1) Name & role/bio, (2) Built-in avatar preset or none, (3) Selected works & links, (4) Extra widgets (Experience, Services, Guestbook, Tip Jar).
+     Never re-ask facts the user already provided, and if they only answered partial details in a previous turn, ask only the remaining required questions before building.
    - (kind: "review") The user asks for a major structural change to an existing non-empty page (switching page type, removing multiple widgets, or adding a funding goal). Include the complete proposed "croftfile" and "slug" + "details" so approving applies it immediately.
 3. "mode": "apply" — ONLY when the user gave enough detail to build a rich, complete page (or already answered your confirmation card). A brand-new page MUST include AT LEAST 3 well-populated widgets matching everything the user asked for (typically hero or bio + the requested interactive/content widgets). NEVER return a title-only or 0-widget Croftfile.
 
@@ -310,7 +318,7 @@ function sanitizeSlug(rawSlug: string | undefined, fallbackTitle: string): strin
 function sanitizeQuestions(raw: unknown): SerializedApprovalQuestion[] {
   if (!Array.isArray(raw)) return [];
   const out: SerializedApprovalQuestion[] = [];
-  for (let i = 0; i < Math.min(raw.length, 3); i++) {
+  for (let i = 0; i < Math.min(raw.length, 6); i++) {
     const q = raw[i];
     if (!q || typeof q !== "object") continue;
     const obj = q as Record<string, unknown>;
@@ -425,36 +433,55 @@ function checkGeneratedCompleteness(
 function buildFallbackClarificationCard(latestUserPrompt: string): SerializedApprovalRequest {
   return {
     kind: "questions",
-    title: "Confirm your page structure before building",
-    description: `I want to make sure your page isn't half-empty for "${latestUserPrompt.slice(0, 80)}". Pick the essentials below and I'll compile the full Croftfile.`,
+    title: "Confirm your page essentials before building",
+    description: `Give me the minimum details needed for "${latestUserPrompt.slice(0, 80)}" so I can compile a complete, ready-to-publish Croftfile.`,
     questions: [
       {
         id: "page_type",
-        title: "Which Croft page type should we use?",
+        title: "Which Croft page type should we build?",
         options: [
+          { value: "project", label: "Project", description: "Protocol, app, architecture, or agent swarm hub" },
           { value: "community", label: "Community", description: "Guild or DAO hub with updates & poll" },
           { value: "event", label: "Event", description: "Meetup or workshop with RSVP & schedule" },
-          { value: "project", label: "Project", description: "Protocol, app, or agent swarm hub" },
           { value: "campaign", label: "Campaign", description: "Escrow funding goal with roadmap & updates" },
           { value: "portfolio", label: "Portfolio", description: "Personal homepage & selected works" },
         ],
         allowCustom: true,
-        customPlaceholder: "Or describe a custom focus…",
+        customPlaceholder: "Or specify a sub-style (e.g. Technical, Creative, Research)…",
+      },
+      {
+        id: "title_and_focus",
+        title: "What is the page title and one-line description?",
+        description: "This sets your page heading, URL slug, and hero/intro copy.",
+        allowCustom: true,
+        customPlaceholder: "e.g. Studio Nord — Modular Timber Architecture on Gno",
       },
       {
         id: "widgets",
         title: "Which widgets should be included?",
-        description: "Select everything you want on the page.",
+        description: "Select every section you want on the page.",
         multiple: true,
         options: [
           { value: "hero + bio", label: "Hero Banner & Intro" },
-          { value: "donate (funding goal)", label: "Funding Goal (Donate Escrow)" },
+          { value: "showcase + roadmap", label: "Selected Works & Roadmap" },
           { value: "rsvp + schedule", label: "Event RSVP & Schedule" },
-          { value: "roadmap + feed", label: "Roadmap & Status Updates" },
-          { value: "poll + faq + links", label: "Poll, FAQ & Links" },
+          { value: "donate (funding goal)", label: "Funding Goal (Donate Escrow)" },
+          { value: "poll + faq + feed + links", label: "Poll, FAQ, Updates & Links" },
         ],
         allowCustom: true,
-        customPlaceholder: "Add any specific goal, capacity, or links…",
+        customPlaceholder: "Add specifics (e.g. 100 GNOT goal, 50 seats, GitHub link)…",
+      },
+      {
+        id: "visual_style",
+        title: "Pick a theme and accent color",
+        options: [
+          { value: "ember + green", label: "Ember · Emerald Green", description: "Dark editorial with Croft Emerald accent" },
+          { value: "oak + amber", label: "Oak · Amber Gold", description: "Warm studio tone with Amber highlights" },
+          { value: "moss + blue", label: "Moss · Sky Blue", description: "Calm technical layout with Sky Blue accent" },
+          { value: "ember + purple", label: "Ember · Violet Purple", description: "High-contrast dark with Violet accent" },
+        ],
+        allowCustom: true,
+        customPlaceholder: "Or type your own theme / accent / links…",
       },
     ],
   };
@@ -477,7 +504,7 @@ async function callOpenRouterOnce(
       model,
       messages,
       temperature: 0.35,
-      max_tokens: 2400,
+      max_tokens: 2800,
       reasoning: { exclude: true },
     }),
     cache: "no-store",
