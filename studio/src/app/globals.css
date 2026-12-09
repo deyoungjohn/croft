@@ -8,13 +8,30 @@
   --background: 240 10% 3.9%;
   --foreground: 0 0% 96%;
   --card: 240 6% 7%;
+  --card-foreground: 0 0% 96%;
+  --popover: 240 6% 9%;
+  --popover-foreground: 0 0% 96%;
+  --primary: 160 84% 39%;
+  --primary-foreground: 0 0% 100%;
   --muted: 240 5% 14%;
   --muted-foreground: 240 5% 60%;
+  --accent: 240 5% 16%;
+  --accent-foreground: 0 0% 96%;
   --secondary: 160 84% 39%;
+  --secondary-foreground: 0 0% 100%;
   --border: 240 5% 17%;
+  --border-strong: 240 5% 26%;
   --input: 240 5% 20%;
   --ring: 160 84% 39%;
   --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 98%;
+  --success: 160 84% 39%;
+  --warning: 43 96% 56%;
+  --neon: 152 76% 56%;
+  --glass-bg: rgb(24 24 27 / 0.65);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-strong-bg: rgb(24 24 27 / 0.8);
+  --glass-thin-bg: rgb(21 21 24 / 0.5);
 }
 
 @layer base {
@@ -35,6 +52,15 @@
 
   dialog::backdrop {
     overscroll-behavior: contain;
+  }
+}
+
+@layer utilities {
+  .scrollbar-hide {
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
   }
 }
 

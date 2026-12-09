@@ -1,10 +1,35 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { StudioPage } from "@/lib/types";
 import { buildGnoMCPPrompt, EXAMPLE_PROMPTS } from "@/lib/promptGenerator";
 import { compileCroftfile, parseCroftfile } from "@/lib/croftfile";
 import { FloatingLabelTextarea } from "@/components/spectrumui/floating-label-input";
+import {
+  Message,
+  MessageAvatar,
+  MessageBubble,
+  MessageBubbleContent,
+  MessageContent,
+  MessageFooter,
+  MessageGroup,
+  MessageHeader,
+  MessageScroller,
+  MessageTyping,
+} from "@/components/agents/message";
+import {
+  AgentActivity,
+  type AgentActivityItem,
+} from "@/components/agents/agent-activity";
+import {
+  ApprovalCard,
+  type ApprovalCardAnswers,
+  type ApprovalCardStatus,
+} from "@/components/agents/approval-card";
+import type {
+  AgentTraceStep,
+  SerializedApprovalRequest,
+} from "@/app/api/generate-croftfile/route";
 import {
   AlertCircle,
   Check,
@@ -21,10 +46,16 @@ export interface PromptChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  timestamp: string;
   model?: string;
   widgetCount?: number;
   slug?: string;
   warnings?: string[];
+  trace?: AgentTraceStep[];
+  durationSec?: number;
+  approval?: SerializedApprovalRequest;
+  approvalStatus?: ApprovalCardStatus;
+  approvalResult?: string;
 }
 
 export interface PromptSessionState {
@@ -61,6 +92,60 @@ interface Props {
   onSwitchToVisual: () => void;
 }
 
+function nowTimeLabel(): string {
+  try {
+    return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return "Just now";
+  }
+}
+
+const LIVE_STEPS: AgentActivityItem[] = [
+  {
+    id: "live-decode",
+    type: "trace",
+    kind: "thinking",
+    label: "Decode intent",
+    detail: "Reading prompt & current Croftfile context…",
+  },
+  {
+    id: "live-model",
+    type: "trace",
+    kind: "write",
+    label: "Call OpenRouter LLM",
+    detail: "Drafting Croftfile or confirmation checks…",
+  },
+  {
+    id: "live-validate",
+    type: "trace",
+    kind: "run",
+    label: "Validate croftkit/v0 rules",
+    detail: "Checking schema, URLs & 4096 B budget…",
+  },
+];
+
+function formatApprovalAnswers(
+  approval: SerializedApprovalRequest,
+  answers: ApprovalCardAnswers
+): string {
+  const lines: string[] = ["Confirmed details:"];
+  const qs = approval.questions || [];
+  for (const q of qs) {
+    const ans = answers[q.id];
+    if (!ans) continue;
+    const pickedLabels = (ans.selected || []).map((val) => {
+      const opt = q.options?.find((o) => o.value === val);
+      return opt ? opt.label : val;
+    });
+    const parts = [...pickedLabels];
+    if (ans.custom?.trim()) parts.push(ans.custom.trim());
+    if (parts.length > 0) {
+      lines.push(`- ${q.title}: ${parts.join(", ")}`);
+    }
+  }
+  return lines.join("\n");
+}
+
 export default function PromptBuilder({
   page,
   session,
@@ -70,10 +155,34 @@ export default function PromptBuilder({
 }: Props) {
   const [croftfileError, setCroftfileError] = useState<string | undefined>(undefined);
   const [copiedMcp, setCopiedMcp] = useState(false);
+  const [liveVisibleSteps, setLiveVisibleSteps] = useState(1);
+  const inputContainerRef = useRef<HTMLDivElement>(null);
 
-  const submitPrompt = async (textOverride?: string) => {
-    const promptText = (textOverride ?? session.input).trim();
-    if (!promptText) {
+  // Progressive animation for the live AgentActivity trace while waiting on OpenRouter
+  useEffect(() => {
+    if (!session.loading) {
+      setLiveVisibleSteps(1);
+      return;
+    }
+    setLiveVisibleSteps(1);
+    const t1 = window.setTimeout(() => setLiveVisibleSteps(2), 700);
+    const t2 = window.setTimeout(() => setLiveVisibleSteps(3), 1800);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [session.loading]);
+
+  const hasPendingApproval = session.messages.some(
+    (m) => m.approval && m.approvalStatus === "pending"
+  );
+
+  const runAgentTurn = async (
+    promptText: string,
+    baseMessages?: PromptChatMessage[]
+  ) => {
+    const clean = promptText.trim();
+    if (!clean) {
       onUpdateSession((prev) => ({
         ...prev,
         error: "Describe the page or change you want first.",
@@ -85,10 +194,12 @@ export default function PromptBuilder({
     const userMsg: PromptChatMessage = {
       id: `u_${Date.now()}`,
       role: "user",
-      content: promptText,
+      content: clean,
+      timestamp: nowTimeLabel(),
     };
 
-    const nextMessages = [...session.messages, userMsg];
+    const startingMessages = baseMessages ?? session.messages;
+    const nextMessages = [...startingMessages, userMsg];
 
     onUpdateSession((prev) => ({
       ...prev,
@@ -96,12 +207,12 @@ export default function PromptBuilder({
       messages: nextMessages,
       loading: true,
       error: undefined,
-      status: "Decoding intent & validating Croftfile…",
+      status: "Running Croft agent trace…",
     }));
 
     try {
       const hasExistingPage =
-        session.messages.length > 0 ||
+        startingMessages.length > 0 ||
         Boolean(page.title.trim()) ||
         page.slots.length > 0;
 
@@ -131,10 +242,23 @@ export default function PromptBuilder({
         return;
       }
 
-      const generatedPage: StudioPage | undefined = data?.page;
+      const mode: "chat" | "confirm" | "apply" =
+        data?.mode === "chat" || data?.mode === "confirm" || data?.mode === "apply"
+          ? data.mode
+          : data?.approval
+          ? "confirm"
+          : data?.page
+          ? "apply"
+          : "chat";
+
+      const generatedPage: StudioPage | undefined =
+        mode === "apply" ? data?.page : undefined;
       if (generatedPage) {
         onApplyPage(generatedPage);
       }
+
+      const approval: SerializedApprovalRequest | undefined =
+        mode === "confirm" && data?.approval ? data.approval : undefined;
 
       const assistantMsg: PromptChatMessage = {
         id: `a_${Date.now()}`,
@@ -142,11 +266,19 @@ export default function PromptBuilder({
         content:
           typeof data?.reply === "string" && data.reply.trim()
             ? data.reply.trim()
-            : `Updated "${generatedPage?.title || page.title}" (${generatedPage?.slots.length ?? 0} widgets).`,
+            : generatedPage
+            ? `Updated "${generatedPage.title}" (${generatedPage.slots.length} widgets).`
+            : "Ready when you are.",
+        timestamp: nowTimeLabel(),
         model: typeof data?.model === "string" ? data.model : undefined,
         widgetCount: generatedPage?.slots.length,
         slug: generatedPage?.slug,
         warnings: Array.isArray(data?.warnings) ? data.warnings : [],
+        trace: Array.isArray(data?.trace) ? data.trace : undefined,
+        durationSec:
+          typeof data?.durationSec === "number" ? data.durationSec : undefined,
+        approval,
+        approvalStatus: approval ? "pending" : undefined,
       };
 
       onUpdateSession((prev) => ({
@@ -156,9 +288,11 @@ export default function PromptBuilder({
         loading: false,
         error: undefined,
         modelUsed: assistantMsg.model || prev.modelUsed,
-        status: generatedPage
+        status: approval
+          ? "Waiting for your confirmation above…"
+          : generatedPage
           ? `Synced "${generatedPage.title}" (${generatedPage.slots.length} widgets) to Live Preview.`
-          : "Updated response.",
+          : "",
       }));
     } catch {
       onUpdateSession((prev) => ({
@@ -168,6 +302,88 @@ export default function PromptBuilder({
         status: "",
       }));
     }
+  };
+
+  const handleSubmitQuestions = (
+    msgId: string,
+    approval: SerializedApprovalRequest,
+    answers: ApprovalCardAnswers
+  ) => {
+    const formatted = formatApprovalAnswers(approval, answers);
+    const updatedMessages = session.messages.map((m) =>
+      m.id === msgId
+        ? {
+            ...m,
+            approvalStatus: "answered" as ApprovalCardStatus,
+            approvalResult: "Preferences confirmed — continuing build.",
+          }
+        : m
+    );
+    runAgentTurn(formatted, updatedMessages);
+  };
+
+  const handleApproveReview = (
+    msgId: string,
+    approval: SerializedApprovalRequest
+  ) => {
+    if (approval.proposedPage) {
+      onApplyPage(approval.proposedPage);
+    }
+    onUpdateSession((prev) => ({
+      ...prev,
+      messages: prev.messages.map((m) =>
+        m.id === msgId
+          ? {
+              ...m,
+              approvalStatus: "approved",
+              approvalResult: approval.proposedPage
+                ? `Applied "${approval.proposedPage.title}" (${approval.proposedPage.slots.length} widgets) to Live Preview.`
+                : "Changes approved.",
+              widgetCount: approval.proposedPage?.slots.length,
+              slug: approval.proposedPage?.slug,
+            }
+          : m
+      ),
+      status: approval.proposedPage
+        ? `Approved & synced "${approval.proposedPage.title}" to Live Preview.`
+        : "Approved.",
+    }));
+  };
+
+  const handleRequestChanges = (msgId: string) => {
+    onUpdateSession((prev) => ({
+      ...prev,
+      messages: prev.messages.map((m) =>
+        m.id === msgId
+          ? {
+              ...m,
+              approvalStatus: "changes-requested",
+              approvalResult: "Paused — tell the agent what to change below.",
+            }
+          : m
+      ),
+      status: "Describe the changes you want below.",
+    }));
+    requestAnimationFrame(() => {
+      const ta = inputContainerRef.current?.querySelector("textarea");
+      ta?.focus();
+    });
+  };
+
+  const handleRejectReview = (msgId: string) => {
+    onUpdateSession((prev) => ({
+      ...prev,
+      messages: prev.messages.map((m) =>
+        m.id === msgId
+          ? {
+              ...m,
+              approvalStatus: "rejected",
+              approvalResult: "Declined — your current Studio draft was kept unchanged.",
+            }
+          : m
+      ),
+      status: "Kept your current page unchanged.",
+    }));
   };
 
   const handleImportCroftfile = () => {
@@ -213,7 +429,7 @@ export default function PromptBuilder({
 
   return (
     <div className="space-y-5 pb-12">
-      {/* Option 2A: Ephemeral OpenRouter LLM -> Validated Croftfile -> Live Preview */}
+      {/* Option 2A: Ephemeral OpenRouter Agent (BeUI Message + AgentActivity + ApprovalCard) */}
       <section className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
@@ -240,49 +456,156 @@ export default function PromptBuilder({
         </div>
 
         <p className="text-xs font-normal text-zinc-400">
-          Describe your page or ask for follow-up edits in plain English. An OpenRouter LLM decodes your intent, compiles and validates a Croftfile against on-chain limits, and syncs Live Preview. Nothing is stored — closing this tab wipes the chat.
+          Describe your page or ask for edits in plain English. Croft&apos;s OpenRouter agent traces its work, pauses with an approval card whenever confirmation is needed, and validates every Croftfile against on-chain rules. Closing this tab wipes the chat.
         </p>
 
-        {/* Ephemeral Conversation Thread */}
+        {/* BeUI MessageScroller + MessageGroup + AgentActivity + ApprovalCard */}
         {hasConversation && (
-          <div className="max-h-72 space-y-2.5 overflow-y-auto rounded-lg border border-zinc-800/90 bg-zinc-950/70 p-3">
-            {session.messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={
-                  msg.role === "user"
-                    ? "ml-6 rounded-lg border border-emerald-500/25 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-100"
-                    : "mr-4 space-y-1.5 rounded-lg border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-xs text-zinc-200"
-                }
-              >
-                <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                  <span>{msg.role === "user" ? "You" : "Croft AI"}</span>
-                  {msg.role === "assistant" && msg.widgetCount !== undefined && (
-                    <span className="font-normal normal-case text-emerald-400">
-                      {msg.slug ? `:${msg.slug} · ` : ""}
-                      {msg.widgetCount} widgets
-                    </span>
-                  )}
-                </div>
-                <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
-                {msg.warnings && msg.warnings.length > 0 && (
-                  <div className="rounded-md border border-amber-500/30 bg-amber-950/30 px-2.5 py-1.5 text-[11px] text-amber-200">
-                    Validation notes: {msg.warnings.join(" ")}
-                  </div>
+          <div className="rounded-xl border border-zinc-800/90 bg-zinc-950/70">
+            <MessageScroller
+              busy={session.loading}
+              label="Croft AI agent conversation"
+              viewportClassName="max-h-[420px] p-3"
+            >
+              <MessageGroup spacing="default">
+                {session.messages.map((msg) => (
+                  <Message key={msg.id} from={msg.role} animateIn>
+                    <MessageAvatar
+                      className={
+                        msg.role === "user"
+                          ? "bg-emerald-600/20 text-emerald-300 ring-1 ring-emerald-500/30"
+                          : "bg-zinc-800 text-emerald-400 ring-1 ring-zinc-700"
+                      }
+                    >
+                      {msg.role === "user" ? "Y" : <Sparkles className="size-3.5" />}
+                    </MessageAvatar>
+
+                    <MessageContent>
+                      <MessageHeader>
+                        <span className="font-semibold text-zinc-300">
+                          {msg.role === "user" ? "You" : "Croft AI"}
+                        </span>
+                        <span>{msg.timestamp}</span>
+                      </MessageHeader>
+
+                      {/* Completed Agent Trace disclosure (BeUI AgentActivity) */}
+                      {msg.role === "assistant" && msg.trace && msg.trace.length > 0 && (
+                        <AgentActivity
+                          items={msg.trace}
+                          contentType="trace"
+                          status="complete"
+                          duration={msg.durationSec ?? 0.8}
+                          collapseOnComplete
+                          defaultOpen={false}
+                          maxHeight={180}
+                          className="max-w-full text-xs"
+                        />
+                      )}
+
+                      <MessageBubble
+                        variant={msg.role === "user" ? "solid" : "soft"}
+                        className={
+                          msg.role === "user"
+                            ? "max-w-[90%]"
+                            : "max-w-[95%]"
+                        }
+                      >
+                        <MessageBubbleContent className="whitespace-pre-wrap text-xs leading-relaxed">
+                          {msg.content}
+                        </MessageBubbleContent>
+                      </MessageBubble>
+
+                      {msg.warnings && msg.warnings.length > 0 && (
+                        <div className="max-w-[95%] rounded-lg border border-amber-500/30 bg-amber-950/30 px-2.5 py-1.5 text-[11px] text-amber-200">
+                          Validation notes: {msg.warnings.join(" ")}
+                        </div>
+                      )}
+
+                      {/* Human-in-the-loop BeUI ApprovalCard (Questions or Review) */}
+                      {msg.role === "assistant" && msg.approval && (
+                        <div className="w-full max-w-full pt-1">
+                          {msg.approval.kind === "questions" && msg.approval.questions ? (
+                            <ApprovalCard
+                              title={msg.approval.title}
+                              description={msg.approval.description}
+                              questions={msg.approval.questions}
+                              status={msg.approvalStatus ?? "pending"}
+                              result={msg.approvalResult}
+                              onSubmit={(answers) =>
+                                handleSubmitQuestions(msg.id, msg.approval!, answers)
+                              }
+                            />
+                          ) : (
+                            <ApprovalCard
+                              title={msg.approval.title}
+                              description={msg.approval.description}
+                              approveLabel={msg.approval.approveLabel || "Approve & Apply"}
+                              status={msg.approvalStatus ?? "pending"}
+                              result={msg.approvalResult}
+                              onApprove={() => handleApproveReview(msg.id, msg.approval!)}
+                              onRequestChanges={() => handleRequestChanges(msg.id)}
+                              onReject={() => handleRejectReview(msg.id)}
+                            >
+                              {msg.approval.details && msg.approval.details.length > 0 && (
+                                <dl className="grid gap-1 text-xs">
+                                  {msg.approval.details.map((row, idx) => (
+                                    <div
+                                      key={idx}
+                                      className="flex items-center justify-between gap-4 py-1"
+                                    >
+                                      <dt className="text-muted-foreground">{row.label}</dt>
+                                      <dd className="font-mono text-foreground/90">{row.value}</dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              )}
+                            </ApprovalCard>
+                          )}
+                        </div>
+                      )}
+
+                      {msg.role === "assistant" && msg.widgetCount !== undefined && (
+                        <MessageFooter>
+                          <span className="text-emerald-400">
+                            {msg.slug ? `:${msg.slug} · ` : ""}
+                            {msg.widgetCount} widgets synced
+                          </span>
+                        </MessageFooter>
+                      )}
+                    </MessageContent>
+                  </Message>
+                ))}
+
+                {/* Live working AgentActivity trace + typing indicator */}
+                {session.loading && (
+                  <Message from="assistant" animateIn>
+                    <MessageAvatar className="bg-zinc-800 text-emerald-400 ring-1 ring-zinc-700">
+                      <Sparkles className="size-3.5" />
+                    </MessageAvatar>
+                    <MessageContent>
+                      <MessageHeader>
+                        <span className="font-semibold text-zinc-300">Croft AI</span>
+                        <MessageTyping label="Croft AI is working" />
+                      </MessageHeader>
+                      <AgentActivity
+                        items={LIVE_STEPS.slice(0, liveVisibleSteps)}
+                        contentType="trace"
+                        status="working"
+                        activeLabel="Running Croft agent trace…"
+                        collapseOnComplete={false}
+                        maxHeight={160}
+                        className="max-w-full text-xs"
+                      />
+                    </MessageContent>
+                  </Message>
                 )}
-              </div>
-            ))}
-            {session.loading && (
-              <div className="mr-4 flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 py-2 text-xs text-zinc-400">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
-                <span>Building &amp; validating Croftfile…</span>
-              </div>
-            )}
+              </MessageGroup>
+            </MessageScroller>
           </div>
         )}
 
         {/* Clickable Follow-up Suggestions */}
-        {session.followups.length > 0 && !session.loading && (
+        {session.followups.length > 0 && !session.loading && !hasPendingApproval && (
           <div className="space-y-1.5">
             <div className="text-[11px] font-normal text-zinc-500">Follow-up ideas:</div>
             <div className="flex flex-wrap gap-1.5">
@@ -290,7 +613,7 @@ export default function PromptBuilder({
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => submitPrompt(q)}
+                  onClick={() => runAgentTurn(q)}
                   className="rounded-full border border-emerald-500/30 bg-emerald-950/25 px-3 py-1 text-left text-[11px] font-medium text-emerald-200 transition hover:border-emerald-400 hover:bg-emerald-950/50"
                 >
                   {q}
@@ -300,10 +623,16 @@ export default function PromptBuilder({
           </div>
         )}
 
-        <div className="pt-1">
+        <div ref={inputContainerRef} className="pt-1">
           <FloatingLabelTextarea
             rows={hasConversation ? 3 : 4}
-            label={hasConversation ? "Ask a follow-up or request edits" : "Describe your page"}
+            label={
+              hasPendingApproval
+                ? "Waiting for confirmation above (or type a different instruction)"
+                : hasConversation
+                ? "Ask a follow-up or request edits"
+                : "Describe your page"
+            }
             hint={
               hasConversation
                 ? "e.g. Change capacity to 120 seats, add a Poll widget, and switch to Moss theme..."
@@ -315,7 +644,7 @@ export default function PromptBuilder({
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                 e.preventDefault();
-                submitPrompt();
+                runAgentTurn(session.input);
               }
             }}
             onChange={(e) => {
@@ -343,7 +672,7 @@ export default function PromptBuilder({
           <button
             type="button"
             disabled={session.loading}
-            onClick={() => submitPrompt()}
+            onClick={() => runAgentTurn(session.input)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
           >
             {session.loading ? (
@@ -354,7 +683,7 @@ export default function PromptBuilder({
               <Wand2 className="h-3.5 w-3.5" />
             )}
             {session.loading
-              ? "Generating…"
+              ? "Running agent…"
               : hasConversation
               ? "Send Follow-up"
               : "Generate Croftfile & Preview"}
