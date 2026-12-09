@@ -515,6 +515,12 @@ export default function PromptBuilder({
                         </MessageBubbleContent>
                       </MessageBubble>
 
+                      {msg.warnings && msg.warnings.length > 0 && (
+                        <div className="max-w-[95%] rounded-lg border border-amber-500/30 bg-amber-950/30 px-2.5 py-1.5 text-[11px] text-amber-200">
+                          Validation notes: {msg.warnings.join(" ")}
+                        </div>
+                      )}
+
                       {/* Human-in-the-loop BeUI ApprovalCard (Questions or Review) */}
                       {msg.role === "assistant" && msg.approval && (
                         <div className="w-full max-w-full pt-1">
