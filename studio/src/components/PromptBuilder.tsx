@@ -15,12 +15,12 @@ import {
   MessageGroup,
   MessageHeader,
   MessageScroller,
-  MessageTyping,
 } from "@/components/agents/message";
 import {
   AgentActivity,
   type AgentActivityItem,
 } from "@/components/agents/agent-activity";
+import { AgentProgress } from "@/components/agents/loading-states/agent-progress";
 import {
   ApprovalCard,
   type ApprovalCardAnswers,
@@ -498,6 +498,7 @@ export default function PromptBuilder({
                           collapseOnComplete
                           defaultOpen={false}
                           maxHeight={180}
+                          contentClassName="space-y-0.5 py-1"
                           className="max-w-full text-xs"
                         />
                       )}
@@ -576,24 +577,35 @@ export default function PromptBuilder({
                   </Message>
                 ))}
 
-                {/* Live working AgentActivity trace + typing indicator */}
+                {/* Live working BeUI AgentProgress loader + tight AgentActivity trace */}
                 {session.loading && (
                   <Message from="assistant" animateIn>
                     <MessageAvatar className="bg-zinc-800 text-emerald-400 ring-1 ring-zinc-700">
                       <Sparkles className="size-3.5" />
                     </MessageAvatar>
-                    <MessageContent>
+                    <MessageContent className="gap-0.5">
                       <MessageHeader>
                         <span className="font-semibold text-zinc-300">Croft AI</span>
-                        <MessageTyping label="Croft AI is working" />
                       </MessageHeader>
                       <AgentActivity
                         items={LIVE_STEPS.slice(0, liveVisibleSteps)}
                         contentType="trace"
                         status="working"
-                        activeLabel="Running Croft agent trace…"
+                        renderWorkingStatus={() => (
+                          <AgentProgress
+                            label={
+                              liveVisibleSteps === 1
+                                ? "Thinking"
+                                : liveVisibleSteps === 2
+                                ? "Drafting Croftfile"
+                                : "Validating"
+                            }
+                            className="gap-2 text-xs text-emerald-300"
+                          />
+                        )}
                         collapseOnComplete={false}
-                        maxHeight={160}
+                        maxHeight={108}
+                        contentClassName="space-y-0.5 py-0.5"
                         className="max-w-full text-xs"
                       />
                     </MessageContent>
