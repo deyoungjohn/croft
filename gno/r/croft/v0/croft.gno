@@ -125,10 +125,12 @@ func PublishCroftfile(cur realm, slug, src string) string {
 		if page.Owner != caller && !page.Editors.Has(caller.String()) {
 			panic("slug '" + targetHandle + "' is already owned by another creator")
 		}
+		requireNoFundingChangeByEditor(caller, page, spec.Slots)
 	} else {
 		if strings.Contains(cleanSlug, "/") {
 			panic("page not found: " + cleanSlug + " (use a flat slug without '/' to create a new page)")
 		}
+		requireSlugNotSquatted(caller, targetHandle)
 		if len(ownerPages(caller)) >= MaxPagesPerOwner {
 			panic("owner already has max pages (" + strconv.Itoa(MaxPagesPerOwner) + ")")
 		}
@@ -150,6 +152,7 @@ func ApplyCroftfileFor(cur realm, handle, src string) {
 	if len(errs) > 0 {
 		panic("invalid croftfile:\n" + strings.Join(errs, "\n"))
 	}
+	requireNoFundingChangeByEditor(caller, page, spec.Slots)
 	applySpecToPage(cur, page, spec)
 	recordAction(caller, "ApplyCroftfileFor")
 }
@@ -345,6 +348,7 @@ func QuickCreatePage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 	if handle == "" || pages.Has(handle) {
 		panic("page handle already exists: " + handle)
 	}
+	requireSlugNotSquatted(caller, handle)
 
 	requireSinglePortfolio(caller, spec.Type, handle)
 	page := createPage(caller, handle, setPrimary)
@@ -511,6 +515,10 @@ func AddSlot(cur realm, kind, cfg string) {
 func AddSlotFor(cur realm, handle, kind, cfg string) {
 	caller := requireUserCaller(cur)
 	page := requireEditablePage(caller, handle)
+	k := strings.TrimSpace(kind)
+	if caller != page.Owner && (k == "tipjar" || k == "donate") {
+		panic("unauthorized: only the page owner may modify tipjar or donate funding configuration")
+	}
 	addSlotToPage(cur, page, kind, cfg)
 	recordAction(caller, "AddSlotFor")
 }
@@ -533,7 +541,7 @@ func addSlotToPage(cur realm, page *Page, kind, cfg string) {
 	}
 	page.Slots = append(page.Slots, croftkit.Slot{Kind: k, Cfg: c})
 	page.Updated = runtime.ChainHeight()
-	if k == "tipjar" {
+	if k == "tipjar" || k == "donate" {
 		tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, c)
 	}
 }
@@ -584,6 +592,7 @@ func CreateBlankPage(cur realm, pageType, slug, title, avatar, coverImgURL strin
 	if pages.Has(handle) {
 		panic("page handle already exists: " + handle)
 	}
+	requireSlugNotSquatted(caller, handle)
 	requireSinglePortfolio(caller, pt, handle)
 	page := createPage(caller, handle, setPrimary)
 	page.Type = pt
@@ -609,6 +618,9 @@ func EditSlotFor(cur realm, handle string, index int, cfg string) {
 		panic("widget config exceeds max size")
 	}
 	k := page.Slots[index].Kind
+	if caller != page.Owner && (k == "tipjar" || k == "donate") {
+		panic("unauthorized: only the page owner may modify tipjar or donate funding configuration")
+	}
 	entry := getActiveKind(k)
 	if entry == nil {
 		panic("widget kind not found or disabled: " + k)
@@ -636,6 +648,12 @@ func RemoveSlot(cur realm, index int) {
 func RemoveSlotFor(cur realm, handle string, index int) {
 	caller := requireUserCaller(cur)
 	page := requireEditablePage(caller, handle)
+	if index >= 0 && index < len(page.Slots) {
+		k := page.Slots[index].Kind
+		if caller != page.Owner && (k == "tipjar" || k == "donate") {
+			panic("unauthorized: only the page owner may modify tipjar or donate funding configuration")
+		}
+	}
 	removeSlotFromPage(page, index)
 	recordAction(caller, "RemoveSlotFor")
 }
@@ -756,6 +774,9 @@ func OfferTransfer(cur realm, handle string, newOwner address) {
 	if len(ownerPages(newOwner)) >= MaxPagesPerOwner {
 		panic("recipient already has max pages")
 	}
+	if tipjar.EscrowBalancePage(page.Owner, page.Handle) > 0 {
+		panic("cannot transfer page while campaign funds are held in escrow")
+	}
 	page.PendingOwner = newOwner
 	page.Updated = runtime.ChainHeight()
 	recordAction(caller, "OfferTransfer")
@@ -774,6 +795,9 @@ func AcceptTransfer(cur realm, handle string) {
 	}
 	if len(ownerPages(caller)) >= MaxPagesPerOwner {
 		panic("caller already has max pages")
+	}
+	if tipjar.EscrowBalancePage(page.Owner, page.Handle) > 0 {
+		panic("cannot transfer page while campaign funds are held in escrow")
 	}
 
 	oldOwner := page.Owner
@@ -1098,6 +1122,43 @@ func ownsNamespace(caller address, handle string) bool {
 		return false
 	}
 	return data.Addr() == caller
+}
+
+// requireSlugNotSquatted prevents claiming a flat slug that is already registered
+// to a different owner in gno.land/r/sys/users.
+func requireSlugNotSquatted(caller address, slug string) {
+	data, isCurrent := susers.ResolveName(slug)
+	if data != nil && isCurrent && data.Addr() != caller {
+		panic("slug '" + slug + "' is reserved by its registered Gno.land namespace owner")
+	}
+}
+
+// requireNoFundingChangeByEditor prevents delegated editors from adding, removing,
+// or altering tipjar/donate funding slots (beneficiary, goal, amounts) on a page.
+func requireNoFundingChangeByEditor(caller address, page *Page, newSlots []croftkit.Slot) {
+	if caller == page.Owner {
+		return
+	}
+	var oldFunding []croftkit.Slot
+	for _, s := range page.Slots {
+		if s.Kind == "tipjar" || s.Kind == "donate" {
+			oldFunding = append(oldFunding, s)
+		}
+	}
+	var nextFunding []croftkit.Slot
+	for _, s := range newSlots {
+		if s.Kind == "tipjar" || s.Kind == "donate" {
+			nextFunding = append(nextFunding, s)
+		}
+	}
+	if len(oldFunding) != len(nextFunding) {
+		panic("unauthorized: only the page owner may modify tipjar or donate funding configuration")
+	}
+	for i := range oldFunding {
+		if oldFunding[i].Kind != nextFunding[i].Kind || strings.TrimSpace(oldFunding[i].Cfg) != strings.TrimSpace(nextFunding[i].Cfg) {
+			panic("unauthorized: only the page owner may modify tipjar or donate funding configuration")
+		}
+	}
 }
 
 func makeAddressAlias(caller address) string {

@@ -13,8 +13,11 @@ const REALM_PATH =
   process.env.NEXT_PUBLIC_CROFT_REALM_PATH ||
   "gno.land/r/nym-croft001/croft/v0";
 
-function escapeGnoString(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+const SLUG_RE = /^[a-z0-9_-]{3,40}$/;
+const GNO_ADDR_RE = /^g1[0-9a-z]{38}$/;
+
+function gnoQuote(s: string): string {
+  return JSON.stringify(s);
 }
 
 async function qeval(rpcUrl: string, expr: string): Promise<string | null> {
@@ -33,6 +36,7 @@ async function qeval(rpcUrl: string, expr: string): Promise<string | null> {
       },
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(5_000),
   });
   if (!res.ok) return null;
   const json = await res.json();
@@ -55,18 +59,25 @@ function parseGnoBoolResult(raw: string | null): boolean {
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const network = searchParams.get("network") === "onyx" ? "onyx" : "local";
+  const requestedNet = searchParams.get("network");
+  const network =
+    process.env.NODE_ENV === "production"
+      ? "onyx"
+      : requestedNet === "onyx"
+        ? "onyx"
+        : "local";
   const slug = (searchParams.get("slug") || "").trim().toLowerCase();
-  const caller = (searchParams.get("caller") || "").trim();
+  const rawCaller = (searchParams.get("caller") || "").trim();
+  const caller = GNO_ADDR_RE.test(rawCaller) ? rawCaller : "";
   const pageType = (searchParams.get("type") || "").trim().toLowerCase();
 
-  if (!slug || !/^[a-z0-9_-]{3,40}$/.test(slug)) {
+  if (!slug || !SLUG_RE.test(slug)) {
     return NextResponse.json({ available: true, checked: false });
   }
 
   const rpcUrl = RPC_URLS[network];
   try {
-    const ownerRaw = await qeval(rpcUrl, `OwnerOf("${escapeGnoString(slug)}")`);
+    const ownerRaw = await qeval(rpcUrl, `OwnerOf(${gnoQuote(slug)})`);
     if (ownerRaw === null) {
       return NextResponse.json({ available: true, checked: false });
     }
@@ -75,7 +86,7 @@ export async function GET(req: NextRequest) {
       if (pageType === "portfolio" && caller) {
         const existingPortRaw = await qeval(
           rpcUrl,
-          `PortfolioOf("${escapeGnoString(caller)}")`
+          `PortfolioOf(${gnoQuote(caller)})`
         );
         const existingPort = parseGnoStringResult(existingPortRaw);
         if (existingPort && existingPort !== slug) {
@@ -109,7 +120,7 @@ export async function GET(req: NextRequest) {
     if (caller) {
       const edRaw = await qeval(
         rpcUrl,
-        `IsEditor("${escapeGnoString(slug)}", "${escapeGnoString(caller)}")`
+        `IsEditor(${gnoQuote(slug)}, ${gnoQuote(caller)})`
       );
       if (parseGnoBoolResult(edRaw)) {
         return NextResponse.json({

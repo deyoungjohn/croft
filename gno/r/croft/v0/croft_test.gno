@@ -7,6 +7,7 @@ import (
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nym-croft001/croftkit/v0"
+	"gno.land/r/nym-croft001/poll/v0"
 )
 
 func resetState() {
@@ -596,4 +597,50 @@ func TestOneTxRSVPAndSinglePortfolioLimit(cur realm, t *testing.T) {
 	})
 	// Non-portfolio pages remain allowed up to MaxPagesPerOwner.
 	PublishCroftfile(cross(cur), "alice-guild", "title: Alice Guild\ntype: community\ntheme: moss\n")
+}
+
+func TestSecurityAuditHardeningGuards(cur realm, t *testing.T) {
+	resetState()
+	owner := testutils.TestAddress("sec-owner")
+	editor := testutils.TestAddress("sec-editor")
+	voter := testutils.TestAddress("sec-voter")
+
+	// 1. Owner publishes a campaign with donate + poll
+	testing.SetRealm(testing.NewUserRealm(owner))
+	src := "title: Security Campaign\ntype: campaign\ntheme: ember\nwidget: bio | Original bio\nwidget: donate | amounts=1,5 ; goal=10\nwidget: poll | Best feature? :: Escrow ; Polls\n"
+	h := PublishCroftfile(cross(cur), "sec-campaign", src)
+	AddEditor(cross(cur), h, editor)
+
+	// 2. Editor CANNOT add, edit, remove, or alter donate/tipjar via any entrypoint
+	testing.SetRealm(testing.NewUserRealm(editor))
+	assertPanics(t, "editor EditSlotFor on donate", func() {
+		EditSlotFor(cross(cur), h, 1, "amounts=1,5 ; goal=1 ; beneficiary="+editor.String())
+	})
+	assertPanics(t, "editor AddSlotFor tipjar", func() {
+		AddSlotFor(cross(cur), h, "tipjar", "amounts=1,5 ; beneficiary="+editor.String())
+	})
+	assertPanics(t, "editor RemoveSlotFor donate", func() {
+		RemoveSlotFor(cross(cur), h, 1)
+	})
+	assertPanics(t, "editor PublishCroftfile changing donate beneficiary", func() {
+		badSrc := "title: Security Campaign\ntype: campaign\ntheme: ember\nwidget: bio | Updated bio\nwidget: donate | amounts=1,5 ; goal=10 ; beneficiary=" + editor.String() + "\nwidget: poll | Best feature? :: Escrow ; Polls\n"
+		PublishCroftfile(cross(cur), h, badSrc)
+	})
+
+	// Editor CAN update bio when donate slot is preserved unchanged
+	okSrc := "title: Security Campaign\ntype: campaign\ntheme: ember\nwidget: bio | Updated bio by editor\nwidget: donate | amounts=1,5 ; goal=10\nwidget: poll | Best feature? :: Escrow ; Polls\n"
+	PublishCroftfile(cross(cur), h, okSrc)
+
+	// 3. Poll votes are preserved when the page is updated via PublishCroftfile (MEDIUM-3)
+	testing.SetRealm(testing.NewUserRealm(voter))
+	poll.Vote(cross(cur), owner, h, 0)
+	if poll.VoteCount(owner, h) != 1 {
+		t.Fatalf("expected 1 poll vote before update, got %d", poll.VoteCount(owner, h))
+	}
+	testing.SetRealm(testing.NewUserRealm(owner))
+	updSrc := "title: Security Campaign v2\ntype: campaign\ntheme: ember\nwidget: bio | New bio\nwidget: donate | amounts=1,5 ; goal=10\nwidget: poll | Best feature? :: Escrow ; Polls\n"
+	PublishCroftfile(cross(cur), h, updSrc)
+	if poll.VoteCount(owner, h) != 1 {
+		t.Fatalf("expected poll vote to be preserved after page update, got %d", poll.VoteCount(owner, h))
+	}
 }

@@ -49,7 +49,7 @@ interface MorphContextValue {
   labelFor: (value: string | undefined) => string | undefined;
   rows: ListboxRow[];
   close: () => void;
-  triggerRef: RefObject<HTMLButtonElement>;
+  triggerRef: RefObject<HTMLButtonElement | null>;
   placeholder: string;
   setPlaceholder: (p: string) => void;
   reduce: boolean;

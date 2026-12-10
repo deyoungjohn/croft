@@ -58,8 +58,9 @@ type jar struct {
 	closed       bool    // optional owner manual close
 	count        int
 	privateCount int
-	byTipper     avl.Tree // public tipper address string -> int64 total ugnot
-	recent       []TipRecord
+	byTipper       avl.Tree // public tipper address string -> int64 total ugnot
+	escrowByBacker avl.Tree // backer address string (public & private) -> int64 escrowed ugnot
+	recent         []TipRecord
 }
 
 var (
@@ -123,6 +124,9 @@ func SetGoalCap(cur realm, pageID string, capUgnot int64) {
 		panic("capUgnot out of range")
 	}
 	j := getOrCreateJar(caller.Address(), pageID)
+	if j.escrowUgnot > 0 {
+		panic("cannot change goal cap while funds are held in escrow")
+	}
 	j.capUgnot = capUgnot
 }
 
@@ -150,6 +154,10 @@ func SyncGoalCapFromHost(cur realm, owner address, pageID, cfg string) {
 	}
 	j := getOrCreateJar(owner, pageID)
 	if !j.paidOut {
+		if j.escrowUgnot > 0 {
+			// Freeze payout beneficiary and funding goal once backer funds are escrowed.
+			return
+		}
 		if parsed.GoalUgnot > 0 {
 			j.capUgnot = parsed.GoalUgnot
 		}
@@ -170,6 +178,44 @@ func SetClosed(cur realm, pageID string, closed bool) {
 	}
 	j := getOrCreateJar(caller.Address(), pageID)
 	j.closed = closed
+}
+
+// ClaimRefund lets a backer reclaim their escrowed GNOT contribution if a goal
+// campaign was closed before reaching its funding target.
+func ClaimRefund(cur realm, owner address, pageID string) {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	if !owner.IsValid() {
+		panic("invalid owner address")
+	}
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
+	j := getJar(owner, pageID)
+	if j == nil || !j.closed || j.paidOut {
+		panic("refunds are only available on closed, unpaid campaigns")
+	}
+	backerKey := caller.Address().String()
+	v := j.escrowByBacker.Get(backerKey)
+	if v == nil {
+		panic("no refundable escrow balance for caller")
+	}
+	amt := v.(int64)
+	if amt <= 0 || j.escrowUgnot < amt {
+		panic("no refundable escrow balance for caller")
+	}
+	// Checks-effects-interactions: update state before transferring coins.
+	j.escrowByBacker.Remove(backerKey)
+	j.escrowUgnot -= amt
+	if j.totalUgnot >= amt {
+		j.totalUgnot -= amt
+	} else {
+		j.totalUgnot = 0
+	}
+	b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+	b.SendCoins(cur.Address(), caller.Address(), chain.Coins{{Denom: "ugnot", Amount: amt}})
 }
 
 func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bool) {
@@ -236,11 +282,18 @@ func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bo
 		// Goal campaign escrow: hold funds in the realm until target is met, then
 		// automatically pay out the entire escrowed balance to the chosen wallet.
 		j.escrowUgnot += amt
+		prevEscrow := int64(0)
+		if ev := j.escrowByBacker.Get(tipper.String()); ev != nil {
+			prevEscrow = ev.(int64)
+		}
+		j.escrowByBacker.Set(tipper.String(), prevEscrow+amt)
 		if j.totalUgnot >= j.capUgnot && j.escrowUgnot > 0 {
-			b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
-			b.SendCoins(cur.Address(), payoutAddr, chain.Coins{{Denom: "ugnot", Amount: j.escrowUgnot}})
+			payoutAmt := j.escrowUgnot
 			j.escrowUgnot = 0
+			j.escrowByBacker = avl.Tree{}
 			j.paidOut = true
+			b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+			b.SendCoins(cur.Address(), payoutAddr, chain.Coins{{Denom: "ugnot", Amount: payoutAmt}})
 		}
 	} else {
 		// Plain tip jar / donate: non-custodial immediate forward in the same tx.
@@ -454,7 +507,14 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		} else if parsed.Beneficiary.IsValid() {
 			payoutWallet = parsed.Beneficiary
 		}
-		if isClosed || isGoalReached {
+		if isClosed && !isGoalReached && j != nil && !j.paidOut && j.escrowUgnot > 0 {
+			sb.WriteString("### Campaign Closed — Refunds Available\n\n")
+			sb.WriteString("This campaign closed before reaching its goal. Backers can reclaim their escrowed GNOT below.\n\n")
+			refundURL := txlink.Realm(realmPath).Call("ClaimRefund", "owner", ctx.Owner.String(), "pageID", pid)
+			sb.WriteString(`<gno-button href="`)
+			sb.WriteString(refundURL)
+			sb.WriteString(`" variant="warning" fullWidth="true">Claim Escrow Refund</gno-button>` + "\n\n")
+		} else if isClosed || isGoalReached {
 			sb.WriteString("### 🎉 Campaign Funded!\n\n")
 			sb.WriteString("This campaign has reached its target and is no longer accepting contributions.\n\n")
 			sb.WriteString("_✅ Target met · Escrowed funds automatically paid out to `" + shortAddr(payoutWallet.String()) + "`._\n\n")

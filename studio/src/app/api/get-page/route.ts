@@ -13,8 +13,10 @@ const REALM_PATH =
   process.env.NEXT_PUBLIC_CROFT_REALM_PATH ||
   "gno.land/r/nym-croft001/croft/v0";
 
-function escapeGnoString(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+const SLUG_RE = /^[a-z0-9_-]{1,40}(?:\/[a-z0-9_-]{1,40})?$/;
+
+function gnoQuote(s: string): string {
+  return JSON.stringify(s);
 }
 
 function unescapeGnoQuotedString(raw: string): string {
@@ -24,22 +26,32 @@ function unescapeGnoQuotedString(raw: string): string {
   try {
     return JSON.parse(`"${m[1]}"`);
   } catch {
-    return m[1].replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+    return m[1]
+      .replace(/\\n/g, "\n")
+      .replace(/\\t/g, "\t")
+      .replace(/\\"/g, '"')
+      .replace(/\\\\/g, "\\");
   }
 }
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const network = searchParams.get("network") === "onyx" ? "onyx" : "local";
-  const slug = (searchParams.get("slug") || "").trim();
+  const requestedNet = searchParams.get("network");
+  const network =
+    process.env.NODE_ENV === "production"
+      ? "onyx"
+      : requestedNet === "onyx"
+        ? "onyx"
+        : "local";
+  const slug = (searchParams.get("slug") || "").trim().toLowerCase();
 
-  if (!slug || slug.length > 80) {
-    return NextResponse.json({ found: false, croftfile: "" });
+  if (!slug || !SLUG_RE.test(slug)) {
+    return NextResponse.json({ found: false, croftfile: "" }, { status: 400 });
   }
 
   const rpcUrl = RPC_URLS[network];
   try {
-    const payload = `${REALM_PATH}.Croftfile("${escapeGnoString(slug)}")`;
+    const payload = `${REALM_PATH}.Croftfile(${gnoQuote(slug)})`;
     const b64Data = Buffer.from(payload, "utf8").toString("base64");
     const res = await fetch(rpcUrl, {
       method: "POST",
@@ -51,6 +63,7 @@ export async function GET(req: NextRequest) {
         params: { path: "vm/qeval", data: b64Data },
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
     });
     if (!res.ok) return NextResponse.json({ found: false, croftfile: "" });
     const json = await res.json();

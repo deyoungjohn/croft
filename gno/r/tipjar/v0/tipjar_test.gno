@@ -310,3 +310,73 @@ func TestTipjarEscrowAutoPayoutAndCreatorContribution(cur realm, t *testing.T) {
 		t.Fatalf("expected payout wallet to receive 10 GNOT, got %d", walletAfter-walletBefore)
 	}
 }
+
+func TestEscrowRefundAndFreezeGuards(cur realm, t *testing.T) {
+	owner := testutils.TestAddress("escrow-owner-sec")
+	pubBacker := testutils.TestAddress("escrow-pub-sec")
+	privBacker := testutils.TestAddress("escrow-priv-sec")
+	attacker := testutils.TestAddress("escrow-attacker-sec")
+
+	testing.SetRealm(testing.NewCodeRealm(croftHostPkgPath))
+	SyncGoalCapFromHost(cross(cur), owner, "refund-demo", "amounts=1,5 ; goal=10")
+
+	realmAddr := chain.PackageAddress(realmPath)
+	b := banker.NewReadonlyBanker()
+
+	// Public backer sends 3 GNOT -> escrowed
+	testing.IssueCoins(realmAddr, chain.Coins{chain.NewCoin("ugnot", 3_000_000)})
+	testing.SetOriginCaller(pubBacker)
+	testing.SetRealm(testing.NewUserRealm(pubBacker))
+	testing.SetOriginSend(chain.Coins{chain.NewCoin("ugnot", 3_000_000)})
+	TipPage(cross(cur), owner, "refund-demo", "public backer")
+
+	// Private backer sends 2 GNOT -> escrowed
+	testing.IssueCoins(realmAddr, chain.Coins{chain.NewCoin("ugnot", 2_000_000)})
+	testing.SetOriginCaller(privBacker)
+	testing.SetRealm(testing.NewUserRealm(privBacker))
+	testing.SetOriginSend(chain.Coins{chain.NewCoin("ugnot", 2_000_000)})
+	TipPrivate(cross(cur), owner, "refund-demo", "private backer")
+
+	if EscrowBalancePage(owner, "refund-demo") != 5_000_000 {
+		t.Fatalf("expected 5 GNOT in escrow, got %d", EscrowBalancePage(owner, "refund-demo"))
+	}
+
+	// SyncGoalCapFromHost must freeze beneficiary & goal once escrow > 0
+	testing.SetRealm(testing.NewCodeRealm(croftHostPkgPath))
+	SyncGoalCapFromHost(cross(cur), owner, "refund-demo", "amounts=1,5 ; goal=5 ; beneficiary="+attacker.String())
+	if BeneficiaryPage(owner, "refund-demo") != owner {
+		t.Fatalf("expected beneficiary to stay frozen as owner, got %s", BeneficiaryPage(owner, "refund-demo"))
+	}
+
+	// SetGoalCap(..., 0) must panic while escrow > 0
+	testing.SetRealm(testing.NewUserRealm(owner))
+	if r := revive(func() { SetGoalCap(cross(cur), "refund-demo", 0) }); r == nil {
+		t.Fatalf("expected SetGoalCap(0) to panic while escrow > 0")
+	}
+
+	// Owner closes campaign before target met -> backers can ClaimRefund
+	SetClosed(cross(cur), "refund-demo", true)
+
+	pubBefore := b.GetCoins(pubBacker).AmountOf("ugnot")
+	testing.SetRealm(testing.NewUserRealm(pubBacker))
+	ClaimRefund(cross(cur), owner, "refund-demo")
+	if b.GetCoins(pubBacker).AmountOf("ugnot")-pubBefore != 3_000_000 {
+		t.Fatalf("expected public backer to receive 3 GNOT refund")
+	}
+
+	privBefore := b.GetCoins(privBacker).AmountOf("ugnot")
+	testing.SetRealm(testing.NewUserRealm(privBacker))
+	ClaimRefund(cross(cur), owner, "refund-demo")
+	if b.GetCoins(privBacker).AmountOf("ugnot")-privBefore != 2_000_000 {
+		t.Fatalf("expected private backer to receive 2 GNOT refund")
+	}
+
+	if EscrowBalancePage(owner, "refund-demo") != 0 {
+		t.Fatalf("expected 0 escrow after all refunds, got %d", EscrowBalancePage(owner, "refund-demo"))
+	}
+
+	// Double-claim must panic
+	if r := revive(func() { ClaimRefund(cross(cur), owner, "refund-demo") }); r == nil {
+		t.Fatalf("expected duplicate ClaimRefund to panic")
+	}
+}
