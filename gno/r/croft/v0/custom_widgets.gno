@@ -1,0 +1,338 @@
+package croft
+
+import (
+	"errors"
+	"strings"
+	"unicode/utf8"
+
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nym-croft001/croftkit/v0"
+)
+
+const (
+	MaxCustomWidgetTitleChars = 60
+	MaxCustomWidgetSlugLen    = 24
+	MinCustomWidgetSlugLen    = 3
+)
+
+// customWidgetOwners maps "community.<slug>" -> creator address string.
+var customWidgetOwners avl.Tree
+
+// noCodeWidget implements croftkit.Widget for user-authored no-code widgets
+// published directly from Croft Studio via PublishCustomWidget (1-tx Adena).
+type noCodeWidget struct {
+	kind        string
+	owner       address
+	title       string
+	description string
+	layout      string // "card" | "list" | "stats" | "callout"
+	defaultCfg  string
+}
+
+func (w *noCodeWidget) Kind() string     { return w.kind }
+func (w *noCodeWidget) Describe() string { return w.description }
+
+func (w *noCodeWidget) ValidateCfg(cfg string) error {
+	c := strings.TrimSpace(cfg)
+	if c == "" {
+		return nil // empty cfg falls back to defaultCfg
+	}
+	if len(c) > croftkit.MaxSlotCfgBytes {
+		return errors.New("widget config exceeds 512 bytes")
+	}
+	if err := croftkit.CheckPrintableSingleLine(c); err != nil {
+		return err
+	}
+	_, _, _, _, ctaURL, err := parseNoCodeCfg(c)
+	if err != nil {
+		return err
+	}
+	if ctaURL != "" {
+		if _, err := croftkit.ValidateHTTPSURL(ctaURL); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
+	raw := strings.TrimSpace(ctx.Cfg)
+	if raw == "" {
+		raw = w.defaultCfg
+	}
+	headline, subtitle, items, ctaLabel, ctaURL, err := parseNoCodeCfg(raw)
+	if err != nil {
+		headline = w.title
+	}
+	if headline == "" {
+		headline = w.title
+	}
+
+	var b strings.Builder
+	switch w.layout {
+	case "callout":
+		b.WriteString("> [!INFO] **" + croftkit.SanitizeInline(headline) + "**\n")
+		if subtitle != "" {
+			b.WriteString("> " + croftkit.SanitizeInline(subtitle) + "\n")
+		}
+		for _, it := range items {
+			b.WriteString("> - " + croftkit.SanitizeInline(it) + "\n")
+		}
+		if ctaLabel != "" && ctaURL != "" {
+			if _, err := croftkit.ValidateHTTPSURL(ctaURL); err == nil {
+				b.WriteString("> [" + croftkit.SanitizeInline(ctaLabel) + "](" + ctaURL + ")\n")
+			}
+		}
+		return b.String()
+
+	case "stats":
+		b.WriteString("### " + croftkit.SanitizeInline(headline) + "\n\n")
+		if subtitle != "" {
+			b.WriteString(croftkit.SanitizeInline(subtitle) + "\n\n")
+		}
+		if len(items) > 0 {
+			for i, it := range items {
+				if i > 0 {
+					b.WriteString(" · ")
+				}
+				parts := strings.SplitN(it, "|", 2)
+				if len(parts) == 2 {
+					lbl := croftkit.SanitizeInline(strings.TrimSpace(parts[0]))
+					val := croftkit.SanitizeInline(strings.TrimSpace(parts[1]))
+					b.WriteString("**" + val + "** " + lbl)
+				} else {
+					b.WriteString("**" + croftkit.SanitizeInline(it) + "**")
+				}
+			}
+			b.WriteString("\n\n")
+		}
+
+	case "list":
+		b.WriteString("### " + croftkit.SanitizeInline(headline) + "\n\n")
+		if subtitle != "" {
+			b.WriteString(croftkit.SanitizeInline(subtitle) + "\n\n")
+		}
+		for _, it := range items {
+			b.WriteString("- " + croftkit.SanitizeInline(it) + "\n")
+		}
+		if len(items) > 0 {
+			b.WriteString("\n")
+		}
+
+	default: // "card"
+		b.WriteString("### " + croftkit.SanitizeInline(headline) + "\n\n")
+		if subtitle != "" {
+			b.WriteString(croftkit.SanitizeInline(subtitle) + "\n\n")
+		}
+		for _, it := range items {
+			parts := strings.SplitN(it, "|", 2)
+			if len(parts) == 2 {
+				b.WriteString("- **" + croftkit.SanitizeInline(strings.TrimSpace(parts[0])) + ":** " + croftkit.SanitizeInline(strings.TrimSpace(parts[1])) + "\n")
+			} else {
+				b.WriteString("- " + croftkit.SanitizeInline(it) + "\n")
+			}
+		}
+		if len(items) > 0 {
+			b.WriteString("\n")
+		}
+	}
+
+	if ctaLabel != "" && ctaURL != "" {
+		if _, err := croftkit.ValidateHTTPSURL(ctaURL); err == nil {
+			b.WriteString("👉 **[" + croftkit.SanitizeInline(ctaLabel) + "](" + ctaURL + ")**\n")
+		}
+	}
+	return b.String()
+}
+
+// parseNoCodeCfg parses: "Headline :: Subtitle :: Item 1 ; Item 2 :: CTA Label=https://..."
+func parseNoCodeCfg(raw string) (headline, subtitle string, items []string, ctaLabel, ctaURL string, err error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", "", nil, "", "", nil
+	}
+	parts := strings.Split(s, "::")
+	headline = strings.TrimSpace(parts[0])
+	if len(parts) >= 2 {
+		subtitle = strings.TrimSpace(parts[1])
+	}
+	if len(parts) >= 3 {
+		itemsRaw := strings.TrimSpace(parts[2])
+		if itemsRaw != "" {
+			for _, it := range strings.Split(itemsRaw, ";") {
+				t := strings.TrimSpace(it)
+				if t != "" {
+					items = append(items, t)
+					if len(items) >= 8 {
+						break
+					}
+				}
+			}
+		}
+	}
+	if len(parts) >= 4 {
+		ctaRaw := strings.TrimSpace(parts[3])
+		if ctaRaw != "" {
+			eq := strings.IndexByte(ctaRaw, '=')
+			if eq <= 0 {
+				return "", "", nil, "", "", errors.New("CTA must be 'Label=https://...'")
+			}
+			ctaLabel = strings.TrimSpace(ctaRaw[:eq])
+			ctaURL = strings.TrimSpace(ctaRaw[eq+1:])
+			if ctaLabel == "" || ctaURL == "" {
+				return "", "", nil, "", "", errors.New("CTA requires both label and https:// URL")
+			}
+		}
+	}
+	return headline, subtitle, items, ctaLabel, ctaURL, nil
+}
+
+func validateCustomWidgetSlug(slug string) error {
+	if len(slug) < MinCustomWidgetSlugLen || len(slug) > MaxCustomWidgetSlugLen {
+		return errors.New("widget slug must be 3..24 characters")
+	}
+	for i := 0; i < len(slug); i++ {
+		c := slug[i]
+		isLower := c >= 'a' && c <= 'z'
+		isDigit := c >= '0' && c <= '9'
+		if !isLower && !isDigit && c != '-' {
+			return errors.New("widget slug must use lowercase letters, digits, or '-'")
+		}
+	}
+	if slug[0] == '-' || slug[len(slug)-1] == '-' {
+		return errors.New("widget slug cannot start or end with '-'")
+	}
+	return nil
+}
+
+// PublishCustomWidget lets any user publish or update a no-code community widget
+// in 1 transaction (no terminal or Gno realm deployment required).
+// Registered under "community.<slug>" at TierCommunity (<gno-foreign> sandbox).
+func PublishCustomWidget(cur realm, slug, title, description, layout, templateCfg string) string {
+	caller := requireUserCaller(cur)
+
+	cleanSlug := strings.ToLower(strings.TrimSpace(slug))
+	if err := validateCustomWidgetSlug(cleanSlug); err != nil {
+		panic("invalid widget slug: " + err.Error())
+	}
+	kind := "community." + cleanSlug
+
+	cleanTitle := strings.TrimSpace(title)
+	if cleanTitle == "" {
+		panic("widget title is required")
+	}
+	if utf8.RuneCountInString(cleanTitle) > MaxCustomWidgetTitleChars {
+		panic("widget title exceeds max length of 60 characters")
+	}
+	if err := croftkit.CheckPrintableSingleLine(cleanTitle); err != nil {
+		panic("invalid widget title: " + err.Error())
+	}
+
+	cleanDesc := strings.TrimSpace(description)
+	if cleanDesc == "" {
+		panic("widget description is required")
+	}
+	if len(cleanDesc) > MaxDescribeBytes {
+		panic("widget description exceeds max size of 120 bytes")
+	}
+	if err := croftkit.CheckPrintableSingleLine(cleanDesc); err != nil {
+		panic("invalid widget description: " + err.Error())
+	}
+
+	cleanLayout := strings.ToLower(strings.TrimSpace(layout))
+	switch cleanLayout {
+	case "", "card":
+		cleanLayout = "card"
+	case "list", "stats", "callout":
+		// valid
+	default:
+		panic("invalid widget layout: must be card, list, stats, or callout")
+	}
+
+	cleanCfg := strings.TrimSpace(templateCfg)
+	if len(cleanCfg) > croftkit.MaxSlotCfgBytes {
+		panic("widget template exceeds 512 bytes")
+	}
+	if cleanCfg != "" {
+		if err := croftkit.CheckPrintableSingleLine(cleanCfg); err != nil {
+			panic("invalid widget template: " + err.Error())
+		}
+		_, _, _, _, ctaURL, err := parseNoCodeCfg(cleanCfg)
+		if err != nil {
+			panic("invalid widget template: " + err.Error())
+		}
+		if ctaURL != "" {
+			if _, err := croftkit.ValidateHTTPSURL(ctaURL); err != nil {
+				panic("invalid widget CTA URL: " + err.Error())
+			}
+		}
+	}
+
+	// Ownership guard: if kind already exists, only its no-code creator may update it.
+	if existing := kinds.Get(kind); existing != nil {
+		ownerRaw := customWidgetOwners.Get(kind)
+		if ownerRaw == nil || ownerRaw.(string) != caller.String() {
+			panic("widget kind '" + kind + "' is already owned by another creator")
+		}
+	}
+
+	w := &noCodeWidget{
+		kind:        kind,
+		owner:       caller,
+		title:       cleanTitle,
+		description: cleanDesc,
+		layout:      cleanLayout,
+		defaultCfg:  cleanCfg,
+	}
+	isNew := !kinds.Has(kind)
+	kinds.Set(kind, &KindEntry{
+		Kind:     kind,
+		Tier:     croftkit.TierCommunity,
+		Source:   "no-code:" + caller.String(),
+		W:        w,
+		Disabled: false,
+	})
+	customWidgetOwners.Set(kind, caller.String())
+	if isNew {
+		metrics.ImportsKnown = append(metrics.ImportsKnown, kind)
+	}
+	recordAction(caller, "PublishCustomWidget")
+	return kind
+}
+
+// CommunityCatalog returns tab-separated metadata lines for all active non-core
+// widgets (both developer-deployed realms and no-code community widgets):
+// kind \t tier \t source \t title \t layout \t description \t defaultCfg
+func CommunityCatalog() string {
+	var b strings.Builder
+	kinds.Iterate("", "", func(key string, val any) bool {
+		entry := val.(*KindEntry)
+		if entry.Disabled || entry.Tier == croftkit.TierCore {
+			return false
+		}
+		title := entry.Kind
+		layout := "realm"
+		defaultCfg := ""
+		if ncw, ok := entry.W.(*noCodeWidget); ok {
+			title = ncw.title
+			layout = ncw.layout
+			defaultCfg = ncw.defaultCfg
+		}
+		b.WriteString(entry.Kind)
+		b.WriteByte('\t')
+		b.WriteString(entry.Tier)
+		b.WriteByte('\t')
+		b.WriteString(entry.Source)
+		b.WriteByte('\t')
+		b.WriteString(title)
+		b.WriteByte('\t')
+		b.WriteString(layout)
+		b.WriteByte('\t')
+		b.WriteString(entry.W.Describe())
+		b.WriteByte('\t')
+		b.WriteString(defaultCfg)
+		b.WriteByte('\n')
+		return false
+	})
+	return b.String()
+}

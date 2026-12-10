@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ASSET_BASE,
   AVATAR_PRESETS,
+  CommunityWidgetMeta,
+  isCommunityWidgetKind,
   PAGE_ICON_GROUPS,
   PAGE_TYPES,
   PageType,
@@ -62,6 +64,10 @@ interface Props {
   showAllErrors: boolean;
   focusSlotId?: string | null;
   onClearFocusSlot?: () => void;
+  communityWidgets?: CommunityWidgetMeta[];
+  loadingCommunity?: boolean;
+  onRefreshCommunity?: () => void;
+  onOpenWidgetStudio?: () => void;
 }
 
 export default function VisualBuilder({
@@ -74,9 +80,14 @@ export default function VisualBuilder({
   showAllErrors,
   focusSlotId,
   onClearFocusSlot,
+  communityWidgets = [],
+  loadingCommunity = false,
+  onRefreshCommunity,
+  onOpenWidgetStudio,
 }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [modalTab, setModalTab] = useState<"core" | "community">("core");
   const [selectedKinds, setSelectedKinds] = useState<WidgetKind[]>([]);
   const [lockedSingletons, setLockedSingletons] = useState<Set<WidgetKind>>(new Set());
   const [modalError, setModalError] = useState<string>("");
@@ -588,7 +599,13 @@ export default function VisualBuilder({
               <>
                 <SortableListGroup className="space-y-2">
                   {items.map((slot) => {
-                    const meta = getWidgetMeta(slot.kind, page.type);
+                    const rawMeta = getWidgetMeta(slot.kind, page.type);
+                  const communityMeta = isCommunityWidgetKind(slot.kind)
+                    ? communityWidgets.find((cw) => cw.kind === slot.kind)
+                    : undefined;
+                  const meta = communityMeta
+                    ? { ...rawMeta, label: communityMeta.title }
+                    : rawMeta;
                     const isOpen = expandedId === slot.id;
                     const slotErr = showAllErrors || slot.cfg.trim().length > 0 ? fieldErrors.slotErrors[slot.id] : undefined;
                     return (
@@ -700,9 +717,155 @@ export default function VisualBuilder({
                 </button>
               </div>
 
+              {/* Horizontal Tab Switcher: Core Widgets vs Community Widgets */}
+              <div className="flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/70 px-5 py-2.5">
+                <div
+                  role="tablist"
+                  aria-label="Widget source"
+                  className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modalTab === "core"}
+                    onClick={() => setModalTab("core")}
+                    className={cn(
+                      "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                      modalTab === "core"
+                        ? "border border-emerald-500/40 bg-emerald-600/20 text-white"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    )}
+                  >
+                    Core Widgets ({availableWidgets.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modalTab === "community"}
+                    onClick={() => {
+                      setModalTab("community");
+                      onRefreshCommunity?.();
+                    }}
+                    className={cn(
+                      "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                      modalTab === "community"
+                        ? "border border-emerald-500/40 bg-emerald-600/20 text-white"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    )}
+                  >
+                    Community Widgets ({communityWidgets.length})
+                  </button>
+                </div>
+                {modalTab === "community" && onOpenWidgetStudio && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowModal(false);
+                      onOpenWidgetStudio();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                  >
+                    <Plus className="h-3 w-3" /> Build a Widget
+                  </button>
+                )}
+              </div>
+
               {/* Modal Body */}
               <div className="flex-1 space-y-5 overflow-y-auto p-5">
-                {(["Interactive", "Layout", "Content"] as const).map((cat) => {
+                {modalTab === "community" ? (
+                  loadingCommunity ? (
+                    <p className="py-8 text-center text-xs text-zinc-400">
+                      Loading on-chain community widgets…
+                    </p>
+                  ) : communityWidgets.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 px-6 py-10 text-center">
+                      <p className="text-xs font-semibold text-zinc-200">
+                        No community widgets published on this network yet
+                      </p>
+                      <p className="mt-1 max-w-sm text-xs text-zinc-400">
+                        Create a reusable no-code widget in the Widgets tab (zero terminal) and it will appear right here for anyone to add.
+                      </p>
+                      {onOpenWidgetStudio && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowModal(false);
+                            onOpenWidgetStudio();
+                          }}
+                          className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                        >
+                          <Plus className="h-3.5 w-3.5" /> Open Widgets Builder
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {communityWidgets.map((cw) => {
+                        const kind = cw.kind as WidgetKind;
+                        const alreadyAdded = lockedSingletons.has(kind);
+                        const checked = !alreadyAdded && selectedKinds.includes(kind);
+                        const disabled = alreadyAdded || (!checked && selectedKinds.length >= remainingSlots);
+                        return (
+                          <button
+                            key={cw.kind}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => toggleKind(kind)}
+                            className={cn(
+                              "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition",
+                              alreadyAdded
+                                ? "cursor-not-allowed border-zinc-800 bg-zinc-950/90 text-zinc-400 opacity-75"
+                                : checked
+                                  ? "border-emerald-500/80 bg-emerald-500/10 text-white"
+                                  : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
+                              !alreadyAdded && disabled && "cursor-not-allowed opacity-40"
+                            )}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className={cn("text-xs font-semibold", alreadyAdded ? "text-zinc-300" : "text-zinc-100")}>
+                                  {cw.title}
+                                </span>
+                                <span className="rounded bg-zinc-950/90 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+                                  {cw.kind}
+                                </span>
+                                <span className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
+                                  {cw.tier}
+                                </span>
+                                {alreadyAdded && (
+                                  <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
+                                    Already added
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 text-xs font-normal text-zinc-400">
+                                {cw.description}
+                              </p>
+                              <div className="mt-2 flex flex-wrap gap-1">
+                                <span className="rounded bg-zinc-950/80 px-1.5 py-0.5 text-[10px] font-normal text-zinc-400">
+                                  {cw.layout === "realm" ? "Gno realm" : `No-code · ${cw.layout}`}
+                                </span>
+                                <span className="rounded bg-zinc-950/80 px-1.5 py-0.5 text-[10px] font-normal text-zinc-400">
+                                  Sandboxed
+                                </span>
+                              </div>
+                            </div>
+                            <span
+                              className={cn(
+                                "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition",
+                                checked
+                                  ? "border-emerald-500 bg-emerald-500 text-zinc-950"
+                                  : "border-zinc-700 bg-zinc-950 text-transparent"
+                              )}
+                            >
+                              <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )
+                ) : (["Interactive", "Layout", "Content"] as const).map((cat) => {
                   const catItems = availableWidgets.filter((w) => w.category === cat);
                   if (catItems.length === 0) return null;
                   return (

@@ -127,7 +127,7 @@ export function mapHexToNearestAccent(hex: string): AccentColor {
 }
 export type NetworkId = "local" | "onyx";
 
-export type WidgetKind =
+export type CoreWidgetKind =
   | "hero"
   | "bio"
   | "links"
@@ -145,6 +145,61 @@ export type WidgetKind =
   | "guestbook"
   | "donate"
   | "tipjar";
+
+export type CommunityWidgetKind = `${string}.${string}`;
+export type WidgetKind = CoreWidgetKind | CommunityWidgetKind;
+
+export type CustomWidgetLayout = "card" | "list" | "stats" | "callout";
+
+export interface CommunityWidgetMeta {
+  kind: string;
+  tier: "community" | "verified";
+  source: string;
+  title: string;
+  layout: CustomWidgetLayout | "realm";
+  description: string;
+  defaultCfg: string;
+}
+
+export interface CustomWidgetItem {
+  id: string;
+  text: string;
+}
+
+export interface CustomWidgetDraft {
+  slug: string;
+  title: string;
+  description: string;
+  layout: CustomWidgetLayout;
+  headline: string;
+  subtitle: string;
+  items: CustomWidgetItem[];
+  ctaLabel: string;
+  ctaUrl: string;
+}
+
+export function isCommunityWidgetKind(kind: string): kind is CommunityWidgetKind {
+  return /^[a-z0-9][a-z0-9_-]{1,24}\.[a-z0-9][a-z0-9_-]{1,24}$/.test(kind.trim());
+}
+
+export function compileCustomWidgetCfg(draft: CustomWidgetDraft): string {
+  const headline = draft.headline.trim() || draft.title.trim();
+  const subtitle = draft.subtitle.trim();
+  const itemsStr = draft.items
+    .map((i) => i.text.trim())
+    .filter(Boolean)
+    .slice(0, 8)
+    .join(" ; ");
+  const ctaStr =
+    draft.ctaLabel.trim() && draft.ctaUrl.trim()
+      ? `${draft.ctaLabel.trim()}=${draft.ctaUrl.trim()}`
+      : "";
+  const parts = [headline, subtitle, itemsStr, ctaStr];
+  while (parts.length > 1 && !parts[parts.length - 1]) {
+    parts.pop();
+  }
+  return parts.join(" :: ");
+}
 
 export interface WidgetSlot {
   id: string;

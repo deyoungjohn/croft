@@ -644,3 +644,41 @@ func TestSecurityAuditHardeningGuards(cur realm, t *testing.T) {
 		t.Fatalf("expected poll vote to be preserved after page update, got %d", poll.VoteCount(owner, h))
 	}
 }
+
+func TestPublishCustomWidgetAndCommunityCatalog(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-widget")
+	bob := testutils.TestAddress("bob-widget")
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	kind := PublishCustomWidget(
+		cross(cur),
+		"release-notes",
+		"Release Notes",
+		"Highlights the latest release version and changelog bullets",
+		"list",
+		"v1.2 Shipped :: Faster renders and escrow refunds :: Added ClaimRefund ; Preserved poll votes :: Read Docs=https://gno.land",
+	)
+	if kind != "community.release-notes" {
+		t.Fatalf("expected community.release-notes, got %q", kind)
+	}
+
+	cat := CommunityCatalog()
+	if !strings.Contains(cat, "community.release-notes\tcommunity\tno-code:") {
+		t.Fatalf("expected community.release-notes in CommunityCatalog, got:\n%s", cat)
+	}
+
+	// Another user cannot hijack Alice's custom widget slug
+	testing.SetRealm(testing.NewUserRealm(bob))
+	assertPanics(t, "bob hijack custom widget", func() {
+		PublishCustomWidget(cross(cur), "release-notes", "Hijack", "Evil", "card", "Hack")
+	})
+
+	// Bob CAN add Alice's published community widget to his own page in 1 tx
+	src := "title: Bob Project\ntype: project\ntheme: ember\nwidget: community.release-notes\n"
+	h := PublishCroftfile(cross(cur), "bob-proj", src)
+	out := Render(h)
+	if !strings.Contains(out, "Shipped") || !strings.Contains(out, "Added ClaimRefund") || !strings.Contains(out, "<gno-foreign") {
+		t.Fatalf("expected custom community widget content in rendered page, got:\n%s", out)
+	}
+}

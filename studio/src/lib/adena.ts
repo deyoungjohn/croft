@@ -163,3 +163,38 @@ export function buildGnokeyCommand(
   -gas-fee 1000000ugnot -gas-wanted 120000000 \\
   -chainid ${net.chainId} -remote ${net.rpc} -broadcast <your-key>`;
 }
+
+export async function publishCustomWidgetViaAdena(
+  callerAddress: string,
+  slug: string,
+  title: string,
+  description: string,
+  layout: string,
+  templateCfg: string
+): Promise<{ hash: string }> {
+  if (!hasAdena() || !window.adena) {
+    throw new Error("Adena wallet extension not detected.");
+  }
+  const res = await window.adena.DoContract({
+    messages: [
+      {
+        type: "/vm.m_call",
+        value: {
+          caller: callerAddress,
+          send: "",
+          pkg_path: CROFT_REALM_PATH,
+          func: "PublishCustomWidget",
+          args: [slug, title, description, layout, templateCfg],
+        },
+      },
+    ],
+    gasFee: 1000000,
+    gasWanted: 120000000,
+    memo: `Publish Croft widget: community.${slug}`,
+  });
+
+  if (res.status !== "success" && !res.data?.hash) {
+    throw new Error(res.message || "Adena transaction was rejected or failed.");
+  }
+  return { hash: res.data?.hash || "" };
+}

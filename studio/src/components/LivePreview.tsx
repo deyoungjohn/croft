@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import {
+  CommunityWidgetMeta,
   getAccentPalette,
   PAGE_TYPES,
   resolveAvatarPreviewURL,
@@ -12,10 +13,11 @@ import { Moon, Sun } from "lucide-react";
 
 interface Props {
   page: StudioPage;
+  communityWidgets?: CommunityWidgetMeta[];
   walletAddress?: string;
 }
 
-export default function LivePreview({ page, walletAddress }: Props) {
+export default function LivePreview({ page, communityWidgets = [], walletAddress }: Props) {
   const [dark, setDark] = useState(true);
   const avatarURL = resolveAvatarPreviewURL(page.avatar, page.type);
   const typeMeta = PAGE_TYPES.find((p) => p.id === page.type) || PAGE_TYPES[0];
@@ -580,15 +582,43 @@ export default function LivePreview({ page, walletAddress }: Props) {
         );
       }
 
-      default:
+      default: {
+        const meta = communityWidgets.find((w) => w.kind === slot.kind);
+        const raw = (cfg || meta?.defaultCfg || "").trim();
+        const parts = raw ? raw.split("::").map((p) => p.trim()) : [];
+        const headline = parts[0] || meta?.title || slot.kind;
+        const subtitle = parts[1] || "";
+        const items = (parts[2] || "").split(";").map((x) => x.trim()).filter(Boolean);
+        const ctaRaw = parts[3] || "";
+        const ctaEq = ctaRaw.indexOf("=");
+        const ctaLabel = ctaEq > 0 ? ctaRaw.slice(0, ctaEq).trim() : "";
+        const ctaUrl = ctaEq > 0 ? ctaRaw.slice(ctaEq + 1).trim() : "";
         return (
           <div className={frameCls}>
-            <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-              {slot.kind}
+            <div className="mb-2 flex items-center justify-between border-b border-dashed border-zinc-700/60 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+              <span>Community widget · {slot.kind}</span>
+              <span className="opacity-60">&lt;gno-foreign&gt;</span>
             </div>
-            <p className="text-xs font-normal leading-relaxed opacity-90">{cfg || "(empty)"}</p>
+            <div className="space-y-1.5">
+              <div className="text-sm font-bold">{headline}</div>
+              {subtitle && <p className="text-xs opacity-80">{subtitle}</p>}
+              {items.length > 0 && (
+                <ul className="space-y-1 pt-1 text-xs">
+                  {items.map((it, i) => (
+                    <li key={i} className="flex items-start gap-1.5">
+                      <span className="text-emerald-400">•</span>
+                      <span>{it}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {ctaLabel && ctaUrl.startsWith("https://") && (
+                <div className="pt-1 text-xs font-semibold text-emerald-400">👉 {ctaLabel}</div>
+              )}
+            </div>
           </div>
         );
+      }
     }
   };
 
