@@ -8,6 +8,7 @@ import {
   Theme,
   WidgetKind,
   WidgetSlot,
+  isCommunityWidgetKind,
 } from "./types";
 
 export const MAX_FILE_BYTES = 4096;

@@ -2,7 +2,15 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CROFT_ICON_URL, NetworkId, PageType, StudioPage } from "@/lib/types";
+import {
+  CommunityWidgetMeta,
+  compileCustomWidgetCfg,
+  CROFT_ICON_URL,
+  CustomWidgetDraft,
+  NetworkId,
+  PageType,
+  StudioPage,
+} from "@/lib/types";
 import { createStarterPage } from "@/lib/templates";
 import {
   compileCroftfile,
@@ -18,12 +26,16 @@ import {
   DEFAULT_NETWORK,
   hasAdena,
   NETWORKS,
+  publishCustomWidgetViaAdena,
   publishViaAdena,
 } from "@/lib/adena";
 import { cn } from "@/lib/utils";
 import VisualBuilder from "./VisualBuilder";
 import PromptBuilder, { createInitialPromptSession, PromptSessionState } from "./PromptBuilder";
 import LivePreview from "./LivePreview";
+import WidgetStudioBuilder, { validateCustomWidgetDraft } from "./WidgetStudioBuilder";
+import WidgetPromptBuilder, { WidgetPromptMessage } from "./WidgetPromptBuilder";
+import WidgetLivePreview from "./WidgetLivePreview";
 import ModalDialog from "@/components/ui/modal-dialog";
 import {
   AlertCircle,
@@ -32,7 +44,9 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  FileText,
   GripVertical,
+  Puzzle,
   Layers,
   Rocket,
   Sparkles,
@@ -40,12 +54,35 @@ import {
   X,
 } from "lucide-react";
 
-const MIN_CANVAS_PCT = 50; // Canvas minimum width: 50%
+const MIN_CANVAS_PCT = 50;
+
+function createInitialWidgetDraft(): CustomWidgetDraft {
+  return {
+    slug: "",
+    title: "",
+    description: "",
+    layout: "card",
+    headline: "",
+    subtitle: "",
+    items: [{ id: "wi_init_0", text: "" }],
+    ctaLabel: "",
+    ctaUrl: "",
+  };
+} // Canvas minimum width: 50%
 const MAX_CANVAS_PCT = 70; // Live Preview minimum width: 30% (100 - 70)
 
 export default function StudioApp() {
   const reduceMotion = useReducedMotion() ?? false;
+  const [workspaceTab, setWorkspaceTab] = useState<"pages" | "widgets">("pages");
   const [mode, setMode] = useState<"visual" | "prompt">("visual");
+  const [widgetMode, setWidgetMode] = useState<"visual" | "prompt">("visual");
+  const [widgetDraft, setWidgetDraft] = useState<CustomWidgetDraft>(createInitialWidgetDraft);
+  const [widgetPromptMessages, setWidgetPromptMessages] = useState<WidgetPromptMessage[]>([]);
+  const [widgetPromptInput, setWidgetPromptInput] = useState<string>("");
+  const [showWidgetErrors, setShowWidgetErrors] = useState<boolean>(false);
+  const [publishingWidget, setPublishingWidget] = useState<boolean>(false);
+  const [communityWidgets, setCommunityWidgets] = useState<CommunityWidgetMeta[]>([]);
+  const [loadingCommunity, setLoadingCommunity] = useState<boolean>(false);
   const [network, setNetwork] = useState<NetworkId>(() => {
     if (typeof window !== "undefined") {
       const n = new URLSearchParams(window.location.search).get("network");
@@ -62,6 +99,28 @@ export default function StudioApp() {
     campaign: { page: createStarterPage("campaign", true), rawTags: "" },
     portfolio: { page: createStarterPage("portfolio", true), rawTags: "" },
   }));
+
+  const refreshCommunityWidgets = useCallback(async () => {
+    setLoadingCommunity(true);
+    try {
+      const res = await fetch(`/api/catalog?network=${encodeURIComponent(network)}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.widgets)) {
+        setCommunityWidgets(data.widgets);
+      }
+    } catch {
+      // Keep existing list on transient RPC errors
+    } finally {
+      setLoadingCommunity(false);
+    }
+  }, [network]);
+
+  useEffect(() => {
+    refreshCommunityWidgets();
+  }, [refreshCommunityWidgets]);
 
   // Auto-load on-chain page when opened with ?edit=<slug> or ?fork=<slug>
   useEffect(() => {
@@ -202,8 +261,27 @@ export default function StudioApp() {
         promptSession.messages.length > 0 ||
         promptSession.rawCroftfile.trim()
     );
-    return hasDraftInput || hasPromptInput;
-  }, [drafts, promptSession.input, promptSession.messages.length, promptSession.rawCroftfile]);
+    const hasWidgetInput = Boolean(
+      widgetDraft.slug.trim() ||
+        widgetDraft.title.trim() ||
+        widgetDraft.description.trim() ||
+        widgetDraft.headline.trim() ||
+        widgetPromptInput.trim() ||
+        widgetPromptMessages.length > 0
+    );
+    return hasDraftInput || hasPromptInput || hasWidgetInput;
+  }, [
+    drafts,
+    promptSession.input,
+    promptSession.messages.length,
+    promptSession.rawCroftfile,
+    widgetDraft.slug,
+    widgetDraft.title,
+    widgetDraft.description,
+    widgetDraft.headline,
+    widgetPromptInput,
+    widgetPromptMessages.length,
+  ]);
 
   useEffect(() => {
     if (!hasUnsavedWork) return;
@@ -227,8 +305,22 @@ export default function StudioApp() {
     url?: string;
   } | null>(null);
 
+  const switchWorkspaceTab = useCallback((next: "pages" | "widgets") => {
+    setWorkspaceTab(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
   const switchMode = useCallback((next: "visual" | "prompt") => {
     setMode(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  const switchWidgetMode = useCallback((next: "visual" | "prompt") => {
+    setWidgetMode(next);
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -451,6 +543,82 @@ export default function StudioApp() {
     }
   };
 
+  const handlePublishWidget = async () => {
+    const errs = validateCustomWidgetDraft(widgetDraft);
+    if (Object.keys(errs).length > 0) {
+      setShowWidgetErrors(true);
+      setWidgetMode("visual");
+      const firstErr = Object.values(errs)[0];
+      setActionToast({
+        ok: false,
+        msg: firstErr || "Please fix the highlighted widget fields before publishing.",
+      });
+      return;
+    }
+
+    setPublishingWidget(true);
+    setActionToast(null);
+    try {
+      let addr = walletAddr;
+      if (!addr) {
+        if (!hasAdena()) {
+          setActionToast({
+            ok: false,
+            msg: "Adena wallet extension not detected — install Adena to publish community widgets in 1 click.",
+          });
+          return;
+        }
+        const conn = await connectAdena();
+        addr = conn.address;
+        setWalletAddr(addr);
+      }
+
+      const cleanSlug = widgetDraft.slug.trim().toLowerCase();
+      const cleanTitle = widgetDraft.title.trim();
+      const cleanDesc = widgetDraft.description.trim();
+      const compiledCfg = compileCustomWidgetCfg(widgetDraft);
+
+      const { hash } = await publishCustomWidgetViaAdena(
+        addr,
+        cleanSlug,
+        cleanTitle,
+        cleanDesc,
+        widgetDraft.layout,
+        compiledCfg
+      );
+
+      const publishedKind = `community.${cleanSlug}` as CommunityWidgetMeta["kind"];
+      setCommunityWidgets((prev) => {
+        const nextEntry: CommunityWidgetMeta = {
+          kind: publishedKind,
+          tier: "community",
+          source: addr,
+          title: cleanTitle,
+          layout: widgetDraft.layout,
+          description: cleanDesc,
+          defaultCfg: compiledCfg,
+        };
+        const exists = prev.some((w) => w.kind === publishedKind);
+        return exists ? prev.map((w) => (w.kind === publishedKind ? nextEntry : w)) : [nextEntry, ...prev];
+      });
+      setShowWidgetErrors(false);
+      void refreshCommunityWidgets();
+
+      setActionToast({
+        ok: true,
+        msg: `Published ${publishedKind} on ${NETWORKS[network].label}! It's now live in Pages → + Add Widget → Community Widgets. (tx: ${hash.slice(0, 12)}…)`,
+        url: `${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v0:catalog`,
+      });
+    } catch (err) {
+      setActionToast({
+        ok: false,
+        msg: err instanceof Error ? err.message : "Widget publish failed.",
+      });
+    } finally {
+      setPublishingWidget(false);
+    }
+  };
+
   const copyCroftfile = async () => {
     await navigator.clipboard.writeText(croftfile);
     setCopiedCf(true);
@@ -497,7 +665,8 @@ export default function StudioApp() {
               <span className="truncate">Croft Realm ({network === "onyx" ? "Onyx" : "Local"})</span>
             </a>
 
-            {/* View Croftfile */}
+            {/* View Croftfile (Pages workspace only) */}
+            {workspaceTab === "pages" && (
             <button
               type="button"
               onClick={() => setShowCroftfile(true)}
@@ -519,6 +688,7 @@ export default function StudioApp() {
                 {bytes}B
               </span>
             </button>
+            )}
 
             {/* Connect Adena */}
             <button
@@ -532,19 +702,90 @@ export default function StudioApp() {
               </span>
             </button>
 
-            {/* 1-Click Publish */}
-            <button
-              type="button"
-              disabled={publishing || checkingSlug}
-              onClick={handlePublish}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
-            >
-              <Rocket className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{publishing ? "Signing…" : "Publish Page"}</span>
-            </button>
+            {/* 1-Click Publish (Page or Community Widget) */}
+            {workspaceTab === "pages" ? (
+              <button
+                type="button"
+                disabled={publishing || checkingSlug}
+                onClick={handlePublish}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
+              >
+                <Rocket className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{publishing ? "Signing…" : "Publish Page"}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={publishingWidget}
+                onClick={handlePublishWidget}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
+              >
+                <Puzzle className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{publishingWidget ? "Signing…" : "Publish Widget"}</span>
+              </button>
+            )}
           </nav>
         </div>
       </header>
+
+      {/* Primary Workspace Tabs: Pages vs Widgets */}
+      <div className="border-b border-zinc-800 bg-zinc-950/90 px-4 sm:px-6">
+        <div
+          role="tablist"
+          aria-label="Studio workspace"
+          className="flex items-center gap-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={workspaceTab === "pages"}
+            onClick={() => switchWorkspaceTab("pages")}
+            className={cn(
+              "relative inline-flex items-center gap-2 px-5 py-3 text-sm font-bold tracking-tight transition-colors",
+              workspaceTab === "pages"
+                ? "text-white"
+                : "text-zinc-400 hover:text-zinc-200"
+            )}
+          >
+            <FileText className={cn("h-4 w-4", workspaceTab === "pages" ? "text-emerald-400" : "text-zinc-500")} />
+            <span>Pages</span>
+            {workspaceTab === "pages" && (
+              <motion.span
+                layoutId="studio-workspace-tab-underline"
+                transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                className="absolute inset-x-0 bottom-0 h-0.5 bg-emerald-500"
+              />
+            )}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={workspaceTab === "widgets"}
+            onClick={() => switchWorkspaceTab("widgets")}
+            className={cn(
+              "relative inline-flex items-center gap-2 px-5 py-3 text-sm font-bold tracking-tight transition-colors",
+              workspaceTab === "widgets"
+                ? "text-white"
+                : "text-zinc-400 hover:text-zinc-200"
+            )}
+          >
+            <Puzzle className={cn("h-4 w-4", workspaceTab === "widgets" ? "text-emerald-400" : "text-zinc-500")} />
+            <span>Widgets</span>
+            {communityWidgets.length > 0 && (
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                {communityWidgets.length}
+              </span>
+            )}
+            {workspaceTab === "widgets" && (
+              <motion.span
+                layoutId="studio-workspace-tab-underline"
+                transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                className="absolute inset-x-0 bottom-0 h-0.5 bg-emerald-500"
+              />
+            )}
+          </button>
+        </div>
+      </div>
 
       {/* Main Split-Screen Workspace: Unified Full-Page Scroll + Slidable Divider (Canvas >= 50%, Preview >= 30%) */}
       <main
@@ -557,64 +798,114 @@ export default function StudioApp() {
           style={isDesktop ? { width: `${canvasPct}%` } : undefined}
           className="flex min-w-0 flex-1 flex-col lg:flex-none"
         >
-          {/* Centered Mode Switcher with Smooth Sliding Pill */}
+          {/* Centered Mode Switcher with Smooth Sliding Pill (shared structure for Pages & Widgets) */}
           <div className="flex items-center justify-center border-b border-zinc-800 bg-zinc-950/80 px-4 py-2.5">
-            <div
-              role="tablist"
-              aria-label="Builder mode"
-              className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "visual"}
-                onClick={() => switchMode("visual")}
-                className={cn(
-                  "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
-                  mode === "visual" ? "text-white" : "text-zinc-400 hover:text-zinc-200"
-                )}
+            {workspaceTab === "pages" ? (
+              <div
+                role="tablist"
+                aria-label="Page builder mode"
+                className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1"
               >
-                {mode === "visual" && (
-                  <motion.span
-                    layoutId="canvas-mode-tab-pill"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-lg border border-emerald-500/40 bg-emerald-600/20 shadow-sm"
-                  />
-                )}
-                <Layers className="relative z-10 h-3.5 w-3.5 text-emerald-400" />
-                <span className="relative z-10">Visual Drag &amp; Drop</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "prompt"}
-                onClick={() => switchMode("prompt")}
-                className={cn(
-                  "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
-                  mode === "prompt" ? "text-white" : "text-zinc-400 hover:text-zinc-200"
-                )}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "visual"}
+                  onClick={() => switchMode("visual")}
+                  className={cn(
+                    "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                    mode === "visual" ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+                  )}
+                >
+                  {mode === "visual" && (
+                    <motion.span
+                      layoutId="page-mode-tab-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-lg border border-emerald-500/40 bg-emerald-600/20 shadow-sm"
+                    />
+                  )}
+                  <Layers className="relative z-10 h-3.5 w-3.5 text-emerald-400" />
+                  <span className="relative z-10">Visual Drag &amp; Drop</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "prompt"}
+                  onClick={() => switchMode("prompt")}
+                  className={cn(
+                    "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                    mode === "prompt" ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+                  )}
+                >
+                  {mode === "prompt" && (
+                    <motion.span
+                      layoutId="page-mode-tab-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-lg border border-emerald-500/40 bg-emerald-600/20 shadow-sm"
+                    />
+                  )}
+                  <Sparkles className="relative z-10 h-3.5 w-3.5 text-emerald-400" />
+                  <span className="relative z-10">AI Prompt / gnomcp</span>
+                </button>
+              </div>
+            ) : (
+              <div
+                role="tablist"
+                aria-label="Widget builder mode"
+                className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1"
               >
-                {mode === "prompt" && (
-                  <motion.span
-                    layoutId="canvas-mode-tab-pill"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-lg border border-emerald-500/40 bg-emerald-600/20 shadow-sm"
-                  />
-                )}
-                <Sparkles className="relative z-10 h-3.5 w-3.5 text-emerald-400" />
-                <span className="relative z-10">AI Prompt / gnomcp</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={widgetMode === "visual"}
+                  onClick={() => switchWidgetMode("visual")}
+                  className={cn(
+                    "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                    widgetMode === "visual" ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+                  )}
+                >
+                  {widgetMode === "visual" && (
+                    <motion.span
+                      layoutId="widget-mode-tab-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-lg border border-emerald-500/40 bg-emerald-600/20 shadow-sm"
+                    />
+                  )}
+                  <Layers className="relative z-10 h-3.5 w-3.5 text-emerald-400" />
+                  <span className="relative z-10">Visual Drag &amp; Drop</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={widgetMode === "prompt"}
+                  onClick={() => switchWidgetMode("prompt")}
+                  className={cn(
+                    "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                    widgetMode === "prompt" ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+                  )}
+                >
+                  {widgetMode === "prompt" && (
+                    <motion.span
+                      layoutId="widget-mode-tab-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-lg border border-emerald-500/40 bg-emerald-600/20 shadow-sm"
+                    />
+                  )}
+                  <Sparkles className="relative z-10 h-3.5 w-3.5 text-emerald-400" />
+                  <span className="relative z-10">AI Prompt / gnomcp</span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex-1 p-4 pb-16">
             <motion.div
-              key={mode}
+              key={workspaceTab === "pages" ? `pages-${mode}` : `widgets-${widgetMode}`}
               initial={reduceMotion ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
             >
-                {mode === "visual" ? (
+              {workspaceTab === "pages" ? (
+                mode === "visual" ? (
                   <VisualBuilder
                     page={page}
                     rawTags={rawTags}
@@ -625,6 +916,10 @@ export default function StudioApp() {
                     showAllErrors={showAllErrors}
                     focusSlotId={focusSlotId}
                     onClearFocusSlot={() => setFocusSlotId(null)}
+                    communityWidgets={communityWidgets}
+                    loadingCommunity={loadingCommunity}
+                    onRefreshCommunity={refreshCommunityWidgets}
+                    onOpenWidgetStudio={() => switchWorkspaceTab("widgets")}
                   />
                 ) : (
                   <PromptBuilder
@@ -634,7 +929,27 @@ export default function StudioApp() {
                     onApplyPage={applyPageFromPrompt}
                     onSwitchToVisual={() => switchMode("visual")}
                   />
-                )}
+                )
+              ) : widgetMode === "visual" ? (
+                <WidgetStudioBuilder
+                  draft={widgetDraft}
+                  onChange={setWidgetDraft}
+                  showErrors={showWidgetErrors}
+                />
+              ) : (
+                <WidgetPromptBuilder
+                  draft={widgetDraft}
+                  messages={widgetPromptMessages}
+                  input={widgetPromptInput}
+                  onInputChange={setWidgetPromptInput}
+                  onMessagesChange={setWidgetPromptMessages}
+                  onApplyWidget={(next) => {
+                    setWidgetDraft(next);
+                    setShowWidgetErrors(false);
+                  }}
+                  onSwitchToVisual={() => switchWidgetMode("visual")}
+                />
+              )}
             </motion.div>
           </div>
         </div>
@@ -691,7 +1006,11 @@ export default function StudioApp() {
           style={isDesktop ? { width: `${100 - canvasPct}%` } : undefined}
           className="min-w-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:flex-none lg:border-t-0"
         >
-          <LivePreview page={page} walletAddress={walletAddr} />
+          {workspaceTab === "pages" ? (
+            <LivePreview page={page} communityWidgets={communityWidgets} walletAddress={walletAddr} />
+          ) : (
+            <WidgetLivePreview draft={widgetDraft} />
+          )}
         </aside>
       </main>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { PageType, WidgetSlot } from "@/lib/types";
+import { isCommunityWidgetKind, PageType, WidgetSlot } from "@/lib/types";
 import { validateRealHttpsURL, validateStrictTime } from "@/lib/croftfile";
 import {
   FloatingLabelInput,
@@ -1326,12 +1326,17 @@ export default function WidgetForm({ slot, pageType, onChange, slotError }: Prop
       showcase: pageType === "portfolio" ? "Selected Works" : "Showcase",
       experience: "Experience",
     };
+    const isCommunity = isCommunityWidgetKind(kind);
     return (
       <div className="pt-1">
         <FloatingLabelTextarea
           rows={2}
-          label={labels[kind] || "Widget content"}
-          hint={hints[kind] || "Enter widget details..."}
+          label={isCommunity ? `${kind} config (optional override)` : labels[kind] || "Widget content"}
+          hint={
+            isCommunity
+              ? "Leave blank to use default on-chain template, or override: Headline :: Subtitle :: Item 1 ; Item 2 :: CTA=https://..."
+              : hints[kind] || "Enter widget details..."
+          }
           value={cfg}
           error={slotError}
           onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}

@@ -1,4 +1,4 @@
-import { PageType, StudioPage, WidgetKind, WidgetSlot } from "./types";
+import { isCommunityWidgetKind, PageType, StudioPage, WidgetKind, WidgetSlot } from "./types";
 import { nextSlotId } from "./croftfile";
 import pageWidgetsData from "./page-widgets.json";
 
@@ -64,7 +64,21 @@ export function getWidgetMeta(kind: WidgetKind, pageType?: PageType): WidgetMeta
     const match = (PAGE_WIDGETS[pageType] || []).find((w) => w.kind === kind);
     if (match) return match;
   }
-  return ALL_WIDGETS.find((w) => w.kind === kind) || PAGE_WIDGETS.community[0];
+  const core = ALL_WIDGETS.find((w) => w.kind === kind);
+  if (core) return core;
+  if (isCommunityWidgetKind(kind)) {
+    const shortName = kind.includes(".") ? kind.split(".").slice(1).join(".") : kind;
+    return {
+      kind,
+      label: shortName,
+      category: "Content",
+      desc: `Community widget (${kind})`,
+      features: ["Community", "Sandboxed"],
+      defaultCfg: "",
+      singleton: true,
+    };
+  }
+  return PAGE_WIDGETS.community[0];
 }
 
 export function createStarterPage(
