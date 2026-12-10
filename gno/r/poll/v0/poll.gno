@@ -202,6 +202,9 @@ func SyncFromHost(cur realm, owner address, pageID, cfg string) {
 	if err != nil || q == "" {
 		return
 	}
+	if existing := getPoll(owner, pageID); existing != nil && (existing.TotalVotes > 0 || existing.Question == q) {
+		return
+	}
 	createPoll(owner, pageID, q, opts, 0)
 }
 

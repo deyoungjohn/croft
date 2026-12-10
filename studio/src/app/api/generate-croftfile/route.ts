@@ -727,6 +727,76 @@ function buildFallbackClarificationCard(latestUserPrompt: string): SerializedApp
   };
 }
 
+// Per-IP sliding-window rate limiter (10 req/min, 50 req/day) & same-origin guard
+const RATE_LIMIT_MIN = 10;
+const RATE_LIMIT_DAY = 50;
+const ipHits = new Map<string, number[]>();
+
+function getClientIp(req: NextRequest): string {
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) {
+    const first = xff.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return req.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec?: number } {
+  const now = Date.now();
+  const dayAgo = now - 24 * 60 * 60 * 1000;
+  const minAgo = now - 60 * 1000;
+  const history = (ipHits.get(ip) || []).filter((t) => t > dayAgo);
+  const lastMin = history.filter((t) => t > minAgo);
+  if (lastMin.length >= RATE_LIMIT_MIN) {
+    const retryAfterSec = Math.max(1, Math.ceil((lastMin[0] + 60_000 - now) / 1000));
+    ipHits.set(ip, history);
+    return { allowed: false, retryAfterSec };
+  }
+  if (history.length >= RATE_LIMIT_DAY) {
+    const retryAfterSec = Math.max(60, Math.ceil((history[0] + 24 * 60 * 60 * 1000 - now) / 1000));
+    ipHits.set(ip, history);
+    return { allowed: false, retryAfterSec };
+  }
+  history.push(now);
+  ipHits.set(ip, history);
+  if (ipHits.size > 2000) {
+    for (const [k, v] of ipHits.entries()) {
+      if (v.length === 0 || v[v.length - 1] <= dayAgo) ipHits.delete(k);
+    }
+  }
+  return { allowed: true };
+}
+
+function isAllowedOrigin(req: NextRequest): boolean {
+  if (process.env.NODE_ENV !== "production") return true;
+  const allowedHosts = new Set<string>([
+    "croft.incepture.dev",
+    "croft-mu.vercel.app",
+  ]);
+  const reqHost = req.headers.get("host")?.split(":")[0]?.toLowerCase();
+  if (reqHost) allowedHosts.add(reqHost);
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (siteUrl) {
+    try {
+      allowedHosts.add(new URL(siteUrl).hostname.toLowerCase());
+    } catch {
+      // ignore invalid env URL
+    }
+  }
+  const origin = req.headers.get("origin") || req.headers.get("referer");
+  if (!origin) return true; // same-origin non-CORS or server fetch without Origin header
+  try {
+    const host = new URL(origin).hostname.toLowerCase();
+    return allowedHosts.has(host);
+  } catch {
+    return false;
+  }
+}
+
+interface UpstreamBudget {
+  remaining: number;
+}
+
 async function callOpenRouterOnce(
   apiKey: string,
   model: string,
@@ -748,19 +818,13 @@ async function callOpenRouterOnce(
       reasoning: { exclude: true },
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
 
   const bodyText = await res.text();
   if (!res.ok) {
-    let detail = `OpenRouter error (${res.status})`;
-    try {
-      const errJson = JSON.parse(bodyText);
-      const msg = errJson?.error?.message || errJson?.message;
-      if (msg) detail = `OpenRouter (${res.status}): ${msg}`;
-    } catch {
-      // keep default detail
-    }
-    throw new Error(detail);
+    console.error(`[generate-croftfile] OpenRouter ${res.status} on ${model}: ${bodyText.slice(0, 400)}`);
+    throw new Error(`upstream_status_${res.status}`);
   }
 
   const data = JSON.parse(bodyText);
@@ -772,7 +836,8 @@ async function callOpenRouterOnce(
 async function callOpenRouterWithRetry(
   apiKey: string,
   primaryModel: string,
-  messages: { role: "system" | "user" | "assistant"; content: string }[]
+  messages: { role: "system" | "user" | "assistant"; content: string }[],
+  budget: UpstreamBudget
 ): Promise<{ content: string; modelUsed: string }> {
   const modelsToTry = [
     primaryModel,
@@ -781,21 +846,43 @@ async function callOpenRouterWithRetry(
 
   let lastError: Error | null = null;
   for (const candidateModel of modelsToTry) {
+    if (budget.remaining <= 0) break;
+    budget.remaining -= 1;
     try {
       const result = await callOpenRouterOnce(apiKey, candidateModel, messages);
       if (result.content.trim()) {
         return result;
       }
-      lastError = new Error(`Model "${candidateModel}" returned an empty response.`);
+      lastError = new Error("empty_upstream_response");
     } catch (err) {
-      lastError = err instanceof Error ? err : new Error("OpenRouter request failed.");
+      lastError = err instanceof Error ? err : new Error("upstream_request_failed");
     }
   }
-  throw lastError || new Error("OpenRouter returned an empty response. Try again.");
+  throw lastError || new Error("empty_upstream_response");
 }
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
+  if (!isAllowedOrigin(req)) {
+    return NextResponse.json(
+      { error: "Cross-origin requests are not permitted." },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  const rl = checkRateLimit(getClientIp(req));
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many AI requests. Please wait a moment and try again." },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(rl.retryAfterSec || 60),
+        },
+      }
+    );
+  }
+  const upstreamBudget: UpstreamBudget = { remaining: 3 };
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(
@@ -883,7 +970,7 @@ export async function POST(req: NextRequest) {
   ];
 
   try {
-    let { content, modelUsed } = await callOpenRouterWithRetry(apiKey, model, llmMessages);
+    let { content, modelUsed } = await callOpenRouterWithRetry(apiKey, model, llmMessages, upstreamBudget);
     let parsedJson = extractJsonObject(content);
 
     if (!parsedJson) {
@@ -898,16 +985,21 @@ export async function POST(req: NextRequest) {
             "Build a Project page with showcase & roadmap",
           ],
         };
-      } else {
-        const repair = await callOpenRouterWithRetry(apiKey, model, [
-          ...llmMessages,
-          { role: "assistant", content },
-          {
-            role: "user",
-            content:
-              "Return ONLY a raw JSON object with keys: mode ('chat' | 'confirm' | 'apply'), reply, slug, croftfile, approval, followups.",
-          },
-        ]);
+      } else if (upstreamBudget.remaining > 0) {
+        const repair = await callOpenRouterWithRetry(
+          apiKey,
+          model,
+          [
+            ...llmMessages,
+            { role: "assistant", content },
+            {
+              role: "user",
+              content:
+                "Return ONLY a raw JSON object with keys: mode ('chat' | 'confirm' | 'apply'), reply, slug, croftfile, approval, followups.",
+            },
+          ],
+          upstreamBudget
+        );
         content = repair.content;
         modelUsed = repair.modelUsed;
         parsedJson = extractJsonObject(content);
@@ -1047,7 +1139,7 @@ export async function POST(req: NextRequest) {
     const initialErrCount = checked.errors.length;
 
     // Up to 2 automatic repair passes if the Croftfile has 0 widgets, missing requested widgets, or schema errors
-    for (let attempt = 0; attempt < 2 && checked.errors.length > 0; attempt++) {
+    for (let attempt = 0; attempt < 2 && checked.errors.length > 0 && upstreamBudget.remaining > 0; attempt++) {
       const repair = await callOpenRouterWithRetry(apiKey, model, [
         ...llmMessages,
         { role: "assistant", content },
@@ -1057,7 +1149,7 @@ export async function POST(req: NextRequest) {
             "\n- "
           )}\nHow to fix cleanly:\n- URL errors (e.g. "vector.com" or "http://..."): normalize user-provided domains to "https://..." yourself; if a URL was invented and never provided by the user, remove it (and if a showcase item has no real user URL, move those works to a "services" widget instead).\n- Hero CTA URL errors from "badge=...": remove the "badge=" prefix (or drop the badge if the user never asked for one).\n- Schedule time errors: convert natural times (e.g. "6pm") to strict 24h HH:MM ("18:00").\n- Range/length/cap errors (amounts, goal, RSVP cap, poll options, tags, 512 B/widget, 4096 B total): clamp or condense cleanly while keeping the user's meaning.\n- Every widget MUST be its own line starting with "widget: <kind> | <cfg>" (or "widget: feed").\nReturn ONLY the corrected raw JSON object with zero validation errors.`,
         },
-      ]);
+      ], upstreamBudget);
       content = repair.content;
       modelUsed = repair.modelUsed;
       const repairedJson = extractJsonObject(repair.content);
@@ -1200,12 +1292,11 @@ export async function POST(req: NextRequest) {
       { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {
+    console.error("[generate-croftfile] Upstream error:", err);
     return NextResponse.json(
       {
         error:
-          err instanceof Error
-            ? err.message
-            : "Failed to reach OpenRouter. Check your connection and try again.",
+          "The AI builder is temporarily unavailable or busy. Please try again in a moment.",
       },
       { status: 502, headers: { "Cache-Control": "no-store" } }
     );

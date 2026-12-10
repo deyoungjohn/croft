@@ -71,7 +71,7 @@ export default function LivePreview({ page, walletAddress }: Props) {
         }
         return (
           <div className="space-y-3">
-            {img && <img src={img} alt={headline} className="max-h-44 w-full rounded object-cover" />}
+            {img && img.startsWith("https://") && <img src={img} alt={headline} className="max-h-44 w-full rounded object-cover" />}
             <div className="space-y-2">
               <div>
                 <h2 className="text-lg font-bold">{headline}</h2>

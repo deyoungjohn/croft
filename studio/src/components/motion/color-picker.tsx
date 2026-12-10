@@ -98,7 +98,7 @@ type ColorPickerContextValue = {
   commit: () => void;
   open: boolean;
   setOpen: (open: boolean) => void;
-  triggerRef: RefObject<HTMLButtonElement>;
+  triggerRef: RefObject<HTMLButtonElement | null>;
 };
 
 const ColorPickerContext = createContext<ColorPickerContextValue | null>(null);
@@ -365,7 +365,7 @@ function Thumb({
   className,
   ...props
 }: ComponentPropsWithRef<"div"> & {
-  thumbRef: RefObject<HTMLDivElement>;
+  thumbRef: RefObject<HTMLDivElement | null>;
   dragging: boolean;
   color: string;
   /** Horizontal glide spring, read for the loupe's tilt. */
