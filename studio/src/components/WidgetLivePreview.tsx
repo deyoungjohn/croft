@@ -86,7 +86,7 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
       {/* Top Preview Bar */}
       <div
         className={cn(
-          "flex items-center justify-between border-b px-4 py-2.5 text-xs",
+          "sticky top-0 z-10 flex items-center justify-between border-b px-4 py-2.5 text-xs backdrop-blur-sm",
           dark ? "border-zinc-800/80 bg-[#121212]" : "border-zinc-200 bg-white"
         )}
       >

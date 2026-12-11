@@ -630,7 +630,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
   return (
     <div className="flex min-h-full flex-col">
       {/* gnoweb Chrome Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950 px-3.5 py-2">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/95 px-3.5 py-2 backdrop-blur-sm">
         <div className="flex items-center gap-1 overflow-hidden text-xs font-normal text-zinc-400">
           <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-semibold text-zinc-300">r</span>
           <span>/</span>
