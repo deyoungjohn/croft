@@ -649,7 +649,13 @@ export default function VisualBuilder({
         ) : (
           <SortableStack
             items={page.slots}
-            onItemsChange={(next) => patch({ slots: next })}
+            onItemsChange={(next) => {
+              const changed = next.some((sl, idx) => sl.id !== page.slots[idx]?.id);
+              if (changed) {
+                onBeforeDestructiveAction?.("Reordered widgets", page, rawTags);
+              }
+              patch({ slots: next });
+            }}
             getItemLabel={(slot) => getWidgetMeta(slot.kind, page.type).label}
             label={`${currentPageMeta.label} page widgets`}
             className="space-y-2"

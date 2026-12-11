@@ -145,7 +145,7 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
                 <div className={statsGridCls}>
                   {items.map((it, i) => {
                     const pair = splitFirstPipe(it);
-                    const lbl = pair ? pair[0] : "Metric";
+                    const lbl = pair ? pair[0] : "";
                     const val = pair ? pair[1] : it;
                     return (
                       <div
@@ -158,9 +158,11 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
                         <div className="text-base font-bold text-emerald-400 break-words [overflow-wrap:anywhere]">
                           {val || "—"}
                         </div>
-                        <div className="text-[11px] opacity-70 break-words [overflow-wrap:anywhere]">
-                          {lbl}
-                        </div>
+                        {lbl && (
+                          <div className="text-[11px] opacity-70 break-words [overflow-wrap:anywhere]">
+                            {lbl}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
