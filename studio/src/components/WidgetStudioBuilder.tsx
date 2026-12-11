@@ -4,8 +4,6 @@ import React, { useState } from "react";
 import {
   Plus,
   Trash2,
-  ArrowUp,
-  ArrowDown,
   LayoutGrid,
   List,
   BarChart3,
@@ -13,6 +11,14 @@ import {
   RotateCcw,
   Wand2,
 } from "lucide-react";
+import {
+  SortableStack,
+  SortableListGroup,
+  SortableListItem,
+  SortableListHandle,
+  SortableListItemContent,
+  SortableListUndo,
+} from "@/components/motion/sortable-stack";
 import {
   CustomWidgetCalloutTone,
   CustomWidgetDraft,
@@ -201,13 +207,8 @@ export default function WidgetStudioBuilder({
     });
   };
 
-  const moveItem = (idx: number, dir: -1 | 1) => {
-    const nextIdx = idx + dir;
-    if (nextIdx < 0 || nextIdx >= draft.items.length) return;
-    const next = [...draft.items];
-    const [moved] = next.splice(idx, 1);
-    next.splice(nextIdx, 0, moved);
-    onChange({ ...draft, items: next });
+  const reorderItems = (nextItems: CustomWidgetDraft["items"]) => {
+    onChange({ ...draft, items: nextItems });
   };
 
   return (
@@ -492,66 +493,73 @@ export default function WidgetStudioBuilder({
         </div>
 
         <div id="field-widget-items" className="space-y-2">
-          <label className="block text-[11px] font-semibold text-zinc-400">
-            Items ({draft.layout === "stats" || draft.layout === "card" ? "use 'Label | Value' for key-value pairs" : "one highlight per row · 'Label | Value' bolds the label"})
-          </label>
-          {draft.items.map((item, idx) => (
-            <div key={item.id} className="flex items-center gap-1.5">
-              <div className="flex flex-col">
-                <button
-                  type="button"
-                  disabled={idx === 0}
-                  onClick={() => moveItem(idx, -1)}
-                  className="rounded p-0.5 text-zinc-500 hover:text-zinc-200 disabled:opacity-25"
-                  aria-label="Move item up"
-                >
-                  <ArrowUp className="h-3 w-3" />
-                </button>
-                <button
-                  type="button"
-                  disabled={idx === draft.items.length - 1}
-                  onClick={() => moveItem(idx, 1)}
-                  className="rounded p-0.5 text-zinc-500 hover:text-zinc-200 disabled:opacity-25"
-                  aria-label="Move item down"
-                >
-                  <ArrowDown className="h-3 w-3" />
-                </button>
-              </div>
-              {draft.layout === "list" || draft.layout === "callout" || item.text.length > 60 ? (
-                <textarea
-                  rows={2}
-                  value={item.text}
-                  onChange={(e) => updateItem(item.id, e.target.value.replace(/\r?\n/g, " "))}
-                  placeholder={
-                    draft.layout === "card"
-                      ? "e.g. Status | Live on Onyx"
-                      : "e.g. Shipped escrow refund protection"
-                  }
-                  className="flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs leading-relaxed text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
-                />
-              ) : (
-                <input
-                  type="text"
-                  value={item.text}
-                  onChange={(e) => updateItem(item.id, e.target.value)}
-                  placeholder={
-                    draft.layout === "stats"
-                      ? "e.g. Uptime | 99.9%"
-                      : "e.g. Status | Live on Onyx"
-                  }
-                  className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
-                />
-              )}
-              <button
-                type="button"
-                onClick={() => removeItem(item.id)}
-                className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-900 hover:text-red-400"
-                aria-label="Remove item"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="block text-[11px] font-semibold text-zinc-400">
+              Items ({draft.layout === "stats" || draft.layout === "card" ? "use 'Label | Value' for key-value pairs" : "one highlight per row · 'Label | Value' bolds the label"})
+            </label>
+            <span className="text-[10px] text-zinc-500">Drag handles or use arrow keys to reorder</span>
+          </div>
+          <SortableStack
+            items={draft.items}
+            onItemsChange={reorderItems}
+            getItemLabel={(item) => item.text.trim() || "Widget item"}
+            label="Widget content items"
+            className="space-y-2"
+          >
+            {(items) => (
+              <>
+                <SortableListGroup className="space-y-2">
+                  {items.map((item) => (
+                    <SortableListItem
+                      key={item.id}
+                      id={item.id}
+                      className="rounded-lg border border-zinc-800/70 bg-zinc-950/60 p-1.5 shadow-none"
+                    >
+                      <SortableListItemContent className="flex w-full items-center gap-1.5">
+                        <SortableListHandle className="shrink-0 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200" />
+                        {draft.layout === "list" || draft.layout === "callout" || item.text.length > 60 ? (
+                          <textarea
+                            rows={2}
+                            value={item.text}
+                            onChange={(e) => updateItem(item.id, e.target.value.replace(/\r?\n/g, " "))}
+                            placeholder={
+                              draft.layout === "card"
+                                ? "e.g. Status | Live on Onyx"
+                                : "e.g. Shipped escrow refund protection"
+                            }
+                            className="flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs leading-relaxed text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={item.text}
+                            onChange={(e) => updateItem(item.id, e.target.value)}
+                            placeholder={
+                              draft.layout === "stats"
+                                ? "e.g. Uptime | 99.9%"
+                                : "e.g. Status | Live on Onyx"
+                            }
+                            className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeItem(item.id)}
+                          className="shrink-0 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-900 hover:text-red-400"
+                          aria-label="Remove item"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </SortableListItemContent>
+                    </SortableListItem>
+                  ))}
+                </SortableListGroup>
+                <div className="flex justify-end pt-0.5">
+                  <SortableListUndo className="text-[11px] font-semibold text-zinc-400 hover:text-zinc-200" />
+                </div>
+              </>
+            )}
+          </SortableStack>
           {showErr("items") && (
             <p role="alert" className="text-[11px] text-red-400">
               {showErr("items")}
