@@ -33,7 +33,7 @@
       "category": "Interactive",
       "desc": "1-address-1-vote community signaling with live bar chart.",
       "features": [
-        "2–5 options",
+        "2\u20135 options",
         "1-address-1-vote",
         "1-tx publish"
       ],
@@ -226,7 +226,7 @@
       "category": "Interactive",
       "desc": "Audience Q&A or session voting with live results.",
       "features": [
-        "2–5 options",
+        "2\u20135 options",
         "1-address-1-vote",
         "1-tx publish"
       ],
@@ -321,7 +321,7 @@
         "Copy-friendly block"
       ],
       "defaultCfg": "",
-      "singleton": false
+      "singleton": true
     },
     {
       "kind": "donate",
@@ -357,7 +357,7 @@
       "category": "Interactive",
       "desc": "Gather user prioritization votes directly on your project page.",
       "features": [
-        "2–5 options",
+        "2\u20135 options",
         "1-address-1-vote",
         "1-tx publish"
       ],
@@ -656,7 +656,7 @@
         "Copy-friendly block"
       ],
       "defaultCfg": "",
-      "singleton": false
+      "singleton": true
     },
     {
       "kind": "faq",
