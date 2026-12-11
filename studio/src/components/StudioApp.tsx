@@ -1004,7 +1004,7 @@ export default function StudioApp() {
                     />
                   )}
                   <Sparkles className="relative z-10 h-3.5 w-3.5 text-emerald-400" />
-                  <span className="relative z-10">AI Prompt / gnomcp</span>
+                  <span className="relative z-10">AI Prompt</span>
                 </button>
               </div>
             )}
