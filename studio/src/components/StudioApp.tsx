@@ -66,7 +66,7 @@ function createInitialWidgetDraft(): CustomWidgetDraft {
     layout: "card",
     headline: "",
     subtitle: "",
-    items: [{ id: "wi_init_0", text: "" }],
+    items: [],
     ctaLabel: "",
     ctaUrl: "",
   };

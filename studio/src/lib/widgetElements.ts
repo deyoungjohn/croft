@@ -20,8 +20,11 @@ export interface ParsedWidgetElement {
   checked?: boolean;
 }
 
+export type WidgetElementCategory = "Structure" | "Data & Lists" | "Callouts & Code";
+
 export interface WidgetElementOption {
   kind: WidgetElementKind;
+  category: WidgetElementCategory;
   label: string;
   shortLabel: string;
   desc: string;
@@ -41,6 +44,7 @@ export interface WidgetElementOption {
 export const GNOWEB_WIDGET_ELEMENTS: WidgetElementOption[] = [
   {
     kind: "heading",
+    category: "Structure",
     label: "Section Header",
     shortLabel: "Header",
     desc: "Subheading inside the widget to group content cleanly.",
@@ -49,6 +53,7 @@ export const GNOWEB_WIDGET_ELEMENTS: WidgetElementOption[] = [
   },
   {
     kind: "paragraph",
+    category: "Structure",
     label: "Text Block",
     shortLabel: "Text",
     desc: "Plain paragraph prose (edited in a multi-line box in Studio).",
@@ -57,6 +62,7 @@ export const GNOWEB_WIDGET_ELEMENTS: WidgetElementOption[] = [
   },
   {
     kind: "kv",
+    category: "Data & Lists",
     label: "Key-Value Row",
     shortLabel: "Key / Value",
     desc: "Bold label paired with a value or metric (Label | Value).",
@@ -65,6 +71,7 @@ export const GNOWEB_WIDGET_ELEMENTS: WidgetElementOption[] = [
   },
   {
     kind: "bullet",
+    category: "Data & Lists",
     label: "Bullet Point",
     shortLabel: "Bullet",
     desc: "Standard unordered list item for highlights or features.",
@@ -73,6 +80,7 @@ export const GNOWEB_WIDGET_ELEMENTS: WidgetElementOption[] = [
   },
   {
     kind: "check",
+    category: "Data & Lists",
     label: "Checklist Item",
     shortLabel: "Checklist",
     desc: "GFM task item ([x] / [ ]) rendered as a read-only checkbox on gnoweb.",
@@ -82,6 +90,7 @@ export const GNOWEB_WIDGET_ELEMENTS: WidgetElementOption[] = [
   },
   {
     kind: "quote",
+    category: "Callouts & Code",
     label: "Quote / Note",
     shortLabel: "Quote",
     desc: "Indented Markdown blockquote for notes or announcements.",
@@ -90,6 +99,7 @@ export const GNOWEB_WIDGET_ELEMENTS: WidgetElementOption[] = [
   },
   {
     kind: "code",
+    category: "Callouts & Code",
     label: "Inline Code / Command",
     shortLabel: "Code",
     desc: "Monospace snippet for addresses, realm paths, or CLI commands.",
@@ -98,6 +108,7 @@ export const GNOWEB_WIDGET_ELEMENTS: WidgetElementOption[] = [
   },
   {
     kind: "divider",
+    category: "Structure",
     label: "Divider",
     shortLabel: "Divider",
     desc: "Horizontal rule to visually separate sections inside the widget.",

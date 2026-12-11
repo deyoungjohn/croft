@@ -54,7 +54,7 @@ export default function ModalDialog({
         }
       }}
       className={cn(
-        "m-auto max-h-[85vh] w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 p-0 text-foreground shadow-2xl outline-none",
+        "fixed inset-0 m-auto max-h-[85vh] w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 p-0 text-foreground shadow-2xl outline-none",
         "backdrop:bg-black/75 backdrop:backdrop-blur-sm",
         className
       )}

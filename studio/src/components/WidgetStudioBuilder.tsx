@@ -19,6 +19,8 @@ import {
   Minus,
   CheckSquare,
   Square,
+  Check,
+  Sparkles,
   X,
   Info,
 } from "lucide-react";
@@ -39,6 +41,7 @@ import {
 } from "@/lib/types";
 import {
   GNOWEB_WIDGET_ELEMENTS,
+  WidgetElementCategory,
   WidgetElementKind,
   getElementMeta,
   isWidgetElementNonEmpty,
@@ -47,6 +50,8 @@ import {
 } from "@/lib/widgetElements";
 import { MAX_SLOT_CFG_BYTES, validateRealHttpsURL } from "@/lib/croftfile";
 import { cn } from "@/lib/utils";
+
+const MAX_WIDGET_ELEMENTS = 8;
 
 interface WidgetStudioBuilderProps {
   draft: CustomWidgetDraft;
@@ -84,6 +89,12 @@ const ELEMENT_ICONS: Record<WidgetElementKind, React.ComponentType<{ className?:
   code: Code2,
   divider: Minus,
 };
+
+const ELEMENT_CATEGORIES: WidgetElementCategory[] = [
+  "Structure",
+  "Data & Lists",
+  "Callouts & Code",
+];
 
 const STARTER_WIDGET_TEMPLATES: { label: string; make: () => CustomWidgetDraft }[] = [
   {
@@ -187,11 +198,14 @@ export default function WidgetStudioBuilder({
 }: WidgetStudioBuilderProps) {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [elementModalOpen, setElementModalOpen] = useState(false);
+  const [selectedKinds, setSelectedKinds] = useState<WidgetElementKind[]>([]);
+  const [modalError, setModalError] = useState<string>("");
 
   const errors = validateCustomWidgetDraft(draft);
   const compiledCfg = compileCustomWidgetCfg(draft);
   const cfgBytes = new TextEncoder().encode(compiledCfg).length;
   const markTouched = (k: string) => setTouched((prev) => ({ ...prev, [k]: true }));
+  const remainingSlots = Math.max(0, MAX_WIDGET_ELEMENTS - draft.items.length);
 
   const hasContent = Boolean(
     draft.slug.trim() ||
@@ -201,7 +215,7 @@ export default function WidgetStudioBuilder({
       draft.subtitle.trim() ||
       draft.ctaLabel.trim() ||
       draft.ctaUrl.trim() ||
-      draft.items.some((i) => isWidgetElementNonEmpty(i.text))
+      draft.items.length > 0
   );
 
   const hasReservedDelim =
@@ -215,6 +229,46 @@ export default function WidgetStudioBuilder({
     return undefined;
   };
 
+  const openElementModal = () => {
+    setSelectedKinds([]);
+    setModalError("");
+    setElementModalOpen(true);
+  };
+
+  const toggleElementKind = (kind: WidgetElementKind) => {
+    setModalError("");
+    setSelectedKinds((prev) => {
+      if (prev.includes(kind)) {
+        return prev.filter((k) => k !== kind);
+      }
+      if (prev.length >= remainingSlots) {
+        setModalError(`Only ${remainingSlots} element slot${remainingSlots === 1 ? "" : "s"} remaining.`);
+        return prev;
+      }
+      return [...prev, kind];
+    });
+  };
+
+  const commitSelectedElements = () => {
+    if (selectedKinds.length === 0) return;
+    if (selectedKinds.length > remainingSlots) {
+      setModalError(`Only ${remainingSlots} element slot${remainingSlots === 1 ? "" : "s"} remaining.`);
+      return;
+    }
+    const now = Date.now();
+    const added = selectedKinds.map((kind, idx) => ({
+      id: `item_${now}_${draft.items.length + idx}`,
+      text: getElementMeta(kind).defaultSerialized,
+    }));
+    onChange({
+      ...draft,
+      items: [...draft.items, ...added],
+    });
+    setSelectedKinds([]);
+    setModalError("");
+    setElementModalOpen(false);
+  };
+
   const updateItem = (id: string, text: string) => {
     onChange({
       ...draft,
@@ -222,28 +276,10 @@ export default function WidgetStudioBuilder({
     });
   };
 
-  const addElement = (kind: WidgetElementKind) => {
-    if (draft.items.length >= 8) return;
-    const meta = getElementMeta(kind);
-    // Replace a single trailing blank starter row if the widget currently only has 1 empty bullet
-    const isSingleBlankRow =
-      draft.items.length === 1 && !isWidgetElementNonEmpty(draft.items[0].text);
-    const nextItem = {
-      id: `item_${Date.now()}_${draft.items.length}`,
-      text: meta.defaultSerialized,
-    };
-    onChange({
-      ...draft,
-      items: isSingleBlankRow ? [nextItem] : [...draft.items, nextItem],
-    });
-    setElementModalOpen(false);
-  };
-
   const removeItem = (id: string) => {
-    const remaining = draft.items.filter((it) => it.id !== id);
     onChange({
       ...draft,
-      items: remaining.length > 0 ? remaining : [{ id: `item_${Date.now()}_0`, text: "" }],
+      items: draft.items.filter((it) => it.id !== id),
     });
   };
 
@@ -490,16 +526,16 @@ export default function WidgetStudioBuilder({
               Widget Elements
             </h2>
             <span className="rounded bg-zinc-950 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
-              {draft.items.length} / 8 elements
+              {draft.items.length} / {MAX_WIDGET_ELEMENTS} elements
             </span>
           </div>
           <button
             type="button"
-            disabled={draft.items.length >= 8}
-            onClick={() => setElementModalOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-40"
+            disabled={draft.items.length >= MAX_WIDGET_ELEMENTS}
+            onClick={openElementModal}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
           >
-            <Plus className="h-3 w-3" /> Add Element
+            <Plus className="h-3.5 w-3.5" /> Add Element
           </button>
         </div>
 
@@ -537,117 +573,165 @@ export default function WidgetStudioBuilder({
             <label className="block text-[11px] font-semibold text-zinc-400">
               Elements (gnoweb-supported Markdown blocks inside &lt;gno-foreign&gt;)
             </label>
-            <span className="text-[10px] text-zinc-500">Drag handles or use arrow keys to reorder</span>
+            {draft.items.length > 0 && (
+              <span className="text-[10px] text-zinc-500">Drag handles or use arrow keys to reorder</span>
+            )}
           </div>
-          <SortableStack
-            items={draft.items}
-            onItemsChange={reorderItems}
-            getItemLabel={(item) => {
-              const parsed = parseWidgetElement(item.text);
-              const meta = getElementMeta(parsed.kind);
-              return parsed.text.trim() || meta.label;
-            }}
-            label="Widget content elements"
-            className="space-y-2"
-          >
-            {(items) => (
-              <>
-                <SortableListGroup className="space-y-2">
-                  {items.map((item) => {
-                    const parsed = parseWidgetElement(item.text);
-                    const meta = getElementMeta(parsed.kind);
-                    const Icon = ELEMENT_ICONS[parsed.kind];
-                    return (
-                      <SortableListItem
-                        key={item.id}
-                        id={item.id}
-                        className="rounded-lg border border-zinc-800/70 bg-zinc-950/60 p-2 shadow-none"
-                      >
-                        <SortableListItemContent className="flex w-full items-start gap-2">
-                          <SortableListHandle className="mt-1 shrink-0 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200" />
-                          <div className="min-w-0 flex-1 space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
-                                <Icon className="h-3 w-3 text-emerald-400" />
-                                {meta.shortLabel}
-                              </span>
-                              {meta.badge && (
-                                <span className="text-[10px] text-zinc-500">{meta.badge}</span>
-                              )}
-                            </div>
 
-                            {parsed.kind === "divider" ? (
-                              <div className="flex items-center gap-2 py-1.5">
-                                <div className="h-px flex-1 bg-zinc-700" />
-                                <span className="font-mono text-[10px] text-zinc-500">---</span>
-                                <div className="h-px flex-1 bg-zinc-700" />
+          {draft.items.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 py-10 text-center">
+              <Sparkles className="mb-2 h-5 w-5 text-zinc-500" />
+              <p className="text-sm font-[450] text-zinc-400">
+                Blank widget canvas — click &ldquo;Add Element&rdquo; to pick blocks.
+              </p>
+              <p className="mt-1 text-xs font-normal text-zinc-500">
+                Or pick a starter template above to start from a curated layout.
+              </p>
+            </div>
+          ) : (
+            <SortableStack
+              items={draft.items}
+              onItemsChange={reorderItems}
+              getItemLabel={(item) => {
+                const parsed = parseWidgetElement(item.text);
+                const meta = getElementMeta(parsed.kind);
+                return parsed.text.trim() || meta.label;
+              }}
+              label="Widget content elements"
+              className="space-y-2"
+            >
+              {(items) => (
+                <>
+                  <SortableListGroup className="space-y-2">
+                    {items.map((item) => {
+                      const parsed = parseWidgetElement(item.text);
+                      const meta = getElementMeta(parsed.kind);
+                      const Icon = ELEMENT_ICONS[parsed.kind];
+                      return (
+                        <SortableListItem
+                          key={item.id}
+                          id={item.id}
+                          className="rounded-lg border border-zinc-800/70 bg-zinc-950/60 p-2 shadow-none"
+                        >
+                          <SortableListItemContent className="flex w-full items-start gap-2">
+                            <SortableListHandle className="mt-1 shrink-0 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200" />
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
+                                  <Icon className="h-3 w-3 text-emerald-400" />
+                                  {meta.shortLabel}
+                                </span>
+                                {meta.badge && (
+                                  <span className="text-[10px] text-zinc-500">{meta.badge}</span>
+                                )}
                               </div>
-                            ) : parsed.kind === "kv" ? (
-                              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                                <input
-                                  type="text"
-                                  value={parsed.label ?? ""}
+
+                              {parsed.kind === "divider" ? (
+                                <div className="flex items-center gap-2 py-1.5">
+                                  <div className="h-px flex-1 bg-zinc-700" />
+                                  <span className="font-mono text-[10px] text-zinc-500">---</span>
+                                  <div className="h-px flex-1 bg-zinc-700" />
+                                </div>
+                              ) : parsed.kind === "kv" ? (
+                                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                  <input
+                                    type="text"
+                                    value={parsed.label ?? ""}
+                                    onChange={(e) =>
+                                      updateItem(
+                                        item.id,
+                                        serializeWidgetElement({
+                                          kind: "kv",
+                                          text: "",
+                                          label: e.target.value.replace(/\|/g, ""),
+                                          value: parsed.value ?? "",
+                                        })
+                                      )
+                                    }
+                                    placeholder={draft.layout === "stats" ? "Label (e.g. Uptime)" : "Label (e.g. Status)"}
+                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={parsed.value ?? ""}
+                                    onChange={(e) =>
+                                      updateItem(
+                                        item.id,
+                                        serializeWidgetElement({
+                                          kind: "kv",
+                                          text: "",
+                                          label: parsed.label ?? "",
+                                          value: e.target.value,
+                                        })
+                                      )
+                                    }
+                                    placeholder={draft.layout === "stats" ? "Value (e.g. 99.9%)" : "Value (e.g. Live on Onyx)"}
+                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                                  />
+                                </div>
+                              ) : parsed.kind === "check" ? (
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateItem(
+                                        item.id,
+                                        serializeWidgetElement({
+                                          kind: "check",
+                                          checked: !parsed.checked,
+                                          text: parsed.text,
+                                        })
+                                      )
+                                    }
+                                    aria-label={parsed.checked ? "Mark unchecked" : "Mark checked"}
+                                    title={parsed.checked ? "Checked on gnoweb (click to toggle)" : "Unchecked on gnoweb (click to toggle)"}
+                                    className={cn(
+                                      "shrink-0 rounded-md border p-1.5 transition",
+                                      parsed.checked
+                                        ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-400"
+                                        : "border-zinc-800 bg-zinc-950 text-zinc-500 hover:text-zinc-300"
+                                    )}
+                                  >
+                                    {parsed.checked ? (
+                                      <CheckSquare className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Square className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                  <input
+                                    type="text"
+                                    value={parsed.text}
+                                    onChange={(e) =>
+                                      updateItem(
+                                        item.id,
+                                        serializeWidgetElement({
+                                          kind: "check",
+                                          checked: parsed.checked,
+                                          text: e.target.value,
+                                        })
+                                      )
+                                    }
+                                    placeholder="e.g. Audit completed on Onyx testnet"
+                                    className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                                  />
+                                </div>
+                              ) : parsed.kind === "paragraph" ? (
+                                <textarea
+                                  rows={2}
+                                  value={parsed.text}
                                   onChange={(e) =>
                                     updateItem(
                                       item.id,
                                       serializeWidgetElement({
-                                        kind: "kv",
-                                        text: "",
-                                        label: e.target.value.replace(/\|/g, ""),
-                                        value: parsed.value ?? "",
+                                        kind: "paragraph",
+                                        text: e.target.value,
                                       })
                                     )
                                   }
-                                  placeholder={draft.layout === "stats" ? "Label (e.g. Uptime)" : "Label (e.g. Status)"}
-                                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                                  placeholder="Write a short paragraph block..."
+                                  className="w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs leading-relaxed text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
                                 />
-                                <input
-                                  type="text"
-                                  value={parsed.value ?? ""}
-                                  onChange={(e) =>
-                                    updateItem(
-                                      item.id,
-                                      serializeWidgetElement({
-                                        kind: "kv",
-                                        text: "",
-                                        label: parsed.label ?? "",
-                                        value: e.target.value,
-                                      })
-                                    )
-                                  }
-                                  placeholder={draft.layout === "stats" ? "Value (e.g. 99.9%)" : "Value (e.g. Live on Onyx)"}
-                                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
-                                />
-                              </div>
-                            ) : parsed.kind === "check" ? (
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    updateItem(
-                                      item.id,
-                                      serializeWidgetElement({
-                                        kind: "check",
-                                        checked: !parsed.checked,
-                                        text: parsed.text,
-                                      })
-                                    )
-                                  }
-                                  aria-label={parsed.checked ? "Mark unchecked" : "Mark checked"}
-                                  title={parsed.checked ? "Checked on gnoweb (click to toggle)" : "Unchecked on gnoweb (click to toggle)"}
-                                  className={cn(
-                                    "shrink-0 rounded-md border p-1.5 transition",
-                                    parsed.checked
-                                      ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-400"
-                                      : "border-zinc-800 bg-zinc-950 text-zinc-500 hover:text-zinc-300"
-                                  )}
-                                >
-                                  {parsed.checked ? (
-                                    <CheckSquare className="h-3.5 w-3.5" />
-                                  ) : (
-                                    <Square className="h-3.5 w-3.5" />
-                                  )}
-                                </button>
+                              ) : parsed.kind === "heading" ? (
                                 <input
                                   type="text"
                                   value={parsed.text}
@@ -655,110 +739,77 @@ export default function WidgetStudioBuilder({
                                     updateItem(
                                       item.id,
                                       serializeWidgetElement({
-                                        kind: "check",
-                                        checked: parsed.checked,
+                                        kind: "heading",
                                         text: e.target.value,
                                       })
                                     )
                                   }
-                                  placeholder="e.g. Audit completed on Onyx testnet"
-                                  className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                                  placeholder="e.g. Roadmap Milestones"
+                                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-bold text-white placeholder:font-normal placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
                                 />
-                              </div>
-                            ) : parsed.kind === "paragraph" ? (
-                              <textarea
-                                rows={2}
-                                value={parsed.text}
-                                onChange={(e) =>
-                                  updateItem(
-                                    item.id,
-                                    serializeWidgetElement({
-                                      kind: "paragraph",
-                                      text: e.target.value,
-                                    })
-                                  )
-                                }
-                                placeholder="Write a short paragraph block..."
-                                className="w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs leading-relaxed text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
-                              />
-                            ) : parsed.kind === "heading" ? (
-                              <input
-                                type="text"
-                                value={parsed.text}
-                                onChange={(e) =>
-                                  updateItem(
-                                    item.id,
-                                    serializeWidgetElement({
-                                      kind: "heading",
-                                      text: e.target.value,
-                                    })
-                                  )
-                                }
-                                placeholder="e.g. Roadmap Milestones"
-                                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-bold text-white placeholder:font-normal placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
-                              />
-                            ) : parsed.kind === "quote" ? (
-                              <input
-                                type="text"
-                                value={parsed.text}
-                                onChange={(e) =>
-                                  updateItem(
-                                    item.id,
-                                    serializeWidgetElement({
-                                      kind: "quote",
-                                      text: e.target.value,
-                                    })
-                                  )
-                                }
-                                placeholder="e.g. Tip: Snapshot runs every Sunday at 00:00 UTC."
-                                className="w-full rounded-lg border border-l-2 border-zinc-800 border-l-emerald-500/60 bg-zinc-950 px-3 py-1.5 text-xs italic text-zinc-200 placeholder:not-italic placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
-                              />
-                            ) : parsed.kind === "code" ? (
-                              <input
-                                type="text"
-                                value={parsed.text}
-                                onChange={(e) =>
-                                  updateItem(
-                                    item.id,
-                                    serializeWidgetElement({
-                                      kind: "code",
-                                      text: e.target.value,
-                                    })
-                                  )
-                                }
-                                placeholder="e.g. gno.land/r/nym-croft001/croft/v0"
-                                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 font-mono text-xs text-emerald-300 placeholder:font-sans placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
-                              />
-                            ) : (
-                              <input
-                                type="text"
-                                value={parsed.text}
-                                onChange={(e) => updateItem(item.id, e.target.value)}
-                                placeholder="e.g. Shipped escrow refund protection"
-                                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
-                              />
-                            )}
-                          </div>
+                              ) : parsed.kind === "quote" ? (
+                                <input
+                                  type="text"
+                                  value={parsed.text}
+                                  onChange={(e) =>
+                                    updateItem(
+                                      item.id,
+                                      serializeWidgetElement({
+                                        kind: "quote",
+                                        text: e.target.value,
+                                      })
+                                    )
+                                  }
+                                  placeholder="e.g. Tip: Snapshot runs every Sunday at 00:00 UTC."
+                                  className="w-full rounded-lg border border-l-2 border-zinc-800 border-l-emerald-500/60 bg-zinc-950 px-3 py-1.5 text-xs italic text-zinc-200 placeholder:not-italic placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                                />
+                              ) : parsed.kind === "code" ? (
+                                <input
+                                  type="text"
+                                  value={parsed.text}
+                                  onChange={(e) =>
+                                    updateItem(
+                                      item.id,
+                                      serializeWidgetElement({
+                                        kind: "code",
+                                        text: e.target.value,
+                                      })
+                                    )
+                                  }
+                                  placeholder="e.g. gno.land/r/nym-croft001/croft/v0"
+                                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 font-mono text-xs text-emerald-300 placeholder:font-sans placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                                />
+                              ) : (
+                                <input
+                                  type="text"
+                                  value={parsed.text}
+                                  onChange={(e) => updateItem(item.id, e.target.value)}
+                                  placeholder="e.g. Shipped escrow refund protection"
+                                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                                />
+                              )}
+                            </div>
 
-                          <button
-                            type="button"
-                            onClick={() => removeItem(item.id)}
-                            className="mt-1 shrink-0 rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-900 hover:text-red-400"
-                            aria-label="Remove element"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </SortableListItemContent>
-                      </SortableListItem>
-                    );
-                  })}
-                </SortableListGroup>
-                <div className="flex justify-end pt-0.5">
-                  <SortableListUndo className="text-[11px] font-semibold text-zinc-400 hover:text-zinc-200" />
-                </div>
-              </>
-            )}
-          </SortableStack>
+                            <button
+                              type="button"
+                              onClick={() => removeItem(item.id)}
+                              className="mt-1 shrink-0 rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-900 hover:text-red-400"
+                              aria-label="Remove element"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </SortableListItemContent>
+                        </SortableListItem>
+                      );
+                    })}
+                  </SortableListGroup>
+                  <div className="flex justify-end pt-0.5">
+                    <SortableListUndo className="text-[11px] font-semibold text-zinc-400 hover:text-zinc-200" />
+                  </div>
+                </>
+              )}
+            </SortableStack>
+          )}
           {showErr("items") && (
             <p role="alert" className="text-[11px] text-red-400">
               {showErr("items")}
@@ -820,69 +871,140 @@ export default function WidgetStudioBuilder({
         </div>
       </section>
 
-      {/* Add Element Modal (strictly gnoweb-supported elements) */}
+      {/* Add Element Modal — replicates Page Studio's Add Widgets modal (multi-select + OK / Cancel) */}
       <ModalDialog
         open={elementModalOpen}
         onClose={() => setElementModalOpen(false)}
         ariaLabelledBy="add-widget-element-title"
-        className="max-w-xl"
+        className="flex max-w-2xl flex-col"
       >
-        <div className="flex flex-col">
-          <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-5 py-4">
-            <div>
-              <h3 id="add-widget-element-title" className="text-sm font-bold text-white">
-                Add Widget Element
-              </h3>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Choose a gnoweb-supported Markdown element for your{" "}
-                <code className="text-emerald-400">&lt;gno-foreign&gt;</code> widget.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setElementModalOpen(false)}
-              aria-label="Close modal"
-              className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
+        {/* Modal Header */}
+        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+          <div>
+            <h2 id="add-widget-element-title" className="text-base font-bold text-white">
+              Add Elements for Widget
+            </h2>
+            <p className="mt-0.5 text-xs font-normal text-zinc-400">
+              Select one or more gnoweb-supported elements to add ({remainingSlots} slot{remainingSlots === 1 ? "" : "s"} remaining).
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setElementModalOpen(false)}
+            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+            aria-label="Close modal"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-          <div className="grid max-h-[55vh] grid-cols-1 gap-2 overflow-y-auto p-4 sm:grid-cols-2">
-            {GNOWEB_WIDGET_ELEMENTS.map((opt) => {
-              const Icon = ELEMENT_ICONS[opt.kind];
-              return (
-                <button
-                  key={opt.kind}
-                  type="button"
-                  onClick={() => addElement(opt.kind)}
-                  className="group flex flex-col items-start gap-1 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 text-left transition hover:border-emerald-500/60 hover:bg-zinc-900"
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white group-hover:text-emerald-300">
-                      <Icon className="h-3.5 w-3.5 text-emerald-400" />
-                      {opt.label}
-                    </span>
-                    <code className="rounded bg-zinc-950 px-1.5 py-0.5 text-[10px] text-zinc-400">
-                      {opt.gnowebMarkdown}
-                    </code>
-                  </div>
-                  <p className="text-[11px] leading-snug text-zinc-400">{opt.desc}</p>
-                </button>
-              );
-            })}
-          </div>
+        {/* Modal Body */}
+        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+          {ELEMENT_CATEGORIES.map((cat) => {
+            const catItems = GNOWEB_WIDGET_ELEMENTS.filter((el) => el.category === cat);
+            if (catItems.length === 0) return null;
+            return (
+              <div key={cat}>
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  {cat}
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {catItems.map((opt) => {
+                    const Icon = ELEMENT_ICONS[opt.kind];
+                    const checked = selectedKinds.includes(opt.kind);
+                    const disabled = !checked && selectedKinds.length >= remainingSlots;
+                    return (
+                      <button
+                        key={opt.kind}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => toggleElementKind(opt.kind)}
+                        className={cn(
+                          "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition",
+                          checked
+                            ? "border-emerald-500/80 bg-emerald-500/10 text-white"
+                            : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
+                          disabled && "cursor-not-allowed opacity-40"
+                        )}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Icon className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                            <span className="text-xs font-semibold text-zinc-100">
+                              {opt.label}
+                            </span>
+                            <code className="rounded bg-zinc-950/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
+                              {opt.gnowebMarkdown}
+                            </code>
+                          </div>
+                          <p className="mt-1 text-xs font-normal text-zinc-400">
+                            {opt.desc}
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition",
+                            checked
+                              ? "border-emerald-500 bg-emerald-500 text-zinc-950"
+                              : "border-zinc-700 bg-zinc-950 text-transparent"
+                          )}
+                        >
+                          <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
 
-          <div className="flex items-start gap-2 border-t border-zinc-800 bg-zinc-900/40 px-5 py-3 text-[11px] leading-relaxed text-zinc-400">
+          <div className="flex items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/40 px-3.5 py-2.5 text-[11px] leading-relaxed text-zinc-400">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
             <p>
-              <span className="font-semibold text-zinc-200">Why no raw HTML or form inputs?</span>{" "}
-              <code className="text-zinc-300">gnoweb</code> renders community widgets as sandboxed Markdown without client-side JavaScript — raw{" "}
+              <span className="font-semibold text-zinc-200">gnoweb sandbox note:</span>{" "}
+              Community widgets render inside{" "}
+              <code className="text-zinc-300">&lt;gno-foreign&gt;</code> as static Markdown — raw HTML{" "}
               <code className="text-zinc-300">&lt;div&gt;</code>,{" "}
               <code className="text-zinc-300">&lt;textarea&gt;</code>,{" "}
               <code className="text-zinc-300">&lt;input type=&quot;radio&quot;&gt;</code>, and clickable checkboxes are stripped by{" "}
               <code className="text-zinc-300">croftkit</code>.
             </p>
+          </div>
+        </div>
+
+        {/* Modal Footer */}
+        <div className="flex items-center justify-between gap-3 border-t border-zinc-800 bg-zinc-950/95 px-5 py-3.5">
+          <div className="min-w-0 flex-1">
+            <span className="block text-xs font-normal text-zinc-400">
+              {selectedKinds.length === 0
+                ? "No elements selected"
+                : `${selectedKinds.length} element${selectedKinds.length === 1 ? "" : "s"} selected`}
+            </span>
+            <p
+              role={modalError ? "alert" : undefined}
+              aria-live="polite"
+              className="h-4 truncate text-[11px] font-normal leading-4 text-red-400"
+            >
+              {modalError || "\u00A0"}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setElementModalOpen(false)}
+              className="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={selectedKinds.length === 0}
+              onClick={commitSelectedElements}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+            >
+              OK{selectedKinds.length > 0 ? ` (${selectedKinds.length})` : ""}
+            </button>
           </div>
         </div>
       </ModalDialog>
