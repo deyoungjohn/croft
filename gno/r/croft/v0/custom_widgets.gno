@@ -55,6 +55,88 @@ func (w *noCodeWidget) ValidateCfg(cfg string) error {
 	return nil
 }
 
+// renderNoCodeElement writes a single gnoweb-supported Markdown element inside a
+// community widget. Supported prefixes:
+//   [h] Text   -> #### Text (section header)
+//   [p] Text   -> plain paragraph block
+//   [x] Text   -> - [x] Text (static GFM checked item)
+//   [ ] Text   -> - [ ] Text (static GFM unchecked item)
+//   [q] Text   -> > Text (blockquote note)
+//   [c] Text   -> `Text` (inline code snippet)
+//   [hr]       -> --- (horizontal divider)
+//   Label | V  -> - **Label:** V (key-value pair)
+//   plain text -> - plain text (bullet)
+func renderNoCodeElement(b *strings.Builder, raw string, prefix string) {
+	t := strings.TrimSpace(raw)
+	if t == "" {
+		return
+	}
+	lower := strings.ToLower(t)
+	if lower == "[hr]" || lower == "---" {
+		b.WriteString(prefix + "---\n")
+		return
+	}
+	if lower == "[h]" || strings.HasPrefix(lower, "[h] ") {
+		txt := strings.TrimSpace(t[3:])
+		if txt != "" {
+			b.WriteString(prefix + "#### " + croftkit.SanitizeInline(txt) + "\n")
+		}
+		return
+	}
+	if lower == "[p]" || strings.HasPrefix(lower, "[p] ") {
+		txt := strings.TrimSpace(t[3:])
+		if txt != "" {
+			b.WriteString(prefix + croftkit.SanitizeInline(txt) + "\n")
+		}
+		return
+	}
+	if lower == "[q]" || strings.HasPrefix(lower, "[q] ") {
+		txt := strings.TrimSpace(t[3:])
+		if txt != "" {
+			b.WriteString(prefix + "> " + croftkit.SanitizeInline(txt) + "\n")
+		}
+		return
+	}
+	if lower == "[c]" || strings.HasPrefix(lower, "[c] ") {
+		txt := strings.ReplaceAll(strings.TrimSpace(t[3:]), "`", "'")
+		if txt != "" {
+			b.WriteString(prefix + "`" + croftkit.SanitizeInline(txt) + "`\n")
+		}
+		return
+	}
+	if lower == "[x]" || strings.HasPrefix(lower, "[x] ") {
+		txt := strings.TrimSpace(t[3:])
+		if txt != "" {
+			b.WriteString(prefix + "- [x] " + croftkit.SanitizeInline(txt) + "\n")
+		}
+		return
+	}
+	if lower == "[ ]" || strings.HasPrefix(lower, "[ ] ") {
+		txt := strings.TrimSpace(t[3:])
+		if txt != "" {
+			b.WriteString(prefix + "- [ ] " + croftkit.SanitizeInline(txt) + "\n")
+		}
+		return
+	}
+	parts := strings.SplitN(t, "|", 2)
+	if len(parts) == 2 && strings.TrimSpace(parts[0]) != "" {
+		b.WriteString(prefix + "- **" + croftkit.SanitizeInline(strings.TrimSpace(parts[0])) + ":** " + croftkit.SanitizeInline(strings.TrimSpace(parts[1])) + "\n")
+		return
+	}
+	b.WriteString(prefix + "- " + croftkit.SanitizeInline(t) + "\n")
+}
+
+func isRichNoCodeElement(raw string) bool {
+	lower := strings.ToLower(strings.TrimSpace(raw))
+	return lower == "[hr]" || lower == "---" ||
+		lower == "[h]" || strings.HasPrefix(lower, "[h] ") ||
+		lower == "[p]" || strings.HasPrefix(lower, "[p] ") ||
+		lower == "[q]" || strings.HasPrefix(lower, "[q] ") ||
+		lower == "[c]" || strings.HasPrefix(lower, "[c] ") ||
+		lower == "[x]" || strings.HasPrefix(lower, "[x] ") ||
+		lower == "[ ]" || strings.HasPrefix(lower, "[ ] ")
+}
+
 func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
 	raw := strings.TrimSpace(ctx.Cfg)
 	if raw == "" {
@@ -92,12 +174,7 @@ func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
 			b.WriteString("> " + croftkit.SanitizeInline(subtitle) + "\n")
 		}
 		for _, it := range items {
-			parts := strings.SplitN(it, "|", 2)
-			if len(parts) == 2 && strings.TrimSpace(parts[0]) != "" {
-				b.WriteString("> - **" + croftkit.SanitizeInline(strings.TrimSpace(parts[0])) + ":** " + croftkit.SanitizeInline(strings.TrimSpace(parts[1])) + "\n")
-			} else {
-				b.WriteString("> - " + croftkit.SanitizeInline(it) + "\n")
-			}
+			renderNoCodeElement(&b, it, "> ")
 		}
 		if ctaLabel != "" && ctaURL != "" {
 			if _, err := croftkit.ValidateHTTPSURL(ctaURL); err == nil {
@@ -112,8 +189,14 @@ func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
 			b.WriteString(croftkit.SanitizeInline(subtitle) + "\n\n")
 		}
 		if len(items) > 0 {
-			for i, it := range items {
-				if i > 0 {
+			var extras []string
+			statIdx := 0
+			for _, it := range items {
+				if isRichNoCodeElement(it) {
+					extras = append(extras, it)
+					continue
+				}
+				if statIdx > 0 {
 					b.WriteString(" · ")
 				}
 				parts := strings.SplitN(it, "|", 2)
@@ -124,8 +207,17 @@ func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
 				} else {
 					b.WriteString("**" + croftkit.SanitizeInline(it) + "**")
 				}
+				statIdx++
 			}
-			b.WriteString("\n\n")
+			if statIdx > 0 {
+				b.WriteString("\n\n")
+			}
+			if len(extras) > 0 {
+				for _, ex := range extras {
+					renderNoCodeElement(&b, ex, "")
+				}
+				b.WriteString("\n")
+			}
 		}
 
 	case "list":
@@ -134,12 +226,7 @@ func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
 			b.WriteString(croftkit.SanitizeInline(subtitle) + "\n\n")
 		}
 		for _, it := range items {
-			parts := strings.SplitN(it, "|", 2)
-			if len(parts) == 2 && strings.TrimSpace(parts[0]) != "" {
-				b.WriteString("- **" + croftkit.SanitizeInline(strings.TrimSpace(parts[0])) + ":** " + croftkit.SanitizeInline(strings.TrimSpace(parts[1])) + "\n")
-			} else {
-				b.WriteString("- " + croftkit.SanitizeInline(it) + "\n")
-			}
+			renderNoCodeElement(&b, it, "")
 		}
 		if len(items) > 0 {
 			b.WriteString("\n")
@@ -151,12 +238,7 @@ func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
 			b.WriteString(croftkit.SanitizeInline(subtitle) + "\n\n")
 		}
 		for _, it := range items {
-			parts := strings.SplitN(it, "|", 2)
-			if len(parts) == 2 {
-				b.WriteString("- **" + croftkit.SanitizeInline(strings.TrimSpace(parts[0])) + ":** " + croftkit.SanitizeInline(strings.TrimSpace(parts[1])) + "\n")
-			} else {
-				b.WriteString("- " + croftkit.SanitizeInline(it) + "\n")
-			}
+			renderNoCodeElement(&b, it, "")
 		}
 		if len(items) > 0 {
 			b.WriteString("\n")

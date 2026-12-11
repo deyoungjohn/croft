@@ -9,7 +9,8 @@ import {
   StudioPage,
   WidgetSlot,
 } from "@/lib/types";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, CheckSquare, Square } from "lucide-react";
+import { parseWidgetElement } from "@/lib/widgetElements";
 
 interface Props {
   page: StudioPage;
@@ -690,14 +691,48 @@ export default function LivePreview({
               <div className="text-sm font-bold">{headline}</div>
               {subtitle && <p className="text-xs opacity-80">{subtitle}</p>}
               {items.length > 0 && (
-                <ul className="space-y-1 pt-1 text-xs">
-                  {items.map((it, i) => (
-                    <li key={i} className="flex items-start gap-1.5">
-                      <span className="text-emerald-400">•</span>
-                      <span>{it}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="space-y-1.5 pt-1 text-xs">
+                  {items.map((it, i) => {
+                    const el = parseWidgetElement(it);
+                    if (el.kind === "divider") {
+                      return <hr key={i} className={`my-1 border-t ${dark ? "border-zinc-800" : "border-zinc-200"}`} />;
+                    }
+                    if (el.kind === "heading") {
+                      return <div key={i} className="pt-0.5 text-xs font-bold">{el.text}</div>;
+                    }
+                    if (el.kind === "paragraph") {
+                      return <p key={i} className="opacity-85 leading-relaxed">{el.text}</p>;
+                    }
+                    if (el.kind === "quote") {
+                      return <blockquote key={i} className="border-l-2 border-emerald-500/60 pl-2 italic opacity-85">{el.text}</blockquote>;
+                    }
+                    if (el.kind === "code") {
+                      return <code key={i} className={`inline-block rounded px-1.5 py-0.5 font-mono text-[11px] ${dark ? "bg-zinc-900 text-emerald-300" : "bg-zinc-100 text-emerald-800"}`}>{el.text}</code>;
+                    }
+                    if (el.kind === "check") {
+                      return (
+                        <div key={i} className="flex items-start gap-1.5">
+                          {el.checked ? <CheckSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" /> : <Square className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />}
+                          <span>{el.text}</span>
+                        </div>
+                      );
+                    }
+                    if (el.kind === "kv" && el.label?.trim()) {
+                      return (
+                        <div key={i} className="flex items-start gap-1.5">
+                          <span className="text-emerald-400">•</span>
+                          <span><span className="font-semibold">{el.label.trim()}:</span> {(el.value ?? "").trim()}</span>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div key={i} className="flex items-start gap-1.5">
+                        <span className="text-emerald-400">•</span>
+                        <span>{el.text}</span>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
               {ctaLabel && ctaUrl.startsWith("https://") && (
                 <div className="pt-1 text-xs font-semibold text-emerald-400">👉 {ctaLabel}</div>

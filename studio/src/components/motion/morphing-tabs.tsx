@@ -1,8 +1,9 @@
 "use client";
 
 // Adapted from beui.dev/components/blocks/morphing-tabs
-// Customized for Croft Studio: centered in its workspace bar, unremovable tabs,
-// spring-driven liquid SVG morphing notch rising seamlessly from the workspace below.
+// Customized for Croft Studio: centered over the canvas pane, unremovable tabs,
+// solid non-gradient active styling, and spring-driven liquid SVG morphing notch
+// that recalculates synchronously when the split-pane slider moves.
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
@@ -22,14 +23,23 @@ export interface MorphingTabsProps {
   value: string;
   onValueChange: (id: string) => void;
   ariaLabel?: string;
+  /** Optional layout trigger (e.g. split-pane canvasPct) to force immediate re-centering without lag. */
+  layoutKey?: number | string;
   className?: string;
 }
 
-const RAIL_HEIGHT = 48;
+export const MORPHING_TABS_RAIL_HEIGHT = 48;
+const RAIL_HEIGHT = MORPHING_TABS_RAIL_HEIGHT;
 const TAB_HEIGHT = 38;
 const TAB_TOP = RAIL_HEIGHT - TAB_HEIGHT; // 10px headroom above active tab
 const TAB_RADIUS = 14;
 const LIQUID_JOIN = 16;
+const BASELINE_Y = RAIL_HEIGHT - 1;
+const ACCENT_INSET = 18;
+
+function clampTabLeft(tabLeft: number, tabWidth: number, railWidth: number): number {
+  return Math.max(LIQUID_JOIN, Math.min(railWidth - tabWidth - LIQUID_JOIN, tabLeft));
+}
 
 function buildLiquidSurfacePath(
   tabLeft: number,
@@ -37,10 +47,10 @@ function buildLiquidSurfacePath(
   railWidth: number
 ): string {
   if (railWidth <= 0 || tabWidth <= 0) return "";
-  const left = Math.max(LIQUID_JOIN, Math.min(railWidth - tabWidth - LIQUID_JOIN, tabLeft));
+  const left = clampTabLeft(tabLeft, tabWidth, railWidth);
   const right = left + tabWidth;
   const top = TAB_TOP;
-  const bottom = RAIL_HEIGHT;
+  const bottom = BASELINE_Y;
 
   const leftJoin = Math.max(0, left - LIQUID_JOIN);
   const rightJoin = Math.min(railWidth, right + LIQUID_JOIN);
@@ -60,7 +70,7 @@ function buildLiquidSurfacePath(
     `V${bottom - rightDepth}`,
     `C${right} ${bottom - rightDepth + rightCtrl} ${rightJoin - rightCtrl} ${bottom} ${rightJoin} ${bottom}`,
     `H${railWidth}`,
-    `V${bottom + 2}`,
+    `V${RAIL_HEIGHT + 1}`,
     `H0`,
     "Z",
   ].join(" ");
@@ -72,10 +82,10 @@ function buildLiquidStrokePath(
   railWidth: number
 ): string {
   if (railWidth <= 0 || tabWidth <= 0) return "";
-  const left = Math.max(LIQUID_JOIN, Math.min(railWidth - tabWidth - LIQUID_JOIN, tabLeft));
+  const left = clampTabLeft(tabLeft, tabWidth, railWidth);
   const right = left + tabWidth;
   const top = TAB_TOP;
-  const bottom = RAIL_HEIGHT;
+  const bottom = BASELINE_Y;
 
   const leftJoin = Math.max(0, left - LIQUID_JOIN);
   const rightJoin = Math.min(railWidth, right + LIQUID_JOIN);
@@ -103,6 +113,7 @@ export function MorphingTabs({
   value,
   onValueChange,
   ariaLabel = "Workspace tabs",
+  layoutKey,
   className,
 }: MorphingTabsProps) {
   const uid = useId();
@@ -127,6 +138,13 @@ export function MorphingTabs({
   const strokePath = useTransform([activeLeft, activeWidth], ([l, w]: number[]) =>
     buildLiquidStrokePath(l, w, railWidth)
   );
+  const accentX = useTransform([activeLeft, activeWidth], ([l, w]: number[]) => {
+    if (railWidth <= 0 || w <= 0) return 0;
+    return clampTabLeft(l, w, railWidth) + ACCENT_INSET;
+  });
+  const accentWidth = useTransform(activeWidth, (w: number) =>
+    Math.max(0, w - ACCENT_INSET * 2)
+  );
 
   const measureActive = useCallback(
     (jump = false) => {
@@ -149,9 +167,16 @@ export function MorphingTabs({
     [value, reduce, measured, targetLeft, targetWidth, springLeft, springWidth]
   );
 
+  // Animate on tab switch
   useLayoutEffect(() => {
     measureActive(false);
   }, [measureActive, items]);
+
+  // Snap synchronously while the split-pane slider is dragged (zero lag)
+  useLayoutEffect(() => {
+    if (layoutKey === undefined) return;
+    measureActive(true);
+  }, [layoutKey, measureActive]);
 
   useEffect(() => {
     const rail = railRef.current;
@@ -193,33 +218,30 @@ export function MorphingTabs({
       )}
       style={{ height: RAIL_HEIGHT }}
     >
-      {/* Liquid SVG Morphing Tab Surface */}
+      {/* Liquid SVG Morphing Tab Surface — solid surface + crisp border + solid emerald bar (no gradients) */}
       {railWidth > 0 && measured && (
         <svg
           aria-hidden="true"
           width={railWidth}
-          height={RAIL_HEIGHT + 2}
-          viewBox={`0 0 ${railWidth} ${RAIL_HEIGHT + 2}`}
+          height={RAIL_HEIGHT}
+          viewBox={`0 0 ${railWidth} ${RAIL_HEIGHT}`}
           className="pointer-events-none absolute inset-x-0 bottom-0 z-0"
           preserveAspectRatio="none"
         >
-          <defs>
-            <linearGradient id={`morph-fill-${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="rgba(16, 185, 129, 0.14)" />
-              <stop offset="55%" stopColor="rgba(24, 24, 27, 0.96)" />
-              <stop offset="100%" stopColor="rgba(9, 9, 11, 1)" />
-            </linearGradient>
-            <linearGradient id={`morph-stroke-${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="rgba(52, 211, 153, 0.55)" />
-              <stop offset="100%" stopColor="rgba(39, 39, 42, 0.95)" />
-            </linearGradient>
-          </defs>
-          <motion.path d={fillPath} fill={`url(#morph-fill-${uid})`} />
+          <motion.path d={fillPath} fill="#141418" />
           <motion.path
             d={strokePath}
             fill="none"
-            stroke={`url(#morph-stroke-${uid})`}
+            stroke="#3f3f46"
             strokeWidth={1.25}
+          />
+          <motion.rect
+            x={accentX}
+            y={RAIL_HEIGHT - 3}
+            width={accentWidth}
+            height={2.5}
+            rx={1.25}
+            fill="#10b981"
           />
         </svg>
       )}

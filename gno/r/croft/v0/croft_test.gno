@@ -682,3 +682,33 @@ func TestPublishCustomWidgetAndCommunityCatalog(cur realm, t *testing.T) {
 		t.Fatalf("expected custom community widget content in rendered page, got:\n%s", out)
 	}
 }
+
+func TestNoCodeWidgetGnowebElements(cur realm, t *testing.T) {
+	resetState()
+	alice := testutils.TestAddress("alice-rich")
+	testing.SetRealm(testing.NewUserRealm(alice))
+	kind := PublishCustomWidget(
+		cross(cur),
+		"rich-elements",
+		"Rich Elements",
+		"Tests gnoweb-supported Markdown elements.",
+		"card",
+		"Overview :: Built for gnoweb :: [h] Section ; [p] Plain copy ; [x] Done ; [ ] Todo ; [q] Note ; [c] gno test ; [hr] ; Key | Val",
+	)
+	entry := kinds.Get(kind).(*KindEntry)
+	out := entry.W.Render(croftkit.RenderCtx{Cfg: ""})
+	for _, want := range []string{
+		"#### Section",
+		"Plain copy",
+		"- [x] Done",
+		"- [ ] Todo",
+		"> Note",
+		"`gno test`",
+		"---",
+		"- **Key:** Val",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected rendered widget to contain %q, got:\n%s", want, out)
+		}
+	}
+}
