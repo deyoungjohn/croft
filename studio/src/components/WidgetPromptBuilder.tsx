@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Sparkles, Send, ArrowRight, RotateCcw } from "lucide-react";
 import type { CustomWidgetDraft } from "@/lib/types";
 
@@ -37,20 +37,27 @@ export default function WidgetPromptBuilder({
 }: WidgetPromptBuilderProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleSubmit = async (promptText?: string) => {
+  const handleSubmit = async (promptText?: string, reuseLastUserMsg = false) => {
     const text = (promptText ?? input).trim();
     if (!text || loading) return;
     setError(null);
     setLoading(true);
-    const userMsg: WidgetPromptMessage = {
-      id: `wu_${Date.now()}`,
-      role: "user",
-      content: text,
-    };
-    const nextMsgs = [...messages, userMsg];
-    onMessagesChange(nextMsgs);
-    onInputChange("");
+    const nextMsgs = reuseLastUserMsg
+      ? messages
+      : [
+          ...messages,
+          {
+            id: `wu_${Date.now()}`,
+            role: "user" as const,
+            content: text,
+          },
+        ];
+    if (!reuseLastUserMsg) {
+      onMessagesChange(nextMsgs);
+      onInputChange("");
+    }
 
     try {
       const res = await fetch("/api/generate-widget", {
@@ -136,7 +143,10 @@ export default function WidgetPromptBuilder({
             <button
               key={ex}
               type="button"
-              onClick={() => handleSubmit(ex)}
+              onClick={() => {
+                onInputChange(ex);
+                textareaRef.current?.focus();
+              }}
               className="rounded-full border border-emerald-500/30 bg-emerald-950/30 px-3 py-1.5 text-left text-[11px] text-emerald-200 transition hover:border-emerald-400/60 hover:bg-emerald-900/40"
             >
               {ex}
@@ -169,12 +179,27 @@ export default function WidgetPromptBuilder({
       )}
 
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-950/40 px-3 py-2 text-xs text-red-300">
-          {error}
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-red-500/30 bg-red-950/40 px-3 py-2 text-xs text-red-300">
+          <span>{error}</span>
+          {messages.length > 0 && messages[messages.length - 1]?.role === "user" && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                const lastUser = messages[messages.length - 1];
+                if (lastUser) handleSubmit(lastUser.content, true);
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-red-400/40 bg-red-500/20 px-2.5 py-1 text-[11px] font-semibold text-red-100 transition hover:bg-red-500/35 disabled:opacity-40"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Retry
+            </button>
+          )}
         </div>
       )}
 
       <textarea
+        ref={textareaRef}
         rows={3}
         value={input}
         onChange={(e) => onInputChange(e.target.value)}

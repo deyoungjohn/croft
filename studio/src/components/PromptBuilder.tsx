@@ -178,7 +178,8 @@ export default function PromptBuilder({
 
   const runAgentTurn = async (
     promptText: string,
-    baseMessages?: PromptChatMessage[]
+    baseMessages?: PromptChatMessage[],
+    reuseLastUserMsg = false
   ) => {
     const clean = promptText.trim();
     if (!clean) {
@@ -190,15 +191,18 @@ export default function PromptBuilder({
     }
     if (session.loading) return;
 
-    const userMsg: PromptChatMessage = {
-      id: `u_${Date.now()}`,
-      role: "user",
-      content: clean,
-      timestamp: nowTimeLabel(),
-    };
-
     const startingMessages = baseMessages ?? session.messages;
-    const nextMessages = [...startingMessages, userMsg];
+    const nextMessages = reuseLastUserMsg
+      ? startingMessages
+      : [
+          ...startingMessages,
+          {
+            id: `u_${Date.now()}`,
+            role: "user" as const,
+            content: clean,
+            timestamp: nowTimeLabel(),
+          },
+        ];
 
     onUpdateSession((prev) => ({
       ...prev,
@@ -665,10 +669,27 @@ export default function PromptBuilder({
         {session.error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-950/30 px-3 py-2 text-xs text-red-200"
+            className="flex items-center justify-between gap-2 rounded-lg border border-red-500/40 bg-red-950/30 px-3 py-2 text-xs text-red-200"
           >
-            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
-            <span>{session.error}</span>
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+              <span>{session.error}</span>
+            </div>
+            {session.messages.length > 0 &&
+              session.messages[session.messages.length - 1]?.role === "user" && (
+                <button
+                  type="button"
+                  disabled={session.loading}
+                  onClick={() => {
+                    const lastUser = session.messages[session.messages.length - 1];
+                    if (lastUser) runAgentTurn(lastUser.content, session.messages, true);
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-red-400/40 bg-red-500/20 px-2.5 py-1 text-[11px] font-semibold text-red-100 transition hover:bg-red-500/35 disabled:opacity-40"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Retry
+                </button>
+              )}
           </div>
         )}
 

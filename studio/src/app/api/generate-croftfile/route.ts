@@ -7,16 +7,18 @@ import {
   validateStudioPage,
 } from "@/lib/croftfile";
 import type { StudioPage, WidgetKind } from "@/lib/types";
+import { computePerModelTimeoutMs, remainingModelTimeoutMs } from "@/lib/aiTimeout";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 const FALLBACK_MODELS = [
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
   "google/gemma-4-31b-it:free",
   "nvidia/nemotron-3.5-lightning:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
   "openrouter/free",
 ];
 const RESERVED_SLUGS = new Set([
@@ -795,12 +797,15 @@ function isAllowedOrigin(req: NextRequest): boolean {
 
 interface UpstreamBudget {
   remaining: number;
+  perModelTimeoutMs: number;
+  startedAt: number;
 }
 
 async function callOpenRouterOnce(
   apiKey: string,
   model: string,
-  messages: { role: "system" | "user" | "assistant"; content: string }[]
+  messages: { role: "system" | "user" | "assistant"; content: string }[],
+  timeoutMs: number
 ): Promise<{ content: string; modelUsed: string }> {
   const res = await fetch(OPENROUTER_URL, {
     method: "POST",
@@ -818,7 +823,7 @@ async function callOpenRouterOnce(
       reasoning: { exclude: true },
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   const bodyText = await res.text();
@@ -847,9 +852,11 @@ async function callOpenRouterWithRetry(
   let lastError: Error | null = null;
   for (const candidateModel of modelsToTry) {
     if (budget.remaining <= 0) break;
+    const timeoutMs = remainingModelTimeoutMs(budget.perModelTimeoutMs, budget.startedAt);
+    if (timeoutMs <= 0) break;
     budget.remaining -= 1;
     try {
-      const result = await callOpenRouterOnce(apiKey, candidateModel, messages);
+      const result = await callOpenRouterOnce(apiKey, candidateModel, messages, timeoutMs);
       if (result.content.trim()) {
         return result;
       }
@@ -882,7 +889,7 @@ export async function POST(req: NextRequest) {
       }
     );
   }
-  const upstreamBudget: UpstreamBudget = { remaining: 3 };
+  const upstreamBudget: UpstreamBudget = { remaining: 3, perModelTimeoutMs: 20_000, startedAt };
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(
@@ -938,6 +945,7 @@ export async function POST(req: NextRequest) {
   const currentSlug = typeof body.currentSlug === "string" ? body.currentSlug.trim() : "";
   const existingPage = currentCf ? parseCroftfile(currentCf, currentSlug || "croft-page") : null;
   const isFreshBuild = !existingPage || existingPage.slots.length === 0;
+  upstreamBudget.perModelTimeoutMs = computePerModelTimeoutMs(allUserText || latestUserPrompt, !isFreshBuild);
 
   const trace: AgentTraceStep[] = [
     {

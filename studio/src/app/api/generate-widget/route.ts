@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { CustomWidgetLayout } from "@/lib/types";
+import { computePerModelTimeoutMs, remainingModelTimeoutMs } from "@/lib/aiTimeout";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 const FALLBACK_MODELS = [
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
   "google/gemma-4-31b-it:free",
+  "nvidia/nemotron-3.5-lightning:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
   "openrouter/free",
 ];
 
@@ -157,13 +160,19 @@ export async function POST(req: NextRequest) {
     ? `CURRENT WIDGET DRAFT:\n${JSON.stringify(body.currentWidget)}\n\nUSER REQUEST:\n${prompt}`
     : prompt;
 
+  const startedAt = Date.now();
+  const perModelTimeoutMs = computePerModelTimeoutMs(prompt, Boolean(body.currentWidget));
   const primaryModel = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
   const models = [primaryModel, ...FALLBACK_MODELS.filter((m) => m !== primaryModel)].slice(0, 3);
 
   try {
     let parsed: Record<string, unknown> | null = null;
     for (const model of models) {
-      const res = await fetch(OPENROUTER_URL, {
+      const timeoutMs = remainingModelTimeoutMs(perModelTimeoutMs, startedAt);
+      if (timeoutMs <= 0) break;
+      let res: Response;
+      try {
+        res = await fetch(OPENROUTER_URL, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${apiKey}`,
@@ -182,8 +191,12 @@ export async function POST(req: NextRequest) {
           reasoning: { exclude: true },
         }),
         cache: "no-store",
-        signal: AbortSignal.timeout(15_000),
-      });
+        signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (fetchErr) {
+        console.error(`[generate-widget] Upstream error on ${model}:`, fetchErr instanceof Error ? fetchErr.message : fetchErr);
+        continue;
+      }
       if (!res.ok) {
         console.error(`[generate-widget] OpenRouter ${res.status} on ${model}`);
         continue;
