@@ -37,6 +37,7 @@ import WidgetStudioBuilder, { validateCustomWidgetDraft } from "./WidgetStudioBu
 import WidgetPromptBuilder, { WidgetPromptMessage } from "./WidgetPromptBuilder";
 import WidgetLivePreview from "./WidgetLivePreview";
 import ModalDialog from "@/components/ui/modal-dialog";
+import { MorphingTabs } from "@/components/motion/morphing-tabs";
 import {
   AlertCircle,
   Check,
@@ -900,64 +901,31 @@ export default function StudioApp() {
         </div>
       </header>
 
-      {/* Primary Workspace Tabs: Pages vs Widgets */}
-      <div className="shrink-0 border-b border-zinc-800 bg-zinc-950/90 px-3 sm:px-6">
-        <div
-          role="tablist"
-          aria-label="Studio workspace"
-          className="flex items-center gap-2"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={workspaceTab === "pages"}
-            onClick={() => switchWorkspaceTab("pages")}
-            className={cn(
-              "relative inline-flex items-center gap-2 px-4 py-2 text-xs font-bold tracking-tight transition-colors sm:px-5 sm:py-2.5 sm:text-sm",
-              workspaceTab === "pages"
-                ? "text-white"
-                : "text-zinc-400 hover:text-zinc-200"
-            )}
-          >
-            <FileText className={cn("h-4 w-4", workspaceTab === "pages" ? "text-emerald-400" : "text-zinc-500")} />
-            <span>Pages</span>
-            {workspaceTab === "pages" && (
-              <motion.span
-                layoutId="studio-workspace-tab-underline"
-                transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-x-0 bottom-0 h-0.5 bg-emerald-500"
-              />
-            )}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={workspaceTab === "widgets"}
-            onClick={() => switchWorkspaceTab("widgets")}
-            className={cn(
-              "relative inline-flex items-center gap-2 px-4 py-2 text-xs font-bold tracking-tight transition-colors sm:px-5 sm:py-2.5 sm:text-sm",
-              workspaceTab === "widgets"
-                ? "text-white"
-                : "text-zinc-400 hover:text-zinc-200"
-            )}
-          >
-            <Puzzle className={cn("h-4 w-4", workspaceTab === "widgets" ? "text-emerald-400" : "text-zinc-500")} />
-            <span>Widget Studio</span>
-            {communityWidgets.length > 0 && (
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                {communityWidgets.length}
-              </span>
-            )}
-            {workspaceTab === "widgets" && (
-              <motion.span
-                layoutId="studio-workspace-tab-underline"
-                transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-x-0 bottom-0 h-0.5 bg-emerald-500"
-              />
-            )}
-          </button>
-        </div>
-      </div>
+      {/* Primary Workspace Tabs: Centered BeUI Morphing Tabs (Pages | Widget Studio, unremovable) */}
+      <MorphingTabs
+        className="shrink-0"
+        ariaLabel="Studio workspace"
+        value={workspaceTab}
+        onValueChange={(id) => switchWorkspaceTab(id as "pages" | "widgets")}
+        items={[
+          {
+            id: "pages",
+            label: "Pages",
+            icon: <FileText className="h-4 w-4" />,
+          },
+          {
+            id: "widgets",
+            label: "Widget Studio",
+            icon: <Puzzle className="h-4 w-4" />,
+            badge:
+              communityWidgets.length > 0 ? (
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                  {communityWidgets.length}
+                </span>
+              ) : undefined,
+          },
+        ]}
+      />
 
       {/* Mobile-only Sticky Pane Switcher (replaces floating overlay that overlapped inputs) */}
       <div className="sticky top-[49px] z-20 shrink-0 flex items-center justify-center border-b border-zinc-800 bg-zinc-950/95 px-3 py-1.5 backdrop-blur-md lg:hidden">
