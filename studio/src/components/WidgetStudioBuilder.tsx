@@ -128,6 +128,10 @@ export function validateCustomWidgetDraft(draft: CustomWidgetDraft): Record<stri
   } else if (draft.ctaLabel.trim()) {
     errs.ctaUrl = "Enter an https:// URL for your CTA button.";
   }
+  const hasNonEmptyItem = draft.items.some((i) => i.text.trim().length > 0);
+  if (!hasNonEmptyItem) {
+    errs.items = "Add at least one content item before publishing.";
+  }
   const compiled = compileCustomWidgetCfg(draft);
   const bytes = new TextEncoder().encode(compiled).length;
   if (bytes > MAX_SLOT_CFG_BYTES) {
@@ -487,9 +491,9 @@ export default function WidgetStudioBuilder({
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div id="field-widget-items" className="space-y-2">
           <label className="block text-[11px] font-semibold text-zinc-400">
-            Items ({draft.layout === "stats" || draft.layout === "card" ? "use 'Label | Value' for key-value pairs" : "one highlight per row"})
+            Items ({draft.layout === "stats" || draft.layout === "card" ? "use 'Label | Value' for key-value pairs" : "one highlight per row · 'Label | Value' bolds the label"})
           </label>
           {draft.items.map((item, idx) => (
             <div key={item.id} className="flex items-center gap-1.5">
@@ -548,6 +552,11 @@ export default function WidgetStudioBuilder({
               </button>
             </div>
           ))}
+          {showErr("items") && (
+            <p role="alert" className="text-[11px] text-red-400">
+              {showErr("items")}
+            </p>
+          )}
           {hasReservedDelim && (
             <p className="text-[11px] text-amber-300/90">
               Note: semicolons (;) and double colons (::) are automatically converted to commas/colons when compiled to Croftfile syntax.

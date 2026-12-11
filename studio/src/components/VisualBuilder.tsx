@@ -717,7 +717,13 @@ export default function VisualBuilder({
                     ? { ...rawMeta, label: communityMeta.title }
                     : rawMeta;
                     const isOpen = expandedId === slot.id;
-                    const slotErr = showAllErrors || slot.cfg.trim().length > 0 ? fieldErrors.slotErrors[slot.id] : undefined;
+                    const isUntouchedDefaultCallout =
+                      slot.kind === "callout" &&
+                      /^(tip|info|warning)\s*::\s*$/i.test(slot.cfg.trim());
+                    const slotErr =
+                      showAllErrors || (slot.cfg.trim().length > 0 && !isUntouchedDefaultCallout)
+                        ? fieldErrors.slotErrors[slot.id]
+                        : undefined;
                     return (
                       <SortableListItem
                         key={slot.id}

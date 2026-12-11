@@ -92,7 +92,12 @@ func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
 			b.WriteString("> " + croftkit.SanitizeInline(subtitle) + "\n")
 		}
 		for _, it := range items {
-			b.WriteString("> - " + croftkit.SanitizeInline(it) + "\n")
+			parts := strings.SplitN(it, "|", 2)
+			if len(parts) == 2 && strings.TrimSpace(parts[0]) != "" {
+				b.WriteString("> - **" + croftkit.SanitizeInline(strings.TrimSpace(parts[0])) + ":** " + croftkit.SanitizeInline(strings.TrimSpace(parts[1])) + "\n")
+			} else {
+				b.WriteString("> - " + croftkit.SanitizeInline(it) + "\n")
+			}
 		}
 		if ctaLabel != "" && ctaURL != "" {
 			if _, err := croftkit.ValidateHTTPSURL(ctaURL); err == nil {
@@ -129,7 +134,12 @@ func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
 			b.WriteString(croftkit.SanitizeInline(subtitle) + "\n\n")
 		}
 		for _, it := range items {
-			b.WriteString("- " + croftkit.SanitizeInline(it) + "\n")
+			parts := strings.SplitN(it, "|", 2)
+			if len(parts) == 2 && strings.TrimSpace(parts[0]) != "" {
+				b.WriteString("- **" + croftkit.SanitizeInline(strings.TrimSpace(parts[0])) + ":** " + croftkit.SanitizeInline(strings.TrimSpace(parts[1])) + "\n")
+			} else {
+				b.WriteString("- " + croftkit.SanitizeInline(it) + "\n")
+			}
 		}
 		if len(items) > 0 {
 			b.WriteString("\n")

@@ -647,7 +647,9 @@ export default function StudioApp() {
           ? "field-widget-slug"
           : errs.description
             ? "field-widget-description"
-            : errs.ctaLabel
+            : errs.items
+              ? "field-widget-items"
+              : errs.ctaLabel
               ? "field-widget-cta-label"
               : errs.ctaUrl
                 ? "field-widget-cta-url"
@@ -1243,14 +1245,14 @@ export default function StudioApp() {
       <AnimatePresence>
         {actionToast && (
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
+            exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             role="status"
             aria-live="polite"
             className={cn(
-              "fixed bottom-16 inset-x-3 z-50 flex items-center gap-3 rounded-xl border px-4 py-3 text-xs shadow-2xl backdrop-blur-md sm:inset-x-auto sm:bottom-4 sm:right-4 sm:max-w-md",
+              "fixed top-14 inset-x-3 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:top-16 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2",
               actionToast.ok
                 ? "border-emerald-500/40 bg-zinc-950/95 text-emerald-200"
                 : "border-red-500/40 bg-zinc-950/95 text-red-200"

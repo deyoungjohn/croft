@@ -46,7 +46,7 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
   const statsGridCls =
     items.length === 1
       ? "grid grid-cols-1 gap-2.5"
-      : items.length === 2
+      : items.length === 2 || items.length === 4
         ? "grid grid-cols-2 gap-2.5"
         : "grid grid-cols-2 gap-2.5 sm:grid-cols-3";
 
@@ -145,9 +145,21 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
               {subtitle && <p className="text-xs opacity-85 break-words">{subtitle}</p>}
               {items.length > 0 && (
                 <ul className="list-disc space-y-1 pl-4 pt-1 text-xs">
-                  {items.map((it, i) => (
-                    <li key={i} className="break-words">{it}</li>
-                  ))}
+                  {items.map((it, i) => {
+                    const pair = splitFirstPipe(it);
+                    if (pair && pair[0]) {
+                      return (
+                        <li key={i} className="break-words [overflow-wrap:anywhere]">
+                          <span className="font-semibold">{pair[0]}:</span> {pair[1]}
+                        </li>
+                      );
+                    }
+                    return (
+                      <li key={i} className="break-words [overflow-wrap:anywhere]">
+                        {it}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
               {ctaNode}
@@ -196,16 +208,24 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
               {items.length > 0 && (
                 <ul className="space-y-1.5 text-xs">
                   {items.map((it, i) => {
-                    if (draft.layout === "card") {
-                      const pair = splitFirstPipe(it);
-                      if (pair) {
-                        return (
-                          <li key={i} className="flex items-baseline gap-1.5 break-words">
-                            <span className="shrink-0 font-semibold">{pair[0]}:</span>
-                            <span className="min-w-0 opacity-85 [overflow-wrap:anywhere]">{pair[1]}</span>
-                          </li>
-                        );
-                      }
+                    const pair = splitFirstPipe(it);
+                    if (draft.layout === "card" && pair && pair[0]) {
+                      return (
+                        <li key={i} className="flex items-baseline gap-1.5 break-words">
+                          <span className="shrink-0 font-semibold">{pair[0]}:</span>
+                          <span className="min-w-0 opacity-85 [overflow-wrap:anywhere]">{pair[1]}</span>
+                        </li>
+                      );
+                    }
+                    if (pair && pair[0]) {
+                      return (
+                        <li key={i} className="flex items-start gap-2">
+                          <span className={dark ? "text-emerald-400" : "text-emerald-700"}>•</span>
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                            <span className="font-semibold">{pair[0]}:</span> {pair[1]}
+                          </span>
+                        </li>
+                      );
                     }
                     return (
                       <li key={i} className="flex items-start gap-2">
