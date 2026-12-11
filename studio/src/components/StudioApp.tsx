@@ -75,6 +75,7 @@ export default function StudioApp() {
   const reduceMotion = useReducedMotion() ?? false;
   const [workspaceTab, setWorkspaceTab] = useState<"pages" | "widgets">("pages");
   const [mode, setMode] = useState<"visual" | "prompt">("visual");
+  const [mobilePane, setMobilePane] = useState<"builder" | "preview">("builder");
   const [widgetMode, setWidgetMode] = useState<"visual" | "prompt">("visual");
   const [widgetDraft, setWidgetDraft] = useState<CustomWidgetDraft>(createInitialWidgetDraft);
   const [widgetPromptMessages, setWidgetPromptMessages] = useState<WidgetPromptMessage[]>([]);
@@ -303,6 +304,7 @@ export default function StudioApp() {
     ok: boolean;
     msg: string;
     url?: string;
+    onUndo?: () => void;
   } | null>(null);
 
   const switchWorkspaceTab = useCallback((next: "pages" | "widgets") => {
@@ -431,6 +433,71 @@ export default function StudioApp() {
     };
   }, [page.slug, baseFieldErrors.slug, walletAddr, checkSlugOnChain]);
   const bytes = useMemo(() => new TextEncoder().encode(croftfile).length, [croftfile]);
+  const widgetErrors = useMemo(() => validateCustomWidgetDraft(widgetDraft), [widgetDraft]);
+  const isWidgetInvalid = useMemo(() => Object.keys(widgetErrors).length > 0, [widgetErrors]);
+
+  const handlePageDestructiveAction = useCallback(
+    (label: string, prevPage: StudioPage, prevRawTags: string) => {
+      const snapshotPage: StudioPage = {
+        ...prevPage,
+        tags: [...prevPage.tags],
+        slots: prevPage.slots.map((s) => ({ ...s })),
+      };
+      setActionToast({
+        ok: true,
+        msg: label,
+        onUndo: () => {
+          setActiveType(snapshotPage.type);
+          setDrafts((prev) => ({
+            ...prev,
+            [snapshotPage.type]: { page: snapshotPage, rawTags: prevRawTags },
+          }));
+          setActionToast(null);
+        },
+      });
+    },
+    []
+  );
+
+  const handleResetWidget = useCallback(() => {
+    const snapshot: CustomWidgetDraft = {
+      ...widgetDraft,
+      items: widgetDraft.items.map((i) => ({ ...i })),
+    };
+    setWidgetDraft(createInitialWidgetDraft());
+    setShowWidgetErrors(false);
+    setActionToast({
+      ok: true,
+      msg: "Reset Widget Studio to a blank widget.",
+      onUndo: () => {
+        setWidgetDraft(snapshot);
+        setActionToast(null);
+      },
+    });
+  }, [widgetDraft]);
+
+  const handleApplyWidgetTemplate = useCallback(
+    (tpl: CustomWidgetDraft) => {
+      const hadInput = Boolean(widgetDraft.title.trim() || widgetDraft.slug.trim() || widgetDraft.headline.trim());
+      const snapshot: CustomWidgetDraft = {
+        ...widgetDraft,
+        items: widgetDraft.items.map((i) => ({ ...i })),
+      };
+      setWidgetDraft(tpl);
+      setShowWidgetErrors(false);
+      if (hadInput) {
+        setActionToast({
+          ok: true,
+          msg: `Loaded "${tpl.title}" widget template.`,
+          onUndo: () => {
+            setWidgetDraft(snapshot);
+            setActionToast(null);
+          },
+        });
+      }
+    },
+    [widgetDraft]
+  );
 
   const applyPageFromPrompt = (next: StudioPage) => {
     setActiveType(next.type);
@@ -685,7 +752,7 @@ export default function StudioApp() {
                   fieldErrors.totalBytes ? "text-red-400" : "text-zinc-500"
                 )}
               >
-                {bytes}B
+                {bytes} / 4096 B
               </span>
             </button>
             )}
@@ -716,9 +783,10 @@ export default function StudioApp() {
             ) : (
               <button
                 type="button"
-                disabled={publishingWidget}
+                disabled={publishingWidget || isWidgetInvalid}
+                title={isWidgetInvalid ? Object.values(widgetErrors)[0] : "Publish community widget on-chain"}
                 onClick={handlePublishWidget}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Puzzle className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{publishingWidget ? "Signing…" : "Publish Widget"}</span>
@@ -770,7 +838,7 @@ export default function StudioApp() {
             )}
           >
             <Puzzle className={cn("h-4 w-4", workspaceTab === "widgets" ? "text-emerald-400" : "text-zinc-500")} />
-            <span>Widgets</span>
+            <span>Widget Studio</span>
             {communityWidgets.length > 0 && (
               <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                 {communityWidgets.length}
@@ -787,6 +855,48 @@ export default function StudioApp() {
         </div>
       </div>
 
+      {/* Mobile-only Sticky Pane Switcher (replaces floating overlay that overlapped inputs) */}
+      <div className="sticky top-[73px] z-20 flex items-center justify-center border-b border-zinc-800 bg-zinc-950/95 px-4 py-2 backdrop-blur-md lg:hidden">
+        <div role="tablist" aria-label="Mobile view" className="grid w-full max-w-xs grid-cols-2 gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === "builder"}
+            onClick={() => {
+              setMobilePane("builder");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className={cn(
+              "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition",
+              mobilePane === "builder"
+                ? "bg-emerald-600/25 text-white ring-1 ring-emerald-500/40"
+                : "text-zinc-400 hover:text-zinc-200"
+            )}
+          >
+            <Layers className="h-3.5 w-3.5 text-emerald-400" />
+            Builder
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === "preview"}
+            onClick={() => {
+              setMobilePane("preview");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className={cn(
+              "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition",
+              mobilePane === "preview"
+                ? "bg-emerald-600/25 text-white ring-1 ring-emerald-500/40"
+                : "text-zinc-400 hover:text-zinc-200"
+            )}
+          >
+            <Eye className="h-3.5 w-3.5 text-emerald-400" />
+            Preview
+          </button>
+        </div>
+      </div>
+
       {/* Main Split-Screen Workspace: Unified Full-Page Scroll + Slidable Divider (Canvas >= 50%, Preview >= 30%) */}
       <main
         ref={splitRef}
@@ -796,7 +906,10 @@ export default function StudioApp() {
         <div
           id="studio-canvas"
           style={isDesktop ? { width: `${canvasPct}%` } : undefined}
-          className="flex min-w-0 flex-1 flex-col lg:flex-none"
+          className={cn(
+            "min-w-0 flex-1 flex-col lg:flex lg:flex-none",
+            mobilePane === "preview" ? "hidden" : "flex"
+          )}
         >
           {/* Centered Mode Switcher with Smooth Sliding Pill (shared structure for Pages & Widgets) */}
           <div className="flex items-center justify-center border-b border-zinc-800 bg-zinc-950/80 px-4 py-2.5">
@@ -920,6 +1033,7 @@ export default function StudioApp() {
                     loadingCommunity={loadingCommunity}
                     onRefreshCommunity={refreshCommunityWidgets}
                     onOpenWidgetStudio={() => switchWorkspaceTab("widgets")}
+                    onBeforeDestructiveAction={handlePageDestructiveAction}
                   />
                 ) : (
                   <PromptBuilder
@@ -934,6 +1048,8 @@ export default function StudioApp() {
                 <WidgetStudioBuilder
                   draft={widgetDraft}
                   onChange={setWidgetDraft}
+                  onReset={handleResetWidget}
+                  onApplyTemplate={handleApplyWidgetTemplate}
                   showErrors={showWidgetErrors}
                 />
               ) : (
@@ -1004,7 +1120,7 @@ export default function StudioApp() {
           id="studio-preview"
           aria-label="Live gnoweb preview"
           style={isDesktop ? { width: `${100 - canvasPct}%` } : undefined}
-          className="min-w-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:flex-none lg:border-t-0"
+          className={cn("min-w-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:block lg:flex-none lg:border-t-0", mobilePane === "builder" ? "hidden" : "block")}
         >
           {workspaceTab === "pages" ? (
             <LivePreview page={page} communityWidgets={communityWidgets} walletAddress={walletAddr} />
@@ -1014,25 +1130,7 @@ export default function StudioApp() {
         </aside>
       </main>
 
-      {/* Mobile-only quick jump between Builder Canvas and Live Preview */}
-      <div className="fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-950/90 p-1 shadow-xl backdrop-blur-md lg:hidden">
-        <button
-          type="button"
-          onClick={() => document.getElementById("studio-canvas")?.scrollIntoView({ behavior: "smooth" })}
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-800 hover:text-white"
-        >
-          <Layers className="h-3.5 w-3.5 text-emerald-400" />
-          Builder
-        </button>
-        <button
-          type="button"
-          onClick={() => document.getElementById("studio-preview")?.scrollIntoView({ behavior: "smooth" })}
-          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600/20 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-600/30"
-        >
-          <Eye className="h-3.5 w-3.5 text-emerald-400" />
-          Preview
-        </button>
-      </div>
+
 
       {/* Zero-layout-shift floating toast for wallet / publish button outcomes */}
       <AnimatePresence>
@@ -1057,6 +1155,15 @@ export default function StudioApp() {
               <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
             )}
             <div className="min-w-0 flex-1 font-[450]">{actionToast.msg}</div>
+            {actionToast.onUndo && (
+              <button
+                type="button"
+                onClick={actionToast.onUndo}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-600/20 px-2.5 py-1 font-semibold text-emerald-200 transition hover:bg-emerald-600/35 hover:text-white"
+              >
+                Undo
+              </button>
+            )}
             {actionToast.url && (
               <a
                 href={actionToast.url}

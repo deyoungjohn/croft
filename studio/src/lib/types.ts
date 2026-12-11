@@ -150,6 +150,7 @@ export type CommunityWidgetKind = `${string}.${string}`;
 export type WidgetKind = CoreWidgetKind | CommunityWidgetKind;
 
 export type CustomWidgetLayout = "card" | "list" | "stats" | "callout";
+export type CustomWidgetCalloutTone = "info" | "warning" | "alert";
 
 export interface CommunityWidgetMeta {
   kind: string;
@@ -171,6 +172,7 @@ export interface CustomWidgetDraft {
   title: string;
   description: string;
   layout: CustomWidgetLayout;
+  calloutTone?: CustomWidgetCalloutTone;
   headline: string;
   subtitle: string;
   items: CustomWidgetItem[];
@@ -182,18 +184,28 @@ export function isCommunityWidgetKind(kind: string): kind is CommunityWidgetKind
   return /^[a-z0-9][a-z0-9_-]{1,24}\.[a-z0-9][a-z0-9_-]{1,24}$/.test(kind.trim());
 }
 
+/** Sanitize reserved Croftfile delimiters (:: and ;) inside user text segments. */
+export function sanitizeDslSegment(raw: string): string {
+  return raw.replace(/::/g, ":").replace(/;/g, ",").replace(/\r?\n/g, " ").trim();
+}
+
 export function compileCustomWidgetCfg(draft: CustomWidgetDraft): string {
-  const headline = draft.headline.trim() || draft.title.trim();
-  const subtitle = draft.subtitle.trim();
+  const rawHeadline = sanitizeDslSegment(draft.headline.trim() || draft.title.trim());
+  const tonePrefix =
+    draft.layout === "callout" && draft.calloutTone && draft.calloutTone !== "info"
+      ? `[${draft.calloutTone}] `
+      : "";
+  const headline = rawHeadline ? `${tonePrefix}${rawHeadline}` : "";
+  const subtitle = sanitizeDslSegment(draft.subtitle);
   const itemsStr = draft.items
-    .map((i) => i.text.trim())
+    .map((i) => sanitizeDslSegment(i.text))
     .filter(Boolean)
     .slice(0, 8)
     .join(" ; ");
-  const ctaStr =
-    draft.ctaLabel.trim() && draft.ctaUrl.trim()
-      ? `${draft.ctaLabel.trim()}=${draft.ctaUrl.trim()}`
-      : "";
+  const cleanCtaLabel = sanitizeDslSegment(draft.ctaLabel).replace(/=/g, "-");
+  const cleanCtaUrl = draft.ctaUrl.trim();
+  const isSafeHttps = /^https:\/\/[^\s]+$/i.test(cleanCtaUrl);
+  const ctaStr = cleanCtaLabel && isSafeHttps ? `${cleanCtaLabel}=${cleanCtaUrl}` : "";
   const parts = [headline, subtitle, itemsStr, ctaStr];
   while (parts.length > 1 && !parts[parts.length - 1]) {
     parts.pop();

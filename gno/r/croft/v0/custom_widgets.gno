@@ -71,7 +71,23 @@ func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
 	var b strings.Builder
 	switch w.layout {
 	case "callout":
-		b.WriteString("> [!INFO] **" + croftkit.SanitizeInline(headline) + "**\n")
+		calloutTag := "INFO"
+		displayHeadline := headline
+		lowerHL := strings.ToLower(strings.TrimSpace(headline))
+		if strings.HasPrefix(lowerHL, "[warning]") {
+			calloutTag = "WARNING"
+			displayHeadline = strings.TrimSpace(headline[len("[warning]"):])
+		} else if strings.HasPrefix(lowerHL, "[alert]") {
+			calloutTag = "CAUTION"
+			displayHeadline = strings.TrimSpace(headline[len("[alert]"):])
+		} else if strings.HasPrefix(lowerHL, "[info]") {
+			calloutTag = "INFO"
+			displayHeadline = strings.TrimSpace(headline[len("[info]"):])
+		}
+		if displayHeadline == "" {
+			displayHeadline = w.title
+		}
+		b.WriteString("> [!" + calloutTag + "] **" + croftkit.SanitizeInline(displayHeadline) + "**\n")
 		if subtitle != "" {
 			b.WriteString("> " + croftkit.SanitizeInline(subtitle) + "\n")
 		}

@@ -807,11 +807,20 @@ function PairListForm({
     }
   }, [cfg]);
 
+  const sanitizePairField = (val: string) =>
+    val.replace(/::/g, ":").replace(/;/g, ",").replace(/\r?\n/g, " ").trim();
+
+  const hasReservedDelim = rows.some(
+    (r) => r.q.includes(";") || r.q.includes("::") || r.a.includes(";") || r.a.includes("::")
+  );
+
   const update = (next: PairRow[]) => {
     const safeNext = next.length > 0 ? next : [{ q: "", a: "" }];
     setRows(safeNext);
     const nonEmpty = safeNext.filter((r) => r.q.trim() || r.a.trim());
-    const serialized = nonEmpty.map((r) => `${r.q.trim()} :: ${r.a.trim()}`).join(" ; ");
+    const serialized = nonEmpty
+      .map((r) => `${sanitizePairField(r.q)} :: ${sanitizePairField(r.a)}`)
+      .join(" ; ");
     lastEmitted.current = serialized;
     onChange(serialized);
   };
@@ -853,6 +862,11 @@ function PairListForm({
           </button>
         </div>
       ))}
+      {hasReservedDelim && (
+        <p className="px-1 text-[11px] text-amber-300/90">
+          Note: semicolons (;) and double colons (::) are automatically converted to commas/colons so your Croftfile stays valid.
+        </p>
+      )}
       <button
         type="button"
         onClick={() => update([...rows, { q: "", a: "" }])}
@@ -1208,6 +1222,143 @@ function ShowcaseForm({
 /* -------------------------------------------------------------------------- */
 /* Main WidgetForm Router                                                     */
 /* -------------------------------------------------------------------------- */
+
+/* -------------------------------------------------------------------------- */
+/* ExperienceForm: Structured two-section rows (Work Experience + Awards)     */
+/* -------------------------------------------------------------------------- */
+function parseExperienceCfg(cfg: string): { work: string[]; awards: string[] } {
+  const [leftRaw = "", rightRaw = ""] = cfg.split("||");
+  const work = leftRaw
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const awards = rightRaw
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return {
+    work: work.length > 0 ? work : [""],
+    awards: awards.length > 0 ? awards : [""],
+  };
+}
+
+function ExperienceForm({
+  cfg,
+  onChange,
+}: {
+  cfg: string;
+  onChange: (c: string) => void;
+}) {
+  const [st, setSt] = useState(() => parseExperienceCfg(cfg));
+  const lastEmitted = useRef(cfg);
+
+  useEffect(() => {
+    if (cfg !== lastEmitted.current) {
+      lastEmitted.current = cfg;
+      setSt(parseExperienceCfg(cfg));
+    }
+  }, [cfg]);
+
+  const cleanSeg = (s: string) =>
+    s.replace(/\|\|/g, "/").replace(/;/g, ",").replace(/\r?\n/g, " ").trim();
+
+  const emit = (next: { work: string[]; awards: string[] }) => {
+    const safeWork = next.work.length > 0 ? next.work : [""];
+    const safeAwards = next.awards.length > 0 ? next.awards : [""];
+    setSt({ work: safeWork, awards: safeAwards });
+    const wList = safeWork.map(cleanSeg).filter(Boolean);
+    const aList = safeAwards.map(cleanSeg).filter(Boolean);
+    const serialized =
+      aList.length > 0
+        ? `${wList.join(" ; ")} || ${aList.join(" ; ")}`
+        : wList.join(" ; ");
+    lastEmitted.current = serialized;
+    onChange(serialized);
+  };
+
+  return (
+    <div className="space-y-4 pt-1">
+      <div className="space-y-1.5">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          Working Experience
+        </div>
+        {st.work.map((role, i) => (
+          <div key={i} className="flex items-start gap-2">
+            <FloatingLabelInput
+              containerClassName="flex-1"
+              label={`Role ${i + 1}`}
+              hint="e.g. Lead Gno Builder @ Croft (2025 – Present)"
+              value={role}
+              onChange={(e) =>
+                emit({
+                  ...st,
+                  work: st.work.map((x, idx) => (idx === i ? e.target.value : x)),
+                })
+              }
+            />
+            <button
+              type="button"
+              onClick={() =>
+                emit({ ...st, work: st.work.filter((_, idx) => idx !== i) })
+              }
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400"
+              aria-label="Remove role"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() => emit({ ...st, work: [...st.work, ""] })}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
+        >
+          <Plus className="h-3.5 w-3.5" /> Add role
+        </button>
+      </div>
+
+      <div className="space-y-1.5 border-t border-zinc-800/80 pt-3">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          Awards &amp; Highlights (optional)
+        </div>
+        {st.awards.map((aw, i) => (
+          <div key={i} className="flex items-start gap-2">
+            <FloatingLabelInput
+              containerClassName="flex-1"
+              label={`Award ${i + 1}`}
+              hint="e.g. Gnome Tavern Finalist (2026)"
+              value={aw}
+              onChange={(e) =>
+                emit({
+                  ...st,
+                  awards: st.awards.map((x, idx) => (idx === i ? e.target.value : x)),
+                })
+              }
+            />
+            <button
+              type="button"
+              onClick={() =>
+                emit({ ...st, awards: st.awards.filter((_, idx) => idx !== i) })
+              }
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400"
+              aria-label="Remove award"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() => emit({ ...st, awards: [...st.awards, ""] })}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 transition hover:text-emerald-300"
+        >
+          <Plus className="h-3.5 w-3.5" /> Add award
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function WidgetForm({ slot, pageType, onChange, slotError }: Props) {
   const { kind, cfg } = slot;
 
@@ -1317,6 +1468,7 @@ export default function WidgetForm({ slot, pageType, onChange, slotError }: Prop
     if (kind === "code") return <CodeForm cfg={cfg} onChange={onChange} />;
     if (kind === "showcase")
       return <ShowcaseForm pageType={pageType} cfg={cfg} onChange={onChange} />;
+    if (kind === "experience") return <ExperienceForm cfg={cfg} onChange={onChange} />;
 
     const hints: Record<string, string> = {
       showcase: "Title=https://url | status | Short description ; Second=/r/ns/pkg | live | Desc",
@@ -1348,7 +1500,7 @@ export default function WidgetForm({ slot, pageType, onChange, slotError }: Prop
   return (
     <div>
       {renderInner()}
-      {kind !== "bio" && kind !== "experience" && (
+      {kind !== "bio" && (
         <p
           role={slotError ? "alert" : undefined}
           aria-live="polite"

@@ -68,6 +68,7 @@ interface Props {
   loadingCommunity?: boolean;
   onRefreshCommunity?: () => void;
   onOpenWidgetStudio?: () => void;
+  onBeforeDestructiveAction?: (label: string, prevPage: StudioPage, prevRawTags: string) => void;
 }
 
 export default function VisualBuilder({
@@ -84,6 +85,7 @@ export default function VisualBuilder({
   loadingCommunity = false,
   onRefreshCommunity,
   onOpenWidgetStudio,
+  onBeforeDestructiveAction,
 }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
@@ -96,6 +98,8 @@ export default function VisualBuilder({
   const [customEmojiRaw, setCustomEmojiRaw] = useState<string>("");
   const [customEmojiError, setCustomEmojiError] = useState<string>("");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [openTypeSection, setOpenTypeSection] = useState(true);
+  const [openIdentitySection, setOpenIdentitySection] = useState(true);
   const [sortStatus, setSortStatus] = useState<"" | "sorted" | "already">("");
 
   useEffect(() => {
@@ -187,6 +191,11 @@ export default function VisualBuilder({
   };
 
   const removeWidget = (id: string) => {
+    const target = page.slots.find((s) => s.id === id);
+    if (target) {
+      const lbl = getWidgetMeta(target.kind, page.type).label;
+      onBeforeDestructiveAction?.(`Removed "${lbl}"`, page, rawTags);
+    }
     patch({ slots: page.slots.filter((s) => s.id !== id) });
     if (expandedId === id) setExpandedId(null);
   };
@@ -206,15 +215,32 @@ export default function VisualBuilder({
     <div className="space-y-5 pb-12">
       {/* 1. Page Type & Template Actions */}
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            1. Page Type
-          </h2>
+        <div className={cn("flex flex-wrap items-center justify-between gap-2", openTypeSection && "mb-3")}>
+          <button
+            type="button"
+            onClick={() => setOpenTypeSection((v) => !v)}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 transition hover:text-zinc-200"
+            aria-expanded={openTypeSection}
+          >
+            <ChevronRight
+              className={cn(
+                "h-3.5 w-3.5 transition-transform duration-150",
+                openTypeSection && "rotate-90 text-emerald-400"
+              )}
+            />
+            <span>1. Page Type</span>
+            {!openTypeSection && (
+              <span className="ml-1 rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[10px] font-semibold normal-case text-zinc-300">
+                {currentPageMeta.emoji} {currentPageMeta.label}
+              </span>
+            )}
+          </button>
           <div className="flex items-center gap-2">
             {hasContent && (
               <button
                 type="button"
                 onClick={() => {
+                  onBeforeDestructiveAction?.("Cleared page to blank canvas", page, rawTags);
                   const blank = createStarterPage(page.type, true);
                   onChange(blank);
                   onRawTagsChange("");
@@ -230,6 +256,9 @@ export default function VisualBuilder({
             <button
               type="button"
               onClick={() => {
+                if (hasContent) {
+                  onBeforeDestructiveAction?.(`Loaded ${currentPageMeta.label} template`, page, rawTags);
+                }
                 const tpl = createStarterPage(page.type, false);
                 onChange(tpl);
                 onRawTagsChange(tpl.tags.join(", "));
@@ -244,6 +273,7 @@ export default function VisualBuilder({
           </div>
         </div>
 
+        {openTypeSection && (<>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {PAGE_TYPES.map((pt) => {
             const active = page.type === pt.id;
@@ -285,6 +315,9 @@ export default function VisualBuilder({
                 key={tpl}
                 type="button"
                 onClick={() => {
+                  if (hasContent) {
+                    onBeforeDestructiveAction?.(`Switched to ${lbl} template`, page, rawTags);
+                  }
                   const next = createStarterPage(tpl, false);
                   onChange(next);
                   onRawTagsChange(next.tags.join(", "));
@@ -298,14 +331,34 @@ export default function VisualBuilder({
             ))}
           </div>
         )}
+        </>)}
       </section>
 
       {/* 2. Page Identity & Visuals */}
       <section className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-          2. Page Identity &amp; Style
-        </h2>
+        <button
+          type="button"
+          onClick={() => setOpenIdentitySection((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-left text-xs font-semibold uppercase tracking-wider text-zinc-400 transition hover:text-zinc-200"
+          aria-expanded={openIdentitySection}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <ChevronRight
+              className={cn(
+                "h-3.5 w-3.5 transition-transform duration-150",
+                openIdentitySection && "rotate-90 text-emerald-400"
+              )}
+            />
+            <span>2. Page Identity &amp; Style</span>
+          </span>
+          {!openIdentitySection && (
+            <span className="truncate rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[10px] font-semibold normal-case text-zinc-300">
+              {page.title || "Untitled"} · {page.slug || "no-slug"} · {page.theme}
+            </span>
+          )}
+        </button>
 
+        {openIdentitySection && (<>
         <div className="grid grid-cols-1 gap-x-4 gap-y-1 pt-1 sm:grid-cols-2">
           <FloatingLabelInput
             id="field-page-title"
@@ -367,7 +420,11 @@ export default function VisualBuilder({
                     : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
                 )}
               >
-                {t === "ember" ? "🔥" : t === "oak" ? "🌳" : "🌿"} {t}
+                <span className="mr-1.5 inline-flex items-center gap-0.5 align-middle">
+                  <span className={cn("h-2 w-2 rounded-full", t === "ember" ? "bg-orange-400" : t === "oak" ? "bg-amber-500" : "bg-emerald-400")} />
+                  <span className={cn("h-2 w-2 rounded-full", t === "ember" ? "bg-rose-500" : t === "oak" ? "bg-stone-400" : "bg-teal-500")} />
+                </span>
+                {t}
               </button>
             ))}
           </div>
@@ -519,6 +576,7 @@ export default function VisualBuilder({
             />
           </div>
         )}
+        </>)}
       </section>
 
       {/* 3. BeUI Sortable Stack Widgets */}
@@ -540,6 +598,7 @@ export default function VisualBuilder({
                 const sorted = autoSortWidgets(page.type, page.slots);
                 const changed = sorted.some((sl, idx) => sl.id !== page.slots[idx]?.id);
                 if (changed) {
+                  onBeforeDestructiveAction?.("Auto-sorted widgets", page, rawTags);
                   patch({ slots: sorted });
                   setSortStatus("sorted");
                 } else {

@@ -155,8 +155,8 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
                 <span className="font-semibold">@{page.slug || "owner"}</span>
                 <span>— Your on-chain posts will appear here cleanly inline.</span>
                 <span className={`italic ${muted}`}>(Live UTC)</span>
-                <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnOutline}`}>❤️ 0 ⚡</span>
-                <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnOutline}`}>💬 0 ⚡</span>
+                <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnOutline}`}>❤️ 0 ⚡</span>
+                <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnOutline}`}>💬 0 ⚡</span>
               </div>
             ) : (
               <div className={frameCls}>
@@ -210,7 +210,8 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
         return (
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">Poll</h3>
-            <div className={`rounded-md border-l-4 border-purple-500 px-3 py-2 text-xs font-normal ${dark ? "bg-purple-950/30 text-purple-200" : "bg-purple-50 text-purple-900"}`}>
+            <div style={{ borderLeftColor: dark ? pal.borderDark : pal.borderLight }}
+              className={`rounded-md border-l-4 px-3 py-2 text-xs font-normal ${dark ? "bg-zinc-900/80 text-zinc-200" : "bg-zinc-100 text-zinc-800"}`}>
               Enter your poll question and 2–5 options on the left — they will be published live on-chain in the same transaction.
             </div>
           </div>
@@ -255,8 +256,12 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
         for (const p of cfg.split(";")) {
           const s = p.trim();
           if (s.startsWith("amounts=")) {
-            const parsed = s.slice(8).split(",").map((x) => x.trim()).filter(Boolean);
-            if (parsed.length > 0) amounts = parsed;
+            const parsed = s
+              .slice(8)
+              .split(",")
+              .map((x) => x.trim())
+              .filter((x) => /^\d+$/.test(x) && Number(x) > 0);
+            if (parsed.length > 0) amounts = parsed.slice(0, 3);
           } else if (s.startsWith("goal=")) goal = s.slice(5).trim();
           else if (s.startsWith("label=")) label = s.slice(6).trim();
           else if (s.startsWith("beneficiary=")) beneficiary = s.slice(12).trim();
@@ -271,14 +276,14 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
                 <div className="mt-2 text-xs font-normal">░░░░░░░░░░</div>
               </div>
               <div className={frameCls}>
-                <div className="flex flex-col gap-1.5">
+                <div className="grid grid-cols-2 gap-2">
                   {amounts.map((a, i) => (
-                    <span key={i} style={btnPrimaryStyle} className={`w-full rounded px-2.5 py-1 text-center text-xs font-semibold ${btnPrimary}`}>
-                      ⚡ Fund {a} GNOT ⚡
+                    <span key={i} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnPrimary}`}>
+                      Fund {a} GNOT ⚡
                     </span>
                   ))}
-                  <span className={`w-full rounded px-2.5 py-1 text-center text-xs font-semibold ${btnOutline}`}>⚡ Custom Amount ⚡</span>
-                  <span className={`w-full rounded px-2.5 py-1 text-center text-xs font-semibold ${btnOutline}`}>🕵️ Fund Privately ⚡</span>
+                  <span className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnOutline}`}>Custom Amount ⚡</span>
+                  <span className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnOutline}`}>🕵️ Fund Privately ⚡</span>
                 </div>
                 <p className={`mt-2 text-[11px] font-normal italic ${muted}`}>
                   🔒 Escrowed on-chain · Auto-pays out to{" "}
@@ -295,7 +300,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
             <div className="grid grid-cols-2 gap-2">
               {amounts.map((a, i) => (
                 <span key={i} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnPrimary}`}>
-                  {isDonate ? `${a} GNOT ⚡` : `⚡ Tip ${a} GNOT ⚡`}
+                  {isDonate ? `${a} GNOT ⚡` : `Tip ${a} GNOT ⚡`}
                 </span>
               ))}
               <span className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnOutline}`}>
@@ -321,7 +326,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
         const items = cfg.split(";").map((x) => x.trim()).filter(Boolean);
         return (
           <div>
-            <h3 className="mb-2 text-sm font-semibold">Roadmap</h3>
+            <h3 className="mb-2 text-sm font-semibold">{page.type === "campaign" ? "Milestones" : "Roadmap"}</h3>
             {items.length === 0 ? (
               <p className={`text-xs font-normal italic ${muted}`}>Add milestones to display your roadmap.</p>
             ) : (
@@ -371,8 +376,8 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
         const msg = rest.length ? rest.join("::").trim() : cfg;
         const styleMap: Record<string, { box: string; tag: string }> = {
           tip: {
-            box: dark ? "border-purple-500 bg-purple-950/30 text-purple-100" : "border-purple-600 bg-purple-50 text-purple-950",
-            tag: dark ? "text-purple-300" : "text-purple-700",
+            box: dark ? "border-emerald-500 bg-emerald-950/25 text-emerald-100" : "border-emerald-600 bg-emerald-50 text-emerald-950",
+            tag: dark ? "text-emerald-300" : "text-emerald-700",
           },
           info: {
             box: dark ? "border-sky-500 bg-sky-950/30 text-sky-100" : "border-sky-600 bg-sky-50 text-sky-950",
@@ -457,7 +462,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
         return (
           <div className="space-y-2.5">
             <h3 className="text-sm font-semibold">
-              {page.type === "project" ? "Highlights" : "Services"}
+              {page.type === "project" ? "Project Pillars" : "Services"}
             </h3>
             {items.length === 0 ? (
               <p className={`text-xs font-normal italic ${muted}`}>Add items to display here.</p>
@@ -699,12 +704,21 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
             </div>
           ) : (
             <div className={compact ? "space-y-2.5" : "space-y-4"}>
-              {page.slots.map((slot, i) => (
-                <div key={slot.id}>
-                  {i > 0 && <hr className={`${compact ? "mb-2.5" : "mb-4"} ${dark ? "border-[#292929]" : "border-[#e2e2e2]"}`} />}
-                  {renderSlot(slot)}
-                </div>
-              ))}
+              {page.slots.map((slot, i) => {
+                const slotBytes = new TextEncoder().encode(slot.cfg).length;
+                const overLimit = slotBytes > 512;
+                return (
+                  <div key={slot.id}>
+                    {i > 0 && <hr className={`${compact ? "mb-2.5" : "mb-4"} ${dark ? "border-[#292929]" : "border-[#e2e2e2]"}`} />}
+                    {overLimit && (
+                      <div className="mb-2 rounded-md border border-red-500/40 bg-red-950/40 px-2.5 py-1.5 text-[11px] font-semibold text-red-300">
+                        ⚠️ Widget config exceeds 512 B on-chain limit ({slotBytes} / 512 B) — shorten before publishing.
+                      </div>
+                    )}
+                    {renderSlot(slot)}
+                  </div>
+                );
+              })}
             </div>
           )}
 
