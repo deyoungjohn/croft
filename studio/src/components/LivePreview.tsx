@@ -76,7 +76,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
             {img && img.startsWith("https://") && <img src={img} alt={headline} className="max-h-44 w-full rounded object-cover" />}
             <div className="space-y-2">
               <div>
-                <h2 className="text-lg font-bold">{headline}</h2>
+                <h2 className="break-words [overflow-wrap:anywhere] text-lg font-bold">{headline}</h2>
                 {status && (
                   <span className={`mt-1.5 inline-block rounded px-2 py-0.5 text-xs font-semibold ${dark ? "bg-[#1f1f1f]" : "bg-[#f0f0f0]"}`}>
                     {status}
@@ -84,7 +84,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
                 )}
               </div>
               <div className="space-y-1.5 text-sm font-[450]">
-                {subtitle && <p className="leading-relaxed">{subtitle}</p>}
+                {subtitle && <p className="break-words [overflow-wrap:anywhere] leading-relaxed">{subtitle}</p>}
                 {ctaLabel && ctaURL && (
                   <div className="font-semibold" style={{ color: linkHex }}>
                     👉 {ctaLabel}{" "}
@@ -100,7 +100,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
       }
 
       case "bio":
-        return <p className="text-sm font-[450] leading-relaxed">{cfg || "Bio text..."}</p>;
+        return <p className="break-words [overflow-wrap:anywhere] text-sm font-[450] leading-relaxed">{cfg || "Bio text..."}</p>;
 
       case "links": {
         const items = cfg
@@ -630,7 +630,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
   return (
     <div className="flex min-h-full flex-col">
       {/* gnoweb Chrome Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950 px-3.5 py-2">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/95 px-3.5 py-2 backdrop-blur-sm">
         <div className="flex items-center gap-1 overflow-hidden text-xs font-normal text-zinc-400">
           <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-semibold text-zinc-300">r</span>
           <span>/</span>
@@ -650,8 +650,8 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
       </div>
 
       {/* Rendered gnoweb Body */}
-      <div className={`flex-1 p-5 pb-16 transition-colors ${surface}`}>
-        <div className="mx-auto max-w-xl space-y-4">
+      <div className={`flex-1 overflow-x-hidden p-5 pb-16 transition-colors ${surface}`}>
+        <div className="mx-auto max-w-xl min-w-0 space-y-4">
           {page.cover && page.cover.startsWith("https://") && (
             <img
               src={page.cover}
@@ -677,7 +677,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
                 {typeMeta.emoji}
               </span>
             )}
-            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+            <h1 className="min-w-0 break-words [overflow-wrap:anywhere] text-xl font-bold tracking-tight sm:text-2xl">
               {page.title || page.slug || "Untitled Page"}
             </h1>
           </div>
@@ -708,10 +708,10 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
                 const slotBytes = new TextEncoder().encode(slot.cfg).length;
                 const overLimit = slotBytes > 512;
                 return (
-                  <div key={slot.id}>
+                  <div key={slot.id} className="min-w-0 break-words [overflow-wrap:anywhere]">
                     {i > 0 && <hr className={`${compact ? "mb-2.5" : "mb-4"} ${dark ? "border-[#292929]" : "border-[#e2e2e2]"}`} />}
                     {overLimit && (
-                      <div className="mb-2 rounded-md border border-red-500/40 bg-red-950/40 px-2.5 py-1.5 text-[11px] font-semibold text-red-300">
+                      <div className={`mb-2 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold ${dark ? "border-red-500/40 bg-red-950/50 text-red-200" : "border-red-300 bg-red-50 text-red-900"}`}>
                         ⚠️ Widget config exceeds 512 B on-chain limit ({slotBytes} / 512 B) — shorten before publishing.
                       </div>
                     )}

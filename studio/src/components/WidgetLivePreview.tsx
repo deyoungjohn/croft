@@ -50,11 +50,28 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
         ? "grid grid-cols-2 gap-2.5"
         : "grid grid-cols-2 gap-2.5 sm:grid-cols-3";
 
+  const ctaColorCls =
+    draft.layout === "callout"
+      ? tone === "alert"
+        ? dark
+          ? "text-red-300"
+          : "text-red-900"
+        : tone === "warning"
+          ? dark
+            ? "text-amber-300"
+            : "text-amber-900"
+          : dark
+            ? "text-emerald-300"
+            : "text-emerald-900"
+      : dark
+        ? "text-emerald-400"
+        : "text-emerald-800";
+
   const ctaNode = hasCta ? (
     <div className="pt-2">
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+      <span className={cn("text-xs font-semibold break-words [overflow-wrap:anywhere]", ctaColorCls)}>
         👉 {draft.ctaLabel.trim()}
-        <ExternalLink className="h-3 w-3 opacity-70" />
+        <ExternalLink className="ml-1 inline h-3 w-3 align-text-bottom opacity-75" />
       </span>
     </div>
   ) : null;
@@ -69,7 +86,7 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
       {/* Top Preview Bar */}
       <div
         className={cn(
-          "flex items-center justify-between border-b px-4 py-2.5 text-xs",
+          "sticky top-0 z-10 flex items-center justify-between border-b px-4 py-2.5 text-xs backdrop-blur-sm",
           dark ? "border-zinc-800/80 bg-[#121212]" : "border-zinc-200 bg-white"
         )}
       >
@@ -98,7 +115,7 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
       {/* Live <gno-foreign> Sandboxed Preview */}
       <div className="flex-1 space-y-5 p-6">
         {overLimit && (
-          <div className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-950/40 px-3.5 py-2.5 text-xs font-semibold text-red-300">
+          <div className={cn("flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold", dark ? "border-red-500/40 bg-red-950/50 text-red-200" : "border-red-300 bg-red-50 text-red-900")}>
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>
               Exceeds {MAX_SLOT_CFG_BYTES} B on-chain limit ({cfgBytes} / {MAX_SLOT_CFG_BYTES} B) — shorten before publishing.
@@ -155,7 +172,7 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
                           dark ? "border-zinc-800 bg-zinc-900/70" : "border-zinc-200 bg-zinc-50"
                         )}
                       >
-                        <div className="text-base font-bold text-emerald-400 break-words [overflow-wrap:anywhere]">
+                        <div className={cn("text-base font-bold break-words [overflow-wrap:anywhere]", dark ? "text-emerald-400" : "text-emerald-700")}>
                           {val || "—"}
                         </div>
                         {lbl && (
@@ -192,7 +209,7 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
                     }
                     return (
                       <li key={i} className="flex items-start gap-2">
-                        <span className="text-emerald-400">•</span>
+                        <span className={dark ? "text-emerald-400" : "text-emerald-700"}>•</span>
                         <span className="min-w-0 break-words [overflow-wrap:anywhere]">{it}</span>
                       </li>
                     );
@@ -214,9 +231,9 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
           <div className="mb-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
             Croftfile usage (after publishing)
           </div>
-          <div className="break-all text-emerald-400">widget: {kind}</div>
+          <div className={cn("break-words [overflow-wrap:anywhere]", dark ? "text-emerald-400" : "text-emerald-800")}>widget: {kind}</div>
           {compiled && (
-            <div className="mt-1.5 break-all text-[10px] text-zinc-500">
+            <div className={cn("mt-1.5 break-words [overflow-wrap:anywhere] text-[10px]", dark ? "text-zinc-400" : "text-zinc-600")}>
               Default template: {compiled}
             </div>
           )}

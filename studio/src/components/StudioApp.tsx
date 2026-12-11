@@ -48,6 +48,7 @@ import {
   GripVertical,
   Puzzle,
   Layers,
+  MoreHorizontal,
   Rocket,
   Sparkles,
   Wallet,
@@ -76,6 +77,26 @@ export default function StudioApp() {
   const [workspaceTab, setWorkspaceTab] = useState<"pages" | "widgets">("pages");
   const [mode, setMode] = useState<"visual" | "prompt">("visual");
   const [mobilePane, setMobilePane] = useState<"builder" | "preview">("builder");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [mobileMenuOpen]);
   const [widgetMode, setWidgetMode] = useState<"visual" | "prompt">("visual");
   const [widgetDraft, setWidgetDraft] = useState<CustomWidgetDraft>(createInitialWidgetDraft);
   const [widgetPromptMessages, setWidgetPromptMessages] = useState<WidgetPromptMessage[]>([]);
@@ -693,75 +714,73 @@ export default function StudioApp() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-sans font-[450] text-foreground">
-      {/* Bold Top Studio Bar */}
-      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-3.5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-3">
+    <div className="flex min-h-screen flex-col bg-background font-sans font-[450] text-foreground lg:h-dvh lg:overflow-hidden">
+      {/* Bold Top Studio Bar (single-row compact on mobile, full bar on sm+) */}
+      <header className="sticky top-0 z-30 shrink-0 border-b border-zinc-800 bg-zinc-950/95 px-3 py-2 backdrop-blur-md sm:px-6 sm:py-3">
+        <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex items-center gap-2.5 sm:gap-3">
               <img
                 src={CROFT_ICON_URL}
                 alt="Croft"
                 width={48}
                 height={48}
-                className="h-10 w-10 shrink-0 rounded-xl shadow-sm ring-1 ring-emerald-500/25 sm:h-12 sm:w-12"
+                className="h-8 w-8 shrink-0 rounded-xl shadow-sm ring-1 ring-emerald-500/25 sm:h-10 sm:w-10"
               />
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="truncate text-base font-extrabold tracking-tight text-white sm:text-xl">
                   Croft Studio
                 </span>
-                <span className="max-w-full truncate rounded-md border border-emerald-500/25 bg-emerald-950/40 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 sm:text-[11px]">
+                <span className="hidden max-w-full truncate rounded-md border border-emerald-500/25 bg-emerald-950/40 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 md:inline-block">
                   gno.land/r/nym-croft001/croft/v0
                 </span>
               </div>
             </div>
-            <div className="text-[11px] font-medium tracking-wide text-zinc-400 sm:text-xs">
+            <div className="hidden text-xs font-medium tracking-wide text-zinc-400 lg:block">
               Visual Drag &amp; Drop + AI Prompt → 1-Tx On-Chain gnoweb Publish
             </div>
           </div>
 
-          <nav aria-label="Studio actions" className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
-            {/* Direct link back to the Croft realm on active network */}
+          <nav aria-label="Studio actions" className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            {/* Desktop/Tablet inline secondary actions */}
             <a
               href={`${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v0`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50 hover:text-white"
+              className="hidden h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50 hover:text-white sm:inline-flex"
             >
               <ExternalLink className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
               <span className="truncate">Croft Realm ({network === "onyx" ? "Onyx" : "Local"})</span>
             </a>
 
-            {/* View Croftfile (Pages workspace only) */}
             {workspaceTab === "pages" && (
-            <button
-              type="button"
-              onClick={() => setShowCroftfile(true)}
-              className={cn(
-                "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border bg-zinc-900 px-3 text-xs font-semibold transition",
-                fieldErrors.totalBytes
-                  ? "border-red-500/70 text-red-300 hover:border-red-400"
-                  : "border-zinc-800 text-zinc-300 hover:border-emerald-500/50 hover:text-white"
-              )}
-            >
-              <Code2 className="h-3.5 w-3.5 shrink-0" />
-              <span>Croftfile</span>
-              <span
+              <button
+                type="button"
+                onClick={() => setShowCroftfile(true)}
                 className={cn(
-                  "text-[10px] font-normal",
-                  fieldErrors.totalBytes ? "text-red-400" : "text-zinc-500"
+                  "hidden h-9 items-center justify-center gap-1.5 rounded-lg border bg-zinc-900 px-3 text-xs font-semibold transition sm:inline-flex",
+                  fieldErrors.totalBytes
+                    ? "border-red-500/70 text-red-300 hover:border-red-400"
+                    : "border-zinc-800 text-zinc-300 hover:border-emerald-500/50 hover:text-white"
                 )}
               >
-                {bytes} / 4096 B
-              </span>
-            </button>
+                <Code2 className="h-3.5 w-3.5 shrink-0" />
+                <span>Croftfile</span>
+                <span
+                  className={cn(
+                    "text-[10px] font-normal",
+                    fieldErrors.totalBytes ? "text-red-400" : "text-zinc-500"
+                  )}
+                >
+                  {bytes} / 4096 B
+                </span>
+              </button>
             )}
 
-            {/* Connect Adena */}
             <button
               type="button"
               onClick={handleConnect}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50"
+              className="hidden h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50 sm:inline-flex"
             >
               <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
               <span className="truncate">
@@ -769,13 +788,74 @@ export default function StudioApp() {
               </span>
             </button>
 
+            {/* Mobile-only overflow menu (⋯) collapsing Realm, Croftfile & Adena */}
+            <div ref={mobileMenuRef} className="relative sm:hidden">
+              <button
+                type="button"
+                aria-label="More studio actions"
+                aria-expanded={mobileMenuOpen}
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                className={cn(
+                  "inline-flex h-8 w-8 items-center justify-center rounded-lg border bg-zinc-900 text-zinc-300 transition hover:border-emerald-500/50 hover:text-white",
+                  fieldErrors.totalBytes ? "border-red-500/70 text-red-300" : "border-zinc-800"
+                )}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+              {mobileMenuOpen && (
+                <div className="absolute right-0 top-10 z-50 w-56 space-y-1 rounded-xl border border-zinc-800 bg-zinc-950/95 p-1.5 shadow-2xl backdrop-blur-md">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleConnect();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-zinc-200 transition hover:bg-zinc-900"
+                  >
+                    <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    <span className="truncate">
+                      {walletAddr ? `${walletAddr.slice(0, 8)}…${walletAddr.slice(-4)}` : "Connect Adena"}
+                    </span>
+                  </button>
+                  {workspaceTab === "pages" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setShowCroftfile(true);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-zinc-200 transition hover:bg-zinc-900"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Code2 className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                        Croftfile
+                      </span>
+                      <span className={cn("text-[10px]", fieldErrors.totalBytes ? "text-red-400" : "text-zinc-500")}>
+                        {bytes} / 4096 B
+                      </span>
+                    </button>
+                  )}
+                  <a
+                    href={`${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v0`}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-zinc-200 transition hover:bg-zinc-900"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    <span className="truncate">Croft Realm ({network === "onyx" ? "Onyx" : "Local"})</span>
+                  </a>
+                </div>
+              )}
+            </div>
+
             {/* 1-Click Publish (Page or Community Widget) */}
             {workspaceTab === "pages" ? (
               <button
                 type="button"
                 disabled={publishing || checkingSlug}
                 onClick={handlePublish}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40 sm:h-9 sm:px-4"
               >
                 <Rocket className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{publishing ? "Signing…" : "Publish Page"}</span>
@@ -786,7 +866,7 @@ export default function StudioApp() {
                 disabled={publishingWidget || isWidgetInvalid}
                 title={isWidgetInvalid ? Object.values(widgetErrors)[0] : "Publish community widget on-chain"}
                 onClick={handlePublishWidget}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:px-4"
               >
                 <Puzzle className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{publishingWidget ? "Signing…" : "Publish Widget"}</span>
@@ -797,7 +877,7 @@ export default function StudioApp() {
       </header>
 
       {/* Primary Workspace Tabs: Pages vs Widgets */}
-      <div className="border-b border-zinc-800 bg-zinc-950/90 px-4 sm:px-6">
+      <div className="shrink-0 border-b border-zinc-800 bg-zinc-950/90 px-3 sm:px-6">
         <div
           role="tablist"
           aria-label="Studio workspace"
@@ -809,7 +889,7 @@ export default function StudioApp() {
             aria-selected={workspaceTab === "pages"}
             onClick={() => switchWorkspaceTab("pages")}
             className={cn(
-              "relative inline-flex items-center gap-2 px-5 py-3 text-sm font-bold tracking-tight transition-colors",
+              "relative inline-flex items-center gap-2 px-4 py-2 text-xs font-bold tracking-tight transition-colors sm:px-5 sm:py-2.5 sm:text-sm",
               workspaceTab === "pages"
                 ? "text-white"
                 : "text-zinc-400 hover:text-zinc-200"
@@ -831,7 +911,7 @@ export default function StudioApp() {
             aria-selected={workspaceTab === "widgets"}
             onClick={() => switchWorkspaceTab("widgets")}
             className={cn(
-              "relative inline-flex items-center gap-2 px-5 py-3 text-sm font-bold tracking-tight transition-colors",
+              "relative inline-flex items-center gap-2 px-4 py-2 text-xs font-bold tracking-tight transition-colors sm:px-5 sm:py-2.5 sm:text-sm",
               workspaceTab === "widgets"
                 ? "text-white"
                 : "text-zinc-400 hover:text-zinc-200"
@@ -856,7 +936,7 @@ export default function StudioApp() {
       </div>
 
       {/* Mobile-only Sticky Pane Switcher (replaces floating overlay that overlapped inputs) */}
-      <div className="sticky top-[73px] z-20 flex items-center justify-center border-b border-zinc-800 bg-zinc-950/95 px-4 py-2 backdrop-blur-md lg:hidden">
+      <div className="sticky top-[49px] z-20 shrink-0 flex items-center justify-center border-b border-zinc-800 bg-zinc-950/95 px-3 py-1.5 backdrop-blur-md lg:hidden">
         <div role="tablist" aria-label="Mobile view" className="grid w-full max-w-xs grid-cols-2 gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
           <button
             type="button"
@@ -900,19 +980,19 @@ export default function StudioApp() {
       {/* Main Split-Screen Workspace: Unified Full-Page Scroll + Slidable Divider (Canvas >= 50%, Preview >= 30%) */}
       <main
         ref={splitRef}
-        className="flex flex-1 flex-col items-stretch lg:flex-row"
+        className="flex min-h-0 flex-1 flex-col items-stretch lg:flex-row lg:overflow-hidden"
       >
         {/* Left Pane: Builder Canvas */}
         <div
           id="studio-canvas"
           style={isDesktop ? { width: `${canvasPct}%` } : undefined}
           className={cn(
-            "min-w-0 flex-1 flex-col lg:flex lg:flex-none",
+            "min-w-0 min-h-0 flex-1 flex-col lg:flex lg:h-full lg:flex-none lg:overflow-hidden",
             mobilePane === "preview" ? "hidden" : "flex"
           )}
         >
           {/* Centered Mode Switcher with Smooth Sliding Pill (shared structure for Pages & Widgets) */}
-          <div className="flex items-center justify-center border-b border-zinc-800 bg-zinc-950/80 px-4 py-2.5">
+          <div className="shrink-0 flex items-center justify-center border-b border-zinc-800 bg-zinc-950/80 px-3 py-2 sm:px-4 sm:py-2.5">
             {workspaceTab === "pages" ? (
               <div
                 role="tablist"
@@ -1010,7 +1090,7 @@ export default function StudioApp() {
             )}
           </div>
 
-          <div className="flex-1 p-4 pb-16">
+          <div className="min-h-0 flex-1 p-3 pb-16 sm:p-4 sm:pb-16 lg:overflow-y-auto">
             <motion.div
               key={workspaceTab === "pages" ? `pages-${mode}` : `widgets-${widgetMode}`}
               initial={reduceMotion ? false : { opacity: 0, y: 4 }}
@@ -1120,7 +1200,7 @@ export default function StudioApp() {
           id="studio-preview"
           aria-label="Live gnoweb preview"
           style={isDesktop ? { width: `${100 - canvasPct}%` } : undefined}
-          className={cn("min-w-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:block lg:flex-none lg:border-t-0", mobilePane === "builder" ? "hidden" : "block")}
+          className={cn("min-w-0 min-h-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:block lg:h-full lg:flex-none lg:overflow-y-auto lg:border-t-0", mobilePane === "builder" ? "hidden" : "block")}
         >
           {workspaceTab === "pages" ? (
             <LivePreview page={page} communityWidgets={communityWidgets} walletAddress={walletAddr} />
