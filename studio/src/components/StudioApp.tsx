@@ -901,31 +901,43 @@ export default function StudioApp() {
         </div>
       </header>
 
-      {/* Primary Workspace Tabs: Centered BeUI Morphing Tabs (Pages | Widget Studio, unremovable) */}
-      <MorphingTabs
-        className="shrink-0"
-        ariaLabel="Studio workspace"
-        value={workspaceTab}
-        onValueChange={(id) => switchWorkspaceTab(id as "pages" | "widgets")}
-        items={[
-          {
-            id: "pages",
-            label: "Pages",
-            icon: <FileText className="h-4 w-4" />,
-          },
-          {
-            id: "widgets",
-            label: "Widget Studio",
-            icon: <Puzzle className="h-4 w-4" />,
-            badge:
-              communityWidgets.length > 0 ? (
-                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  {communityWidgets.length}
-                </span>
-              ) : undefined,
-          },
-        ]}
-      />
+      {/* Primary Workspace Tabs: Centered over the Canvas pane (dynamically tracks split slider) */}
+      <div className="shrink-0 flex w-full items-end bg-zinc-950/95">
+        <div
+          style={isDesktop ? { width: `${canvasPct}%` } : undefined}
+          className="min-w-0 w-full shrink-0 lg:flex-none"
+        >
+          <MorphingTabs
+            ariaLabel="Studio workspace"
+            value={workspaceTab}
+            onValueChange={(id) => switchWorkspaceTab(id as "pages" | "widgets")}
+            layoutKey={isDesktop ? canvasPct : "mobile"}
+            items={[
+              {
+                id: "pages",
+                label: "Pages",
+                icon: <FileText className="h-4 w-4" />,
+              },
+              {
+                id: "widgets",
+                label: "Widget Studio",
+                icon: <Puzzle className="h-4 w-4" />,
+                badge:
+                  communityWidgets.length > 0 ? (
+                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      {communityWidgets.length}
+                    </span>
+                  ) : undefined,
+              },
+            ]}
+          />
+        </div>
+        {/* Continuation bar above Preview pane so bottom border aligns seamlessly across the split */}
+        <div
+          aria-hidden="true"
+          className="hidden h-[48px] flex-1 border-b border-zinc-700 bg-zinc-950/95 lg:block"
+        />
+      </div>
 
       {/* Mobile-only Sticky Pane Switcher (replaces floating overlay that overlapped inputs) */}
       <div className="sticky top-[49px] z-20 shrink-0 flex items-center justify-center border-b border-zinc-800 bg-zinc-950/95 px-3 py-1.5 backdrop-blur-md lg:hidden">

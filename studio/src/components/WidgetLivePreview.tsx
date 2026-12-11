@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Moon, Sun, ExternalLink, Puzzle, AlertTriangle } from "lucide-react";
+import { Moon, Sun, ExternalLink, Puzzle, AlertTriangle, CheckSquare, Square } from "lucide-react";
 import { CustomWidgetDraft, compileCustomWidgetCfg } from "@/lib/types";
+import { ParsedWidgetElement, isWidgetElementNonEmpty, parseWidgetElement } from "@/lib/widgetElements";
 import { MAX_SLOT_CFG_BYTES } from "@/lib/croftfile";
 import { cn } from "@/lib/utils";
 
@@ -10,10 +11,116 @@ interface WidgetLivePreviewProps {
   draft: CustomWidgetDraft;
 }
 
-function splitFirstPipe(raw: string): [string, string] | null {
-  const idx = raw.indexOf("|");
-  if (idx < 0) return null;
-  return [raw.slice(0, idx).trim(), raw.slice(idx + 1).trim()];
+function renderWidgetElementNode(
+  el: ParsedWidgetElement,
+  key: number,
+  dark: boolean,
+  layout: CustomWidgetDraft["layout"]
+): React.ReactNode {
+  switch (el.kind) {
+    case "divider":
+      return (
+        <hr
+          key={key}
+          className={cn("my-2 border-t", dark ? "border-zinc-800" : "border-zinc-200")}
+        />
+      );
+    case "heading":
+      return (
+        <h4 key={key} className="pt-1 text-xs font-bold tracking-tight break-words [overflow-wrap:anywhere]">
+          {el.text}
+        </h4>
+      );
+    case "paragraph":
+      return (
+        <p key={key} className="text-xs leading-relaxed opacity-85 break-words [overflow-wrap:anywhere]">
+          {el.text}
+        </p>
+      );
+    case "quote":
+      return (
+        <blockquote
+          key={key}
+          className={cn(
+            "border-l-2 pl-2.5 text-xs italic opacity-85 break-words [overflow-wrap:anywhere]",
+            dark ? "border-emerald-500/60" : "border-emerald-600/60"
+          )}
+        >
+          {el.text}
+        </blockquote>
+      );
+    case "code":
+      return (
+        <div key={key} className="py-0.5">
+          <code
+            className={cn(
+              "inline-block max-w-full rounded px-2 py-0.5 font-mono text-[11px] break-all",
+              dark ? "bg-zinc-900 text-emerald-300" : "bg-zinc-100 text-emerald-800"
+            )}
+          >
+            {el.text}
+          </code>
+        </div>
+      );
+    case "check":
+      return (
+        <div key={key} className="flex items-start gap-2 text-xs">
+          {el.checked ? (
+            <CheckSquare
+              className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", dark ? "text-emerald-400" : "text-emerald-700")}
+            />
+          ) : (
+            <Square
+              className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", dark ? "text-zinc-500" : "text-zinc-400")}
+            />
+          )}
+          <span
+            className={cn(
+              "min-w-0 break-words [overflow-wrap:anywhere]",
+              el.checked && "opacity-75"
+            )}
+          >
+            {el.text}
+          </span>
+        </div>
+      );
+    case "kv": {
+      const lbl = (el.label ?? "").trim();
+      const val = (el.value ?? "").trim();
+      if (layout === "card" && lbl) {
+        return (
+          <div key={key} className="flex items-baseline gap-1.5 text-xs break-words">
+            <span className="shrink-0 font-semibold">{lbl}:</span>
+            <span className="min-w-0 opacity-85 [overflow-wrap:anywhere]">{val}</span>
+          </div>
+        );
+      }
+      if (lbl) {
+        return (
+          <div key={key} className="flex items-start gap-2 text-xs">
+            <span className={dark ? "text-emerald-400" : "text-emerald-700"}>•</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+              <span className="font-semibold">{lbl}:</span> {val}
+            </span>
+          </div>
+        );
+      }
+      return (
+        <div key={key} className="flex items-start gap-2 text-xs">
+          <span className={dark ? "text-emerald-400" : "text-emerald-700"}>•</span>
+          <span className="min-w-0 break-words [overflow-wrap:anywhere]">{val || el.text}</span>
+        </div>
+      );
+    }
+    case "bullet":
+    default:
+      return (
+        <div key={key} className="flex items-start gap-2 text-xs">
+          <span className={dark ? "text-emerald-400" : "text-emerald-700"}>•</span>
+          <span className="min-w-0 break-words [overflow-wrap:anywhere]">{el.text}</span>
+        </div>
+      );
+  }
 }
 
 export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
@@ -24,7 +131,10 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
   const overLimit = cfgBytes > MAX_SLOT_CFG_BYTES;
   const headline = draft.headline.trim() || draft.title.trim() || "Untitled Community Widget";
   const subtitle = draft.subtitle.trim();
-  const items = draft.items.map((i) => i.text.trim()).filter(Boolean);
+  const parsedItems = draft.items
+    .map((i) => i.text.trim())
+    .filter((t) => isWidgetElementNonEmpty(t))
+    .map((t) => parseWidgetElement(t));
   const hasCta = Boolean(
     draft.ctaLabel.trim() && /^https:\/\/[^\s]+$/i.test(draft.ctaUrl.trim())
   );
@@ -43,10 +153,14 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
           ? "border-sky-500 bg-sky-950/30 text-sky-100"
           : "border-sky-600 bg-sky-50 text-sky-950";
 
+  // In stats layout, kv and plain bullets render in the KPI grid; other rich elements render below
+  const statMetrics = parsedItems.filter((el) => el.kind === "kv" || el.kind === "bullet");
+  const statExtraElements = parsedItems.filter((el) => el.kind !== "kv" && el.kind !== "bullet");
+
   const statsGridCls =
-    items.length === 1
+    statMetrics.length === 1
       ? "grid grid-cols-1 gap-2.5"
-      : items.length === 2 || items.length === 4
+      : statMetrics.length === 2 || statMetrics.length === 4
         ? "grid grid-cols-2 gap-2.5"
         : "grid grid-cols-2 gap-2.5 sm:grid-cols-3";
 
@@ -143,24 +257,10 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
             <div className={cn("space-y-1.5 rounded-lg border-l-4 p-3.5", calloutStyle)}>
               <div className="text-sm font-bold break-words">{headline}</div>
               {subtitle && <p className="text-xs opacity-85 break-words">{subtitle}</p>}
-              {items.length > 0 && (
-                <ul className="list-disc space-y-1 pl-4 pt-1 text-xs">
-                  {items.map((it, i) => {
-                    const pair = splitFirstPipe(it);
-                    if (pair && pair[0]) {
-                      return (
-                        <li key={i} className="break-words [overflow-wrap:anywhere]">
-                          <span className="font-semibold">{pair[0]}:</span> {pair[1]}
-                        </li>
-                      );
-                    }
-                    return (
-                      <li key={i} className="break-words [overflow-wrap:anywhere]">
-                        {it}
-                      </li>
-                    );
-                  })}
-                </ul>
+              {parsedItems.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  {parsedItems.map((el, i) => renderWidgetElementNode(el, i, dark, "callout"))}
+                </div>
               )}
               {ctaNode}
             </div>
@@ -170,12 +270,11 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
                 <h3 className="text-base font-bold break-words">{headline}</h3>
                 {subtitle && <p className="mt-0.5 text-xs opacity-75 break-words">{subtitle}</p>}
               </div>
-              {items.length > 0 && (
+              {statMetrics.length > 0 && (
                 <div className={statsGridCls}>
-                  {items.map((it, i) => {
-                    const pair = splitFirstPipe(it);
-                    const lbl = pair ? pair[0] : "";
-                    const val = pair ? pair[1] : it;
+                  {statMetrics.map((el, i) => {
+                    const lbl = el.kind === "kv" ? (el.label ?? "").trim() : "";
+                    const val = el.kind === "kv" ? (el.value ?? "").trim() : el.text;
                     return (
                       <div
                         key={i}
@@ -197,6 +296,11 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
                   })}
                 </div>
               )}
+              {statExtraElements.length > 0 && (
+                <div className="space-y-1.5">
+                  {statExtraElements.map((el, i) => renderWidgetElementNode(el, i, dark, "stats"))}
+                </div>
+              )}
               {ctaNode}
             </div>
           ) : (
@@ -205,36 +309,10 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
                 <h3 className="text-base font-bold break-words">{headline}</h3>
                 {subtitle && <p className="mt-0.5 text-xs opacity-75 break-words">{subtitle}</p>}
               </div>
-              {items.length > 0 && (
-                <ul className="space-y-1.5 text-xs">
-                  {items.map((it, i) => {
-                    const pair = splitFirstPipe(it);
-                    if (draft.layout === "card" && pair && pair[0]) {
-                      return (
-                        <li key={i} className="flex items-baseline gap-1.5 break-words">
-                          <span className="shrink-0 font-semibold">{pair[0]}:</span>
-                          <span className="min-w-0 opacity-85 [overflow-wrap:anywhere]">{pair[1]}</span>
-                        </li>
-                      );
-                    }
-                    if (pair && pair[0]) {
-                      return (
-                        <li key={i} className="flex items-start gap-2">
-                          <span className={dark ? "text-emerald-400" : "text-emerald-700"}>•</span>
-                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
-                            <span className="font-semibold">{pair[0]}:</span> {pair[1]}
-                          </span>
-                        </li>
-                      );
-                    }
-                    return (
-                      <li key={i} className="flex items-start gap-2">
-                        <span className={dark ? "text-emerald-400" : "text-emerald-700"}>•</span>
-                        <span className="min-w-0 break-words [overflow-wrap:anywhere]">{it}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
+              {parsedItems.length > 0 && (
+                <div className="space-y-1.5">
+                  {parsedItems.map((el, i) => renderWidgetElementNode(el, i, dark, draft.layout))}
+                </div>
               )}
               {ctaNode}
             </div>
