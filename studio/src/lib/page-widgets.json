@@ -481,6 +481,20 @@
       "singleton": true
     },
     {
+      "kind": "poll",
+      "label": "On-Chain Poll",
+      "category": "Interactive",
+      "desc": "Poll campaign backers on milestones, priorities, or fund allocation.",
+      "features": [
+        "2\u20135 options",
+        "1-address-1-vote",
+        "1-tx publish"
+      ],
+      "defaultCfg": "",
+      "stateful": true,
+      "singleton": true
+    },
+    {
       "kind": "faq",
       "label": "FAQ",
       "category": "Content",

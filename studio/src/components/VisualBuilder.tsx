@@ -12,6 +12,7 @@ import {
   PageType,
   StudioPage,
   Theme,
+  THEME_DEFAULT_ACCENT,
   WidgetKind,
 } from "@/lib/types";
 import PalettePicker from "@/components/motion/palette-picker";
@@ -369,7 +370,22 @@ export default function VisualBuilder({
             onBlur={() => markTouched("title")}
             onChange={(e) => {
               markTouched("title");
-              patch({ title: e.target.value });
+              const nextTitle = e.target.value;
+              const prevTitleTrim = page.title.trim();
+              const nextSlots = page.slots.map((slot) => {
+                if (slot.kind !== "hero") return slot;
+                const raw = slot.cfg;
+                const parts = raw ? raw.split("::").map((p) => p.trim()) : [];
+                const curHeadline = parts[0] || "";
+                if (!curHeadline || (prevTitleTrim && curHeadline === prevTitleTrim)) {
+                  const rest = parts.slice(1);
+                  const nextHeadline = nextTitle.trim();
+                  const nextCfg = rest.length > 0 ? [nextHeadline, ...rest].join(" :: ") : nextHeadline;
+                  return { ...slot, cfg: nextCfg };
+                }
+                return slot;
+              });
+              patch({ title: nextTitle, slots: nextSlots });
             }}
           />
           <FloatingLabelInput
@@ -406,13 +422,23 @@ export default function VisualBuilder({
 
         {/* Theme & Style row */}
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-normal text-zinc-400">Theme:</span>
             {(["ember", "oak", "moss"] as Theme[]).map((t) => (
               <button
                 key={t}
                 type="button"
-                onClick={() => patch({ theme: t })}
+                onClick={() => {
+                  const prevDefault = THEME_DEFAULT_ACCENT[page.theme];
+                  const nextDefault = THEME_DEFAULT_ACCENT[t];
+                  const curAccent = page.accent || "green";
+                  // Sync accent automatically only if the user hasn't manually overridden it
+                  if (curAccent === prevDefault) {
+                    patch({ theme: t, accent: nextDefault });
+                  } else {
+                    patch({ theme: t });
+                  }
+                }}
                 className={cn(
                   "rounded-md border px-2.5 py-1 text-xs font-semibold capitalize transition",
                   page.theme === t
@@ -427,6 +453,16 @@ export default function VisualBuilder({
                 {t}
               </button>
             ))}
+            {(page.accent || "green") !== THEME_DEFAULT_ACCENT[page.theme] && (
+              <button
+                type="button"
+                onClick={() => patch({ accent: THEME_DEFAULT_ACCENT[page.theme] })}
+                title="Apply this theme's default accent color"
+                className="rounded-md border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 transition hover:border-emerald-500/50 hover:text-emerald-300"
+              >
+                Apply palette
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -454,19 +490,23 @@ export default function VisualBuilder({
             <PalettePicker
               title="Page Color"
               value={page.accent}
-              onValueChange={(accent) => patch({ accent })}
+              onValueChange={(accent) =>
+                patch({
+                  accent,
+                  // Preserve existing Link color instead of silently overwriting it
+                  linkColor: page.linkColor ?? (page.accent || "green"),
+                })
+              }
             />
           </div>
 
-          {/* Customizable Page Link Color (defaults to selected page Color) */}
+          {/* Customizable Page Link Color (decoupled from Color; explicit Match button syncs) */}
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-normal text-zinc-400">Links:</span>
             <PalettePicker
               title="Link Color"
               value={page.linkColor || page.accent}
-              onValueChange={(linkColor) =>
-                patch({ linkColor: linkColor === (page.accent || "green") ? undefined : linkColor })
-              }
+              onValueChange={(linkColor) => patch({ linkColor })}
             />
             {page.linkColor && page.linkColor !== (page.accent || "green") && (
               <button
@@ -564,9 +604,14 @@ export default function VisualBuilder({
             <FloatingLabelInput
               id="field-page-avatar"
               label="Custom Avatar URL"
-              hint="https://... or preset name"
-              tooltip="Optional https:// image URL or built-in preset name (e.g. mike, jenny)."
-              value={page.avatar}
+              hint="https://example.com/avatar.png"
+              tooltip="Optional https:// image URL (overrides any selected preset above)."
+              value={
+                AVATAR_PRESETS.some((a) => a.id === page.avatar.toLowerCase()) ||
+                page.avatar.toLowerCase() === "default"
+                  ? ""
+                  : page.avatar
+              }
               error={showErr("avatar")}
               onBlur={() => markTouched("avatar")}
               onChange={(e) => {

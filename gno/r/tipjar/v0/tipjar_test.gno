@@ -117,12 +117,12 @@ func TestTipValidationAndSecurity(cur realm, t *testing.T) {
 
 func TestTipjarConfigValidation(t *testing.T) {
 	w := Widget()
-	for _, good := range []string{"", "amounts=1,5", "amounts=0.1,2.5,100"} {
+	for _, good := range []string{"", "amounts=1,5", "amounts=0.1,2.5,10000"} {
 		if err := w.ValidateCfg(good); err != nil {
 			t.Errorf("expected valid cfg %q, got %v", good, err)
 		}
 	}
-	for _, bad := range []string{"amounts=0.05", "amounts=101", "amounts=1,2,3,4", "max=10", "amounts="} {
+	for _, bad := range []string{"amounts=0.05", "amounts=10001", "amounts=1,2,3,4", "max=10", "amounts="} {
 		if err := w.ValidateCfg(bad); err == nil {
 			t.Errorf("expected invalid cfg %q to fail", bad)
 		}

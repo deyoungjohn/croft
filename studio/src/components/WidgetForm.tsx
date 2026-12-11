@@ -826,21 +826,32 @@ function PairListForm({
   };
 
   return (
-    <div className="space-y-1 pt-1">
+    <div className="space-y-2.5 pt-1">
       {rows.map((r, i) => (
         <div
           key={i}
-          className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-[1fr_1.4fr_auto]"
+          className="space-y-1.5 rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-3"
         >
-          <FloatingLabelInput
-            label={kind === "faq" ? "Question" : "Title"}
-            hint={kind === "faq" ? "e.g. Do I need GNOT?" : "e.g. Smart Contract Architecture"}
-            value={r.q}
-            onChange={(e) =>
-              update(rows.map((x, idx) => (idx === i ? { ...x, q: e.target.value } : x)))
-            }
-          />
-          <FloatingLabelInput
+          <div className="grid grid-cols-[1fr_auto] items-start gap-2">
+            <FloatingLabelInput
+              label={kind === "faq" ? "Question" : "Title"}
+              hint={kind === "faq" ? "e.g. Do I need GNOT?" : "e.g. Smart Contract Architecture"}
+              value={r.q}
+              onChange={(e) =>
+                update(rows.map((x, idx) => (idx === i ? { ...x, q: e.target.value } : x)))
+              }
+            />
+            <button
+              type="button"
+              onClick={() => update(rows.filter((_, idx) => idx !== i))}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400"
+              aria-label="Remove item"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+          <FloatingLabelTextarea
+            rows={2}
             label={kind === "faq" ? "Answer" : "Description"}
             hint={
               kind === "faq"
@@ -849,17 +860,13 @@ function PairListForm({
             }
             value={r.a}
             onChange={(e) =>
-              update(rows.map((x, idx) => (idx === i ? { ...x, a: e.target.value } : x)))
+              update(
+                rows.map((x, idx) =>
+                  idx === i ? { ...x, a: e.target.value.replace(/\r?\n/g, " ") } : x
+                )
+              )
             }
           />
-          <button
-            type="button"
-            onClick={() => update(rows.filter((_, idx) => idx !== i))}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/40 hover:bg-zinc-900 hover:text-red-400"
-            aria-label="Remove item"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
         </div>
       ))}
       {hasReservedDelim && (

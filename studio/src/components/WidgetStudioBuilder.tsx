@@ -43,7 +43,7 @@ const LAYOUT_OPTIONS: {
 ];
 
 const CALLOUT_TONES: { id: CustomWidgetCalloutTone; label: string; dot: string }[] = [
-  { id: "info", label: "Info", dot: "bg-emerald-400" },
+  { id: "info", label: "Info", dot: "bg-sky-400" },
   { id: "warning", label: "Warning", dot: "bg-amber-400" },
   { id: "alert", label: "Alert", dot: "bg-red-400" },
 ];
@@ -271,7 +271,7 @@ export default function WidgetStudioBuilder({
         )}
 
         {cfgBytes > MAX_SLOT_CFG_BYTES && (
-          <p role="alert" className="rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-xs font-medium text-red-300">
+          <p id="widget-byte-alert" role="alert" className="rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-xs font-medium text-red-300">
             {errors.totalBytes}
           </p>
         )}
@@ -282,6 +282,7 @@ export default function WidgetStudioBuilder({
               Widget Name *
             </label>
             <input
+              id="field-widget-title"
               type="text"
               value={draft.title}
               maxLength={60}
@@ -324,16 +325,20 @@ export default function WidgetStudioBuilder({
             <div className="flex items-center rounded-lg border border-zinc-800 bg-zinc-950 focus-within:border-emerald-500/60">
               <span className="pl-3 text-xs text-zinc-500">community.</span>
               <input
+                id="field-widget-slug"
                 type="text"
                 value={draft.slug}
-                maxLength={24}
+                maxLength={40}
                 onBlur={() => markTouched("slug")}
                 onChange={(e) => {
                   markTouched("slug");
+                  const stripped = e.target.value
+                    .trimStart()
+                    .toLowerCase()
+                    .replace(/^community\./, "");
                   onChange({
                     ...draft,
-                    slug: e.target.value
-                      .toLowerCase()
+                    slug: stripped
                       .replace(/\s+/g, "-")
                       .replace(/[^a-z0-9-]/g, "")
                       .replace(/^-+/, "")
@@ -358,6 +363,7 @@ export default function WidgetStudioBuilder({
             Catalog Description *
           </label>
           <input
+            id="field-widget-description"
             type="text"
             value={draft.description}
             maxLength={120}
@@ -454,27 +460,29 @@ export default function WidgetStudioBuilder({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-zinc-400">
+            <label htmlFor="field-widget-headline" className="mb-1 block text-[11px] font-semibold text-zinc-400">
               Headline
             </label>
-            <input
-              type="text"
+            <textarea
+              id="field-widget-headline"
+              rows={2}
               value={draft.headline}
-              onChange={(e) => onChange({ ...draft, headline: e.target.value })}
+              onChange={(e) => onChange({ ...draft, headline: e.target.value.replace(/\r?\n/g, " ") })}
               placeholder="e.g. v1.2 Release Highlights"
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+              className="w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs leading-relaxed text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-zinc-400">
+            <label htmlFor="field-widget-subtitle" className="mb-1 block text-[11px] font-semibold text-zinc-400">
               Subtitle (optional)
             </label>
-            <input
-              type="text"
+            <textarea
+              id="field-widget-subtitle"
+              rows={2}
               value={draft.subtitle}
-              onChange={(e) => onChange({ ...draft, subtitle: e.target.value })}
+              onChange={(e) => onChange({ ...draft, subtitle: e.target.value.replace(/\r?\n/g, " ") })}
               placeholder="Short supporting line"
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+              className="w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs leading-relaxed text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
             />
           </div>
         </div>
@@ -554,6 +562,7 @@ export default function WidgetStudioBuilder({
               CTA Button Label (optional)
             </label>
             <input
+              id="field-widget-cta-label"
               type="text"
               value={draft.ctaLabel}
               onBlur={() => markTouched("ctaLabel")}
@@ -575,6 +584,7 @@ export default function WidgetStudioBuilder({
               CTA URL (https://, optional)
             </label>
             <input
+              id="field-widget-cta-url"
               type="url"
               value={draft.ctaUrl}
               onBlur={() => markTouched("ctaUrl")}

@@ -15,25 +15,66 @@ interface Props {
   page: StudioPage;
   communityWidgets?: CommunityWidgetMeta[];
   walletAddress?: string;
+  onPreviewAction?: (msg: string) => void;
 }
 
-export default function LivePreview({ page, communityWidgets = [], walletAddress }: Props) {
+const ON_CHAIN_TOOLTIP = "On-chain action — interactive after publishing to Gno.land";
+
+export default function LivePreview({
+  page,
+  communityWidgets = [],
+  walletAddress,
+  onPreviewAction,
+}: Props) {
   const [dark, setDark] = useState(true);
   const avatarURL = resolveAvatarPreviewURL(page.avatar, page.type);
   const typeMeta = PAGE_TYPES.find((p) => p.id === page.type) || PAGE_TYPES[0];
   const handlePrefix = walletAddress && walletAddress.length >= 10 ? walletAddress.slice(0, 10) : "your-username";
   const displayHandle = page.slug ? page.slug : page.type === "portfolio" ? handlePrefix : "your-slug";
 
-  const surface = dark
-    ? "bg-[#0e0e0e] text-[#e2e2e2] border-[#292929]"
-    : "bg-white text-[#141414] border-[#e2e2e2]";
+  const triggerOnChainHint = () => {
+    onPreviewAction?.(`${ON_CHAIN_TOOLTIP}.`);
+  };
+
+  // Theme-aware surface & card styling so Moss, Ember, and Oak are visibly distinct
+  const themeSurface =
+    page.theme === "oak"
+      ? dark
+        ? "bg-[#12100e] text-[#ebe6df] border-[#2f2923]"
+        : "bg-[#faf8f5] text-[#1c1917] border-[#e7e0d6]"
+      : page.theme === "ember"
+        ? dark
+          ? "bg-[#110e0e] text-[#ebe4e4] border-[#2e2424]"
+          : "bg-[#fffbfa] text-[#1a1414] border-[#eee0dc]"
+        : dark
+          ? "bg-[#0d1110] text-[#e2ebe8] border-[#222d29]"
+          : "bg-[#f8fbfa] text-[#121a17] border-[#dce7e2]";
+
   const compact = page.cards === "compact";
+  const slotCardCls =
+    page.theme === "oak"
+      ? dark
+        ? "rounded-xl border border-[#3a322a] bg-[#1a1714] p-4 shadow-sm"
+        : "rounded-xl border border-[#ddd4c6] bg-white p-4 shadow-sm"
+      : page.theme === "ember"
+        ? dark
+          ? "rounded-xl border border-[#3a2a28] bg-[#1a1414] p-4 shadow-sm"
+          : "rounded-xl border border-[#e7d5d0] bg-white p-4 shadow-sm"
+        : dark
+          ? "rounded-xl border border-[#273630] bg-[#131917] p-4 shadow-sm"
+          : "rounded-xl border border-[#cfe0d8] bg-white p-4 shadow-sm";
+
   const frameCls = dark
-    ? `border border-[#292929] bg-[#141414] rounded-md ${compact ? "p-2.5" : "p-3.5"}`
-    : `border border-[#e2e2e2] bg-[#fafafa] rounded-md ${compact ? "p-2.5" : "p-3.5"}`;
+    ? `border border-[#2d2d2d] bg-[#151515]/90 rounded-lg ${compact ? "p-2.5" : "p-3.5"}`
+    : `border border-[#dcdcdc] bg-[#fafafa] rounded-lg ${compact ? "p-2.5" : "p-3.5"}`;
+
   const pal = getAccentPalette(page.accent);
   const linkPal = getAccentPalette(page.linkColor || page.accent);
   const linkHex = dark ? linkPal.textDark : linkPal.textLight;
+
+  const darkFilledText =
+    pal.id === "purple" || pal.id === "neutral" ? "#ffffff" : "#0b0b0b";
+
   const btnPrimaryStyle: React.CSSProperties =
     page.buttons === "outline"
       ? {
@@ -42,15 +83,27 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
           color: dark ? pal.textDark : pal.textLight,
         }
       : {
-          backgroundColor: dark ? pal.bgDark : pal.bgLight,
-          borderColor: dark ? pal.borderDark : pal.borderLight,
-          color: dark ? pal.textDark : pal.textLight,
+          backgroundColor: dark ? pal.hex : pal.lightHex,
+          borderColor: dark ? pal.hex : pal.lightHex,
+          color: dark ? darkFilledText : "#ffffff",
         };
-  const btnPrimary = "border";
-  const btnOutline = dark
-    ? "border border-[#585858] text-[#e2e2e2] bg-transparent"
-    : "border border-[#bdbdbd] text-[#141414] bg-transparent";
-  const muted = dark ? "text-[#999]" : "text-[#696969]";
+
+  const btnSecondaryStyle: React.CSSProperties =
+    page.buttons === "outline"
+      ? {
+          backgroundColor: "transparent",
+          borderColor: dark ? "#585858" : "#bdbdbd",
+          color: dark ? "#e2e2e2" : "#141414",
+        }
+      : {
+          backgroundColor: dark ? "#242424" : "#ededed",
+          borderColor: dark ? "#3f3f46" : "#d4d4d8",
+          color: dark ? "#f4f4f5" : "#18181b",
+        };
+
+  const btnBase =
+    "cursor-pointer border transition hover:opacity-90 active:scale-[0.98]";
+  const muted = dark ? "text-[#9a9a9a]" : "text-[#636363]";
 
   const renderSlot = (slot: WidgetSlot) => {
     const cfg = slot.cfg.trim();
@@ -71,24 +124,36 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
             ctaURL = parts[i].slice(eq + 1).trim();
           } else if (parts[i]) status = parts[i];
         }
+        const matchesPageTitle =
+          Boolean(page.title.trim()) &&
+          headline.trim().toLowerCase() === page.title.trim().toLowerCase();
         return (
           <div className="space-y-3">
             {img && img.startsWith("https://") && <img src={img} alt={headline} className="max-h-44 w-full rounded object-cover" />}
             <div className="space-y-2">
-              <div>
-                <h2 className="break-words [overflow-wrap:anywhere] text-lg font-bold">{headline}</h2>
-                {status && (
-                  <span className={`mt-1.5 inline-block rounded px-2 py-0.5 text-xs font-semibold ${dark ? "bg-[#1f1f1f]" : "bg-[#f0f0f0]"}`}>
-                    {status}
-                  </span>
-                )}
-              </div>
-              <div className="space-y-1.5 text-sm font-[450]">
+              {(!matchesPageTitle || status) && (
+                <div>
+                  {!matchesPageTitle && (
+                    <h2 className="break-words [overflow-wrap:anywhere] text-lg font-bold">{headline}</h2>
+                  )}
+                  {status && (
+                    <span className={`${!matchesPageTitle ? "mt-1.5 " : ""}inline-block rounded px-2 py-0.5 text-xs font-semibold ${dark ? "bg-[#1f1f1f]" : "bg-[#f0f0f0]"}`}>
+                      {status}
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className="space-y-2 text-sm font-[450]">
                 {subtitle && <p className="break-words [overflow-wrap:anywhere] leading-relaxed">{subtitle}</p>}
                 {ctaLabel && ctaURL && (
-                  <div className="font-semibold" style={{ color: linkHex }}>
-                    👉 {ctaLabel}{" "}
-                    <span className={`font-normal italic ${muted}`}>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <span
+                      style={btnPrimaryStyle}
+                      className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold"
+                    >
+                      👉 {ctaLabel}
+                    </span>
+                    <span className={`text-xs font-normal italic ${muted}`}>
                       ({ctaURL.replace(/^https?:\/\//, "").split("/")[0]})
                     </span>
                   </div>
@@ -141,9 +206,15 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
           <div className="space-y-2.5">
             <h3 className="text-sm font-semibold">{isComm ? "Member updates" : "Updates"}</h3>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span style={btnPrimaryStyle} className={`inline-flex items-center rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>
+              <button
+                type="button"
+                title={ON_CHAIN_TOOLTIP}
+                onClick={triggerOnChainHint}
+                style={btnPrimaryStyle}
+                className={`inline-flex items-center rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}
+              >
                 ✍️ {isComm ? "Post member update" : "Post update"} ⚡
-              </span>
+              </button>
               <span className={`font-normal italic ${muted}`}>
                 {isComm
                   ? "Member updates · non-members can ❤️ like & 💬 reply."
@@ -155,8 +226,8 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
                 <span className="font-semibold">@{page.slug || "owner"}</span>
                 <span>— Your on-chain posts will appear here cleanly inline.</span>
                 <span className={`italic ${muted}`}>(Live UTC)</span>
-                <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnOutline}`}>❤️ 0 ⚡</span>
-                <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnOutline}`}>💬 0 ⚡</span>
+                <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnBase}`}>❤️ 0 ⚡</button>
+                <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnBase}`}>💬 0 ⚡</button>
               </div>
             ) : (
               <div className={frameCls}>
@@ -164,8 +235,8 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
                 <p className="mt-1.5 text-sm font-[450]">Your on-chain posts will appear here with UTC timestamps, ❤️ likes, and 💬 replies.</p>
                 <div className={`mt-2 flex items-center gap-2 text-xs ${muted}`}>
                   <span className="font-normal italic">Live UTC timestamp</span>
-                  <span className={`rounded px-2 py-0.5 font-semibold ${btnOutline}`}>❤️ 0 ⚡</span>
-                  <span className={`rounded px-2 py-0.5 font-semibold ${btnOutline}`}>💬 0 ⚡</span>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2 py-0.5 font-semibold ${btnBase}`}>❤️ 0 ⚡</button>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2 py-0.5 font-semibold ${btnBase}`}>💬 0 ⚡</button>
                 </div>
               </div>
             )}
@@ -199,9 +270,16 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
               </ul>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {opts.map((opt, i) => (
-                  <span key={i} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnOutline}`}>
+                  <button
+                    key={i}
+                    type="button"
+                    title={ON_CHAIN_TOOLTIP}
+                    onClick={triggerOnChainHint}
+                    style={btnPrimaryStyle}
+                    className={`rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}
+                  >
                     Vote: {opt} ⚡
-                  </span>
+                  </button>
                 ))}
               </div>
             </div>
@@ -234,8 +312,8 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
                 <div className="text-sm font-semibold">{rsvpTitle || page.title || "Event RSVP"}</div>
                 <div className="mt-1.5 text-xs font-normal">░░░░░░░░░░ 0 / {cap} seats</div>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  <span style={btnPrimaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnPrimary}`}>🎟️ RSVP ⚡</span>
-                  <span className={`rounded px-2.5 py-1 text-xs font-semibold ${btnOutline}`}>🕵️ Private RSVP ⚡</span>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnPrimaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}>🎟️ RSVP ⚡</button>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}>🕵️ Private RSVP ⚡</button>
                 </div>
               </div>
               <div className={frameCls}>
@@ -278,12 +356,12 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
               <div className={frameCls}>
                 <div className="grid grid-cols-2 gap-2">
                   {amounts.map((a, i) => (
-                    <span key={i} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnPrimary}`}>
+                    <button key={i} type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>
                       Fund {a} GNOT ⚡
-                    </span>
+                    </button>
                   ))}
-                  <span className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnOutline}`}>Custom Amount ⚡</span>
-                  <span className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnOutline}`}>🕵️ Fund Privately ⚡</span>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>Custom Amount ⚡</button>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>🕵️ Fund Privately ⚡</button>
                 </div>
                 <p className={`mt-2 text-[11px] font-normal italic ${muted}`}>
                   🔒 Escrowed on-chain · Auto-pays out to{" "}
@@ -299,13 +377,13 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
             <h3 className="text-sm font-semibold">{isDonate ? "Donate" : "Tip Jar"}</h3>
             <div className="grid grid-cols-2 gap-2">
               {amounts.map((a, i) => (
-                <span key={i} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnPrimary}`}>
+                <button key={i} type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>
                   {isDonate ? `${a} GNOT ⚡` : `Tip ${a} GNOT ⚡`}
-                </span>
+                </button>
               ))}
-              <span className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnOutline}`}>
+              <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>
                 {isDonate ? "🕵️ Donate privately ⚡" : "🕵️ Tip Privately ⚡"}
-              </span>
+              </button>
             </div>
           </div>
         );
@@ -315,9 +393,15 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
         return (
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">Guestbook</h3>
-            <span className={`inline-flex rounded px-2.5 py-1 text-xs font-semibold ${btnOutline}`}>
+            <button
+              type="button"
+              title={ON_CHAIN_TOOLTIP}
+              onClick={triggerOnChainHint}
+              style={btnPrimaryStyle}
+              className={`inline-flex rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}
+            >
               ✍️ Sign the guestbook ⚡
-            </span>
+            </button>
             <p className={`text-xs font-normal italic ${muted}`}>Visitor notes appear with display names, avatars &amp; UTC timestamps.</p>
           </div>
         );
@@ -422,7 +506,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
         const sessions = leftRaw.split(";").map((s) => s.trim()).filter(Boolean);
         const passes = rightRaw.split(";").map((s) => s.trim()).filter(Boolean);
         return (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className={passes.length > 0 ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : "grid grid-cols-1"}>
             <div className={frameCls}>
               <h3 className="mb-2 text-sm font-semibold">Schedule</h3>
               {sessions.length === 0 ? (
@@ -435,18 +519,16 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
                 </ul>
               )}
             </div>
-            <div className={frameCls}>
-              <h3 className="mb-2 text-sm font-semibold">Passes &amp; Tracks</h3>
-              {passes.length === 0 ? (
-                <p className={`text-xs font-normal italic ${muted}`}>Optional passes or tracks.</p>
-              ) : (
+            {passes.length > 0 && (
+              <div className={frameCls}>
+                <h3 className="mb-2 text-sm font-semibold">Passes &amp; Tracks</h3>
                 <ul className="space-y-1.5 text-xs font-[450]">
                   {passes.map((p, i) => (
                     <li key={i}>• {p}</li>
                   ))}
                 </ul>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         );
       }
@@ -650,7 +732,7 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
       </div>
 
       {/* Rendered gnoweb Body */}
-      <div className={`flex-1 overflow-x-hidden p-5 pb-16 transition-colors ${surface}`}>
+      <div className={`flex-1 overflow-x-hidden p-5 pb-16 transition-colors ${themeSurface}`}>
         <div className="mx-auto max-w-xl min-w-0 space-y-4">
           {page.cover && page.cover.startsWith("https://") && (
             <img
@@ -703,13 +785,16 @@ export default function LivePreview({ page, communityWidgets = [], walletAddress
               <strong className="font-semibold">Blank page preview:</strong> Fill in your title and slug, add widgets on the left (or switch to AI Prompt mode), and watch your on-chain gnoweb page render live here.
             </div>
           ) : (
-            <div className={compact ? "space-y-2.5" : "space-y-4"}>
+            <div className={compact ? "space-y-2.5" : "space-y-3.5"}>
               {page.slots.map((slot, i) => {
                 const slotBytes = new TextEncoder().encode(slot.cfg).length;
                 const overLimit = slotBytes > 512;
                 return (
-                  <div key={slot.id} className="min-w-0 break-words [overflow-wrap:anywhere]">
-                    {i > 0 && <hr className={`${compact ? "mb-2.5" : "mb-4"} ${dark ? "border-[#292929]" : "border-[#e2e2e2]"}`} />}
+                  <div
+                    key={slot.id}
+                    className={`min-w-0 break-words [overflow-wrap:anywhere] ${compact ? "" : slotCardCls}`}
+                  >
+                    {compact && i > 0 && <hr className={`mb-2.5 ${dark ? "border-[#292929]" : "border-[#e2e2e2]"}`} />}
                     {overLimit && (
                       <div className={`mb-2 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold ${dark ? "border-red-500/40 bg-red-950/50 text-red-200" : "border-red-300 bg-red-50 text-red-900"}`}>
                         ⚠️ Widget config exceeds 512 B on-chain limit ({slotBytes} / 512 B) — shorten before publishing.

@@ -4,6 +4,12 @@ export type ButtonStyle = "filled" | "outline";
 export type CardStyle = "cards" | "compact";
 export type AccentColor = "green" | "blue" | "amber" | "coral" | "purple" | "neutral";
 
+export const THEME_DEFAULT_ACCENT: Record<Theme, AccentColor> = {
+  moss: "green",
+  ember: "coral",
+  oak: "amber",
+};
+
 export interface GnowebPalette {
   id: AccentColor;
   label: string;

@@ -138,8 +138,22 @@ export function SortableList<T extends { id: string }>({
   const root = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<string | null>(null);
   const live = useRef(items);
+  const prevIdsRef = useRef<string[]>(ids);
+  const skipExternalRecordRef = useRef(false);
   useLayoutEffect(() => {
     live.current = items;
+    const prevIds = prevIdsRef.current;
+    prevIdsRef.current = ids;
+    if (skipExternalRecordRef.current) {
+      skipExternalRecordRef.current = false;
+    } else if (
+      dragStart.current === null &&
+      prevIds.length === ids.length &&
+      prevIds.every((id) => ids.includes(id)) &&
+      prevIds.some((id, index) => id !== ids[index])
+    ) {
+      setPrevious(prevIds);
+    }
     if (pendingFocus.current !== null) {
       const target = Array.from(
         root.current?.querySelectorAll<HTMLButtonElement>(
@@ -184,6 +198,7 @@ export function SortableList<T extends { id: string }>({
     const next = [...current];
     const [item] = next.splice(from, 1);
     next.splice(to, 0, item);
+    skipExternalRecordRef.current = true;
     setPrevious(current.map((item) => item.id));
     change(next);
     setAnnouncement(
@@ -206,6 +221,7 @@ export function SortableList<T extends { id: string }>({
     previous.some((id, index) => id !== ids[index]);
   const undo = () => {
     if (disabled || !previous || !canUndo) return;
+    skipExternalRecordRef.current = true;
     pendingFocus.current =
       previous.find((id, index) => id !== ids[index]) ?? previous[0];
     reorder(previous);
