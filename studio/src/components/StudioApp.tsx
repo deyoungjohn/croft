@@ -641,6 +641,28 @@ export default function StudioApp() {
         ok: false,
         msg: firstErr || "Please fix the highlighted widget fields before publishing.",
       });
+      const firstInvalidId = errs.title
+        ? "field-widget-title"
+        : errs.slug
+          ? "field-widget-slug"
+          : errs.description
+            ? "field-widget-description"
+            : errs.ctaLabel
+              ? "field-widget-cta-label"
+              : errs.ctaUrl
+                ? "field-widget-cta-url"
+                : errs.totalBytes
+                  ? "widget-byte-alert"
+                  : null;
+      if (firstInvalidId) {
+        requestAnimationFrame(() => {
+          const el = document.getElementById(firstInvalidId);
+          el?.scrollIntoView({ behavior: "smooth", block: "center" });
+          if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+            el.focus();
+          }
+        });
+      }
       return;
     }
 
@@ -863,10 +885,10 @@ export default function StudioApp() {
             ) : (
               <button
                 type="button"
-                disabled={publishingWidget || isWidgetInvalid}
+                disabled={publishingWidget}
                 title={isWidgetInvalid ? Object.values(widgetErrors)[0] : "Publish community widget on-chain"}
                 onClick={handlePublishWidget}
-                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:px-4"
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40 sm:h-9 sm:px-4"
               >
                 <Puzzle className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{publishingWidget ? "Signing…" : "Publish Widget"}</span>
@@ -1203,7 +1225,12 @@ export default function StudioApp() {
           className={cn("min-w-0 min-h-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:block lg:h-full lg:flex-none lg:overflow-y-auto lg:border-t-0", mobilePane === "builder" ? "hidden" : "block")}
         >
           {workspaceTab === "pages" ? (
-            <LivePreview page={page} communityWidgets={communityWidgets} walletAddress={walletAddr} />
+            <LivePreview
+              page={page}
+              communityWidgets={communityWidgets}
+              walletAddress={walletAddr}
+              onPreviewAction={(msg) => setActionToast({ ok: true, msg })}
+            />
           ) : (
             <WidgetLivePreview draft={widgetDraft} />
           )}

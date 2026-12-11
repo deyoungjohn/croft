@@ -23,7 +23,7 @@ const (
 	realmPath        = "gno.land/r/nym-croft001/tipjar/v0"
 	ugnotPerGnot     = int64(1_000_000)
 	MinTipUgnot      = int64(100_000)         // 0.1 GNOT
-	MaxPresetUgnot   = int64(100_000_000)     // 100 GNOT
+	MaxPresetUgnot   = int64(10_000_000_000)  // 10,000 GNOT
 	MaxGoalUgnot     = int64(100_000_000_000) // 100,000 GNOT
 	MaxLabelBytes    = 60
 	MaxPresets       = 3
@@ -801,7 +801,7 @@ func parseAmountList(rawList string) ([]int64, error) {
 			return nil, err
 		}
 		if amt < MinTipUgnot || amt > MaxPresetUgnot {
-			return nil, errors.New("each preset amount must be between 0.1 and 100 GNOT")
+			return nil, errors.New("each preset amount must be between 0.1 and 10,000 GNOT")
 		}
 		res = append(res, amt)
 	}

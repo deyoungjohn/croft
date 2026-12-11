@@ -40,8 +40,8 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
           ? "border-amber-500 bg-amber-950/35 text-amber-100"
           : "border-amber-600 bg-amber-50 text-amber-950"
         : dark
-          ? "border-emerald-500 bg-emerald-950/30 text-emerald-100"
-          : "border-emerald-600 bg-emerald-50 text-emerald-950";
+          ? "border-sky-500 bg-sky-950/30 text-sky-100"
+          : "border-sky-600 bg-sky-50 text-sky-950";
 
   const statsGridCls =
     items.length === 1
@@ -61,8 +61,8 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
             ? "text-amber-300"
             : "text-amber-900"
           : dark
-            ? "text-emerald-300"
-            : "text-emerald-900"
+            ? "text-sky-300"
+            : "text-sky-900"
       : dark
         ? "text-emerald-400"
         : "text-emerald-800";

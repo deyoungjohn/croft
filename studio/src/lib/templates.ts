@@ -341,6 +341,7 @@ export const CONVENTIONAL_WIDGET_ORDER: Record<PageType, WidgetKind[]> = {
     "tipjar",
     "roadmap",
     "feed",
+    "poll",
     "faq",
     "links",
     "guestbook",

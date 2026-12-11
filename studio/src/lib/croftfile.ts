@@ -643,8 +643,8 @@ export function validateWidgetSlot(
           if (list.length === 0 || list.length > 3) return "Enter 1–3 preset GNOT amounts.";
           for (const a of list) {
             const num = Number(a);
-            if (Number.isNaN(num) || num < 0.1 || num > 100) {
-              return "Each preset amount must be between 0.1 and 100 GNOT.";
+            if (Number.isNaN(num) || num < 0.1 || num > 10000) {
+              return "Each preset amount must be between 0.1 and 10,000 GNOT.";
             }
           }
         } else if (p.startsWith("goal=")) {
