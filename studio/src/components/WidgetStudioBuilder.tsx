@@ -505,19 +505,31 @@ export default function WidgetStudioBuilder({
                   <ArrowDown className="h-3 w-3" />
                 </button>
               </div>
-              <input
-                type="text"
-                value={item.text}
-                onChange={(e) => updateItem(item.id, e.target.value)}
-                placeholder={
-                  draft.layout === "stats"
-                    ? "e.g. Uptime | 99.9%"
-                    : draft.layout === "card"
+              {draft.layout === "list" || draft.layout === "callout" || item.text.length > 60 ? (
+                <textarea
+                  rows={2}
+                  value={item.text}
+                  onChange={(e) => updateItem(item.id, e.target.value.replace(/\r?\n/g, " "))}
+                  placeholder={
+                    draft.layout === "card"
                       ? "e.g. Status | Live on Onyx"
                       : "e.g. Shipped escrow refund protection"
-                }
-                className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
-              />
+                  }
+                  className="flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs leading-relaxed text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                />
+              ) : (
+                <input
+                  type="text"
+                  value={item.text}
+                  onChange={(e) => updateItem(item.id, e.target.value)}
+                  placeholder={
+                    draft.layout === "stats"
+                      ? "e.g. Uptime | 99.9%"
+                      : "e.g. Status | Live on Onyx"
+                  }
+                  className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+                />
+              )}
               <button
                 type="button"
                 onClick={() => removeItem(item.id)}
