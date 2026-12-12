@@ -151,8 +151,8 @@ export function parseWidgetElement(raw: string): ParsedWidgetElement {
     return {
       kind: "kv",
       text: trimmed,
-      label: raw.slice(0, pipeIdx).trimStart(),
-      value: raw.slice(pipeIdx + 1).trimStart(),
+      label: raw.slice(0, pipeIdx).replace(/ $/, "").trimStart(),
+      value: raw.slice(pipeIdx + 1).replace(/^ /, ""),
     };
   }
 

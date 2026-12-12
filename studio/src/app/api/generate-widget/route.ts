@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { CustomWidgetLayout } from "@/lib/types";
+import type { CustomWidgetCalloutTone, CustomWidgetLayout } from "@/lib/types";
 import {
   attemptTimeoutMs,
   buildOpenRouterModelChain,
@@ -72,6 +72,7 @@ ALWAYS respond with a single raw JSON object (no markdown fences, no commentary 
     "title": "Widget Name (<= 60 chars)",
     "description": "One-line description for the Community Catalog (<= 120 chars)",
     "layout": "card" | "list" | "stats" | "callout",
+    "calloutTone": "info" | "warning" | "alert",
     "headline": "Main heading inside the widget",
     "subtitle": "Optional concise 1-line subtitle",
     "items": ["Item 1", "Item 2", "Item 3"],
@@ -85,9 +86,9 @@ RULES:
   * "stats": key metrics/numbers (format items as "Label | Value", e.g. "Uptime | 99.9%", "Members | 420")
   * "list": bulleted highlights, checklists, changelog items, rules
   * "card": structured key-value pairs ("Role | Maintainer", "Cadence | Weekly") or concise points
-  * "callout": important notice, alert, or announcement banner
+  * "callout": important notice, alert, or announcement banner (set "calloutTone" to "alert" for red/urgent/critical warnings, "warning" for amber/caution notices, or "info" for general announcements)
 - Max 6 concise items; keep total combined content compact (well under 512 bytes).
-- NEVER invent URLs. ONLY set "ctaUrl" (normalized to https://...) and "ctaLabel" if the user explicitly provided a domain or URL. Otherwise leave both "" (empty string) and do NOT claim a CTA link exists in "description".
+- NEVER invent URLs. ONLY set "ctaUrl" (normalized to https://...) if the user explicitly provided a domain or URL. If the user asked for a CTA/button without giving a URL, set a concise "ctaLabel" (e.g. "Vote on Proposal") and leave "ctaUrl" as "".
 - Slug must be 3-24 lowercase [a-z0-9-] characters (no leading/trailing hyphens).`;
 
 function sanitizeSlug(raw: string, fallback: string): string {
@@ -187,16 +188,29 @@ export async function POST(req: NextRequest) {
           "HTTP-Referer": process.env.NEXT_PUBLIC_SITE_URL || "https://croft.incepture.dev",
           "X-Title": "Croft Studio Widget Builder",
         },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "user", content: userMsg },
-          ],
-          temperature: 0.3,
-          max_tokens: 1200,
-          reasoning: { exclude: true },
-        }),
+        body: JSON.stringify(
+          isFreeOpenRouterModel(model)
+            ? {
+                model,
+                messages: [
+                  { role: "system", content: SYSTEM_PROMPT },
+                  { role: "user", content: userMsg },
+                ],
+                temperature: 0.3,
+                max_tokens: 1200,
+                reasoning: { exclude: true },
+              }
+            : {
+                model,
+                messages: [
+                  { role: "system", content: SYSTEM_PROMPT },
+                  { role: "user", content: userMsg },
+                ],
+                temperature: 0.3,
+                max_tokens: 1200,
+                response_format: { type: "json_object" },
+              }
+        ),
         cache: "no-store",
         signal: AbortSignal.timeout(timeoutMs),
         });
@@ -234,6 +248,15 @@ export async function POST(req: NextRequest) {
     const rawLayout = String(w.layout || "card").toLowerCase();
     const layout: CustomWidgetLayout =
       rawLayout === "list" || rawLayout === "stats" || rawLayout === "callout" ? rawLayout : "card";
+    const rawTone = String(w.calloutTone ?? w.tone ?? "").trim().toLowerCase();
+    const calloutTone: CustomWidgetCalloutTone =
+      rawTone === "alert" || rawTone === "warning" || rawTone === "info"
+        ? rawTone
+        : layout === "callout" && /\b(red|alert|critical|urgent|emergency|danger|outage)\b/i.test(prompt)
+        ? "alert"
+        : layout === "callout" && /\b(warn|warning|amber|yellow|caution|deprecated)\b/i.test(prompt)
+        ? "warning"
+        : "info";
     const title = String(w.title || "Custom Widget").trim().slice(0, 60);
     const slug = sanitizeSlug(String(w.slug || ""), title);
     const description = String(w.description || "Custom community widget").trim().slice(0, 120);
@@ -241,18 +264,30 @@ export async function POST(req: NextRequest) {
     const subtitle = String(w.subtitle || "").trim().slice(0, 140);
     const items = Array.isArray(w.items)
       ? w.items
-          .map((x) => String(x || "").trim())
+          .map((x) => {
+            const s = String(x || "").trim();
+            const pipeIdx = s.indexOf("|");
+            if (pipeIdx >= 0 && !s.startsWith("[")) {
+              return `${s.slice(0, pipeIdx).trim()} | ${s.slice(pipeIdx + 1).trim()}`;
+            }
+            return s;
+          })
           .filter(Boolean)
           .slice(0, 6)
       : [];
+    const askedForCta = /\b(cta|link|button|url)\b/i.test(prompt);
     const ctaUrl = normalizeGroundedUrl(String(w.ctaUrl || ""), `${prompt}\n${JSON.stringify(body.currentWidget || "")}`);
-    const ctaLabel = ctaUrl ? String(w.ctaLabel || "Open Link").trim().slice(0, 40) : "";
+    const rawCtaLabel = String(w.ctaLabel || "").trim().slice(0, 40);
+    const ctaLabel = ctaUrl
+      ? rawCtaLabel || "Open Link"
+      : askedForCta
+      ? rawCtaLabel || (/vote/i.test(prompt) ? "Vote Now" : "Open Link")
+      : "";
 
     return NextResponse.json(
       {
         reply: (() => {
           const base = String(parsed.reply || `Built "${title}" (community.${slug}) and synced Live Preview.`).trim();
-          const askedForCta = /\b(cta|link|button|url)\b/i.test(prompt);
           if (askedForCta && !ctaUrl && !/cta url|https:\/\//i.test(base)) {
             return `${base} Add your https:// destination in CTA URL to enable the button.`;
           }
@@ -263,6 +298,7 @@ export async function POST(req: NextRequest) {
           title,
           description,
           layout,
+          calloutTone,
           headline,
           subtitle,
           items,
