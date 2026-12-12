@@ -248,7 +248,10 @@ export default function StudioApp() {
   const page = drafts[activeType].page;
   const rawTags = drafts[activeType].rawTags;
 
+  const justStartedBlankRef = useRef(false);
+
   const setPage = useCallback((next: StudioPage) => {
+    justStartedBlankRef.current = false;
     setActiveType(next.type);
     setDrafts((prev) => ({
       ...prev,
@@ -267,6 +270,12 @@ export default function StudioApp() {
   );
 
   const handleSelectPageType = useCallback((nextType: PageType) => {
+    if (justStartedBlankRef.current) {
+      setDrafts((prev) => ({
+        ...prev,
+        [nextType]: { page: createStarterPage(nextType, true), rawTags: "" },
+      }));
+    }
     setActiveType(nextType);
     setShowAllErrors(false);
   }, []);
@@ -460,6 +469,9 @@ export default function StudioApp() {
 
   const handlePageDestructiveAction = useCallback(
     (label: string, prevPage: StudioPage, prevRawTags: string) => {
+      if (label === "Cleared page to blank canvas") {
+        justStartedBlankRef.current = true;
+      }
       const snapshotPage: StudioPage = {
         ...prevPage,
         tags: [...prevPage.tags],
@@ -878,7 +890,18 @@ export default function StudioApp() {
             {workspaceTab === "pages" ? (
               <button
                 type="button"
-                disabled={publishing || checkingSlug}
+                disabled={
+                  publishing ||
+                  checkingSlug ||
+                  Boolean(fieldErrors.totalBytes) ||
+                  page.slots.some((s) => new TextEncoder().encode(s.cfg.trim()).length > 512)
+                }
+                title={
+                  fieldErrors.totalBytes ||
+                  (page.slots.some((s) => new TextEncoder().encode(s.cfg.trim()).length > 512)
+                    ? "A widget exceeds the 512 B on-chain limit"
+                    : "Publish page on-chain")
+                }
                 onClick={handlePublish}
                 className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40 sm:h-9 sm:px-4"
               >
@@ -888,7 +911,11 @@ export default function StudioApp() {
             ) : (
               <button
                 type="button"
-                disabled={publishingWidget}
+                disabled={
+                  publishingWidget ||
+                  Boolean(widgetErrors.totalBytes) ||
+                  Boolean(widgetErrors.items)
+                }
                 title={isWidgetInvalid ? Object.values(widgetErrors)[0] : "Publish community widget on-chain"}
                 onClick={handlePublishWidget}
                 className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40 sm:h-9 sm:px-4"
@@ -1204,7 +1231,7 @@ export default function StudioApp() {
           id="studio-preview"
           aria-label="Live gnoweb preview"
           style={isDesktop ? { width: `${100 - canvasPct}%` } : undefined}
-          className={cn("min-w-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:block lg:flex-none lg:border-t-0", mobilePane === "builder" ? "hidden" : "block")}
+          className={cn("min-w-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:sticky lg:top-[57px] lg:block lg:h-[calc(100dvh-57px)] lg:flex-none lg:self-start lg:overflow-y-auto lg:border-t-0", mobilePane === "builder" ? "hidden" : "block")}
         >
           {workspaceTab === "pages" ? (
             <LivePreview
