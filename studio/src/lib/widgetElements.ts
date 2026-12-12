@@ -30,6 +30,8 @@ export interface WidgetElementOption {
   desc: string;
   gnowebMarkdown: string;
   defaultSerialized: string;
+  /** When true, at most one instance of this element may exist on a widget canvas. */
+  singleton?: boolean;
   badge?: string;
 }
 
@@ -49,7 +51,8 @@ export const GNOWEB_WIDGET_ELEMENTS: WidgetElementOption[] = [
     shortLabel: "Header",
     desc: "Subheading inside the widget to group content cleanly.",
     gnowebMarkdown: "#### Heading",
-    defaultSerialized: "[h] Section Heading",
+    defaultSerialized: "[h] ",
+    singleton: true,
   },
   {
     kind: "paragraph",
@@ -67,7 +70,7 @@ export const GNOWEB_WIDGET_ELEMENTS: WidgetElementOption[] = [
     shortLabel: "Key / Value",
     desc: "Bold label paired with a value or metric (Label | Value).",
     gnowebMarkdown: "**Label:** Value",
-    defaultSerialized: "Label | Value",
+    defaultSerialized: " | ",
   },
   {
     kind: "bullet",
@@ -193,4 +196,8 @@ export function getElementMeta(kind: WidgetElementKind): WidgetElementOption {
     GNOWEB_WIDGET_ELEMENTS.find((o) => o.kind === kind) ??
     GNOWEB_WIDGET_ELEMENTS[3]
   );
+}
+
+export function isSingletonWidgetElement(kind: WidgetElementKind): boolean {
+  return Boolean(getElementMeta(kind).singleton);
 }

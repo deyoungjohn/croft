@@ -1,3 +1,5 @@
+import { isWidgetElementNonEmpty } from "./widgetElements";
+
 export type PageType = "community" | "event" | "project" | "campaign" | "portfolio";
 export type Theme = "ember" | "oak" | "moss";
 export type ButtonStyle = "filled" | "outline";
@@ -204,6 +206,7 @@ export function compileCustomWidgetCfg(draft: CustomWidgetDraft): string {
   const headline = rawHeadline ? `${tonePrefix}${rawHeadline}` : "";
   const subtitle = sanitizeDslSegment(draft.subtitle);
   const itemsStr = draft.items
+    .filter((i) => isWidgetElementNonEmpty(i.text))
     .map((i) => sanitizeDslSegment(i.text))
     .filter(Boolean)
     .slice(0, 8)
