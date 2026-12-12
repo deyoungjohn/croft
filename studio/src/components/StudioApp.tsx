@@ -1212,7 +1212,7 @@ export default function StudioApp() {
           }}
           title="Drag to resize (double-click to reset 50/50)"
           className={cn(
-            "group relative hidden w-1.5 shrink-0 cursor-col-resize justify-center bg-zinc-800/80 transition-colors hover:bg-emerald-500/50 focus:bg-emerald-500/60 focus:outline-none lg:flex",
+            "group relative z-20 hidden w-1.5 shrink-0 cursor-col-resize justify-center bg-zinc-800/80 transition-colors hover:bg-emerald-500/50 focus:bg-emerald-500/60 focus:outline-none lg:flex",
             draggingSplit && "bg-emerald-500"
           )}
         >

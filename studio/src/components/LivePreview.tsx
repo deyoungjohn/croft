@@ -37,33 +37,15 @@ export default function LivePreview({
     onPreviewAction?.(`${ON_CHAIN_TOOLTIP}.`);
   };
 
-  // Theme-aware surface & card styling so Moss, Ember, and Oak are visibly distinct
-  const themeSurface =
-    page.theme === "oak"
-      ? dark
-        ? "bg-[#12100e] text-[#ebe6df] border-[#2f2923]"
-        : "bg-[#faf8f5] text-[#1c1917] border-[#e7e0d6]"
-      : page.theme === "ember"
-        ? dark
-          ? "bg-[#110e0e] text-[#ebe4e4] border-[#2e2424]"
-          : "bg-[#fffbfa] text-[#1a1414] border-[#eee0dc]"
-        : dark
-          ? "bg-[#0d1110] text-[#e2ebe8] border-[#222d29]"
-          : "bg-[#f8fbfa] text-[#121a17] border-[#dce7e2]";
+  // Faithful gnoweb/Studio neutral background — gnoweb does not apply colored page backgrounds per theme
+  const themeSurface = dark
+    ? "bg-[#09090b] text-[#ececec] border-zinc-800"
+    : "bg-[#fafafa] text-[#171717] border-zinc-200";
 
   const compact = page.cards === "compact";
-  const slotCardCls =
-    page.theme === "oak"
-      ? dark
-        ? "rounded-xl border border-[#3a322a] bg-[#1a1714] p-4 shadow-sm"
-        : "rounded-xl border border-[#ddd4c6] bg-white p-4 shadow-sm"
-      : page.theme === "ember"
-        ? dark
-          ? "rounded-xl border border-[#3a2a28] bg-[#1a1414] p-4 shadow-sm"
-          : "rounded-xl border border-[#e7d5d0] bg-white p-4 shadow-sm"
-        : dark
-          ? "rounded-xl border border-[#273630] bg-[#131917] p-4 shadow-sm"
-          : "rounded-xl border border-[#cfe0d8] bg-white p-4 shadow-sm";
+  const slotCardCls = dark
+    ? "rounded-xl border border-zinc-800 bg-[#121215] p-4 shadow-sm"
+    : "rounded-xl border border-zinc-200 bg-white p-4 shadow-sm";
 
   const frameCls = dark
     ? `border border-[#2d2d2d] bg-[#151515]/90 rounded-lg ${compact ? "p-2.5" : "p-3.5"}`
