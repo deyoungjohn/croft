@@ -621,9 +621,9 @@ function DonateForm({
     setSt(next);
     const segs: string[] = [];
     if (next.amounts.trim()) segs.push(`amounts=${next.amounts.replace(/\s+/g, "")}`);
-    if (kind === "tipjar" && next.goal.trim()) segs.push(`goal=${next.goal.trim()}`);
-    if (kind === "tipjar" && next.label.trim()) segs.push(`label=${next.label.trim()}`);
-    if (kind === "tipjar" && next.beneficiary.trim()) segs.push(`beneficiary=${next.beneficiary.trim()}`);
+    if (next.goal.trim()) segs.push(`goal=${next.goal.trim()}`);
+    if (next.label.trim()) segs.push(`label=${next.label.trim()}`);
+    if (next.beneficiary.trim()) segs.push(`beneficiary=${next.beneficiary.trim()}`);
     const serialized = segs.join(" ; ");
     lastEmitted.current = serialized;
     onChange(serialized);
@@ -654,7 +654,7 @@ function DonateForm({
         error={amountsErr}
         onChange={(e) => update({ amounts: e.target.value })}
       />
-      {kind === "tipjar" && (
+      {(kind === "tipjar" || kind === "donate") && (
         <>
           <FloatingLabelInput
             label="Funding goal"

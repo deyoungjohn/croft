@@ -87,7 +87,7 @@ RULES:
   * "card": structured key-value pairs ("Role | Maintainer", "Cadence | Weekly") or concise points
   * "callout": important notice, alert, or announcement banner
 - Max 6 concise items; keep total combined content compact (well under 512 bytes).
-- NEVER invent URLs. ONLY set "ctaUrl" (normalized to https://...) and "ctaLabel" if the user explicitly provided a domain or URL. Otherwise leave both "" (empty string).
+- NEVER invent URLs. ONLY set "ctaUrl" (normalized to https://...) and "ctaLabel" if the user explicitly provided a domain or URL. Otherwise leave both "" (empty string) and do NOT claim a CTA link exists in "description".
 - Slug must be 3-24 lowercase [a-z0-9-] characters (no leading/trailing hyphens).`;
 
 function sanitizeSlug(raw: string, fallback: string): string {
@@ -243,7 +243,14 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(
       {
-        reply: String(parsed.reply || `Built "${title}" (community.${slug}) and synced Live Preview.`),
+        reply: (() => {
+          const base = String(parsed.reply || `Built "${title}" (community.${slug}) and synced Live Preview.`).trim();
+          const askedForCta = /\b(cta|link|button|url)\b/i.test(prompt);
+          if (askedForCta && !ctaUrl && !/cta url|https:\/\//i.test(base)) {
+            return `${base} Add your https:// destination in CTA URL to enable the button.`;
+          }
+          return base;
+        })(),
         widget: {
           slug,
           title,

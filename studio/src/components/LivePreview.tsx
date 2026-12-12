@@ -345,7 +345,7 @@ export default function LivePreview({
           else if (s.startsWith("label=")) label = s.slice(6).trim();
           else if (s.startsWith("beneficiary=")) beneficiary = s.slice(12).trim();
         }
-        if (slot.kind === "tipjar" && goal) {
+        if ((slot.kind === "tipjar" || slot.kind === "donate") && goal) {
           return (
             <div className="space-y-2.5">
               <div className={frameCls}>
@@ -375,7 +375,7 @@ export default function LivePreview({
         const isDonate = slot.kind === "donate" || page.type === "project";
         return (
           <div className="space-y-2">
-            <h3 className="text-sm font-semibold">{isDonate ? "Donate" : "Tip Jar"}</h3>
+            <h3 className="text-sm font-semibold">{label !== "Support this campaign" ? label : isDonate ? "Donate" : "Tip Jar"}</h3>
             <div className="grid grid-cols-2 gap-2">
               {amounts.map((a, i) => (
                 <button key={i} type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>
@@ -460,10 +460,15 @@ export default function LivePreview({
         const tone = (toneRaw || "tip").trim().toLowerCase();
         const msg = rest.length ? rest.join("::").trim() : cfg;
         const styleMap: Record<string, { box: string; tag: string }> = {
-          tip: {
-            box: dark ? "border-emerald-500 bg-emerald-950/25 text-emerald-100" : "border-emerald-600 bg-emerald-50 text-emerald-950",
-            tag: dark ? "text-emerald-300" : "text-emerald-700",
-          },
+          tip: page.theme === "oak"
+            ? {
+                box: dark ? "border-amber-500 bg-amber-950/25 text-amber-100" : "border-amber-700 bg-amber-50 text-amber-950",
+                tag: dark ? "text-amber-300" : "text-amber-800",
+              }
+            : {
+                box: dark ? "border-emerald-500 bg-emerald-950/25 text-emerald-100" : "border-emerald-600 bg-emerald-50 text-emerald-950",
+                tag: dark ? "text-emerald-300" : "text-emerald-700",
+              },
           info: {
             box: dark ? "border-sky-500 bg-sky-950/30 text-sky-100" : "border-sky-600 bg-sky-50 text-sky-950",
             tag: dark ? "text-sky-300" : "text-sky-700",

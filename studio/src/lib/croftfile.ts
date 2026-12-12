@@ -308,6 +308,39 @@ export function hasFieldErrors(fe: StudioFieldErrors): boolean {
 /**
  * Compiles a StudioPage into a canonical Croftfile matching gno/p/croftkit/v0/croftfile.gno.
  */
+function sanitizeWidgetCfgForCompile(kind: WidgetKind, cfg: string): string {
+  if (!cfg) return "";
+  if (kind === "links" || kind === "showcase") {
+    const safeItems = cfg
+      .split(";")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .filter((entry) => {
+        const eq = entry.indexOf("=");
+        if (eq <= 0) return false;
+        const url = entry.slice(eq + 1).trim();
+        return !validateRealHttpsURL(url, kind === "showcase");
+      });
+    return safeItems.join(" ; ");
+  }
+  if (kind === "hero") {
+    const parts = cfg.split("::").map((p) => p.trim());
+    if (parts.length >= 3) {
+      for (let i = 2; i < parts.length; i++) {
+        const eq = parts[i].indexOf("=");
+        if (eq > 0) {
+          const url = parts[i].slice(eq + 1).trim();
+          if (validateRealHttpsURL(url, true)) {
+            parts[i] = "";
+          }
+        }
+      }
+      return parts.filter((p, idx) => idx < 2 || Boolean(p)).join(" :: ");
+    }
+  }
+  return cfg;
+}
+
 export function compileCroftfile(page: StudioPage): string {
   const lines: string[] = [];
   if (page.title.trim()) lines.push(`title: ${page.title.trim()}`);
@@ -319,8 +352,17 @@ export function compileCroftfile(page: StudioPage): string {
   if (cleanTags.length > 0) lines.push(`tags: ${cleanTags.join(", ")}`);
   lines.push(`theme: ${page.theme || "ember"}`);
   if (page.icon?.trim()) lines.push(`icon: ${page.icon.trim()}`);
-  if (page.avatar.trim()) lines.push(`avatar: ${page.avatar.trim()}`);
-  if (page.cover.trim()) lines.push(`cover: ${page.cover.trim()}`);
+  const avatarTrim = page.avatar.trim();
+  if (avatarTrim) {
+    const isPreset = /^[a-z0-9_-]{1,24}$/i.test(avatarTrim);
+    if (isPreset || !validateRealHttpsURL(avatarTrim, false)) {
+      lines.push(`avatar: ${avatarTrim}`);
+    }
+  }
+  const coverTrim = page.cover.trim();
+  if (coverTrim && !validateRealHttpsURL(coverTrim, false)) {
+    lines.push(`cover: ${coverTrim}`);
+  }
   if (page.buttons && page.buttons !== "filled") lines.push(`buttons: ${page.buttons}`);
   if (page.accent && page.accent !== "green") lines.push(`accent: ${page.accent}`);
   const effAccent = page.accent || "green";
@@ -328,7 +370,7 @@ export function compileCroftfile(page: StudioPage): string {
   if (page.cards && page.cards !== "cards") lines.push(`cards: ${page.cards}`);
 
   for (const slot of page.slots) {
-    const cfg = slot.cfg.trim();
+    const cfg = sanitizeWidgetCfgForCompile(slot.kind, slot.cfg.trim());
     if (cfg) {
       lines.push(`widget: ${slot.kind} | ${cfg}`);
     } else {

@@ -243,6 +243,14 @@ function extractMessageText(message: unknown): string {
   return "";
 }
 
+function looksLikeBrokenJson(raw: string): boolean {
+  const t = raw.trim();
+  if (!t) return false;
+  if (t.startsWith("{") || t.startsWith("[") || /^```(?:json)?\s*\{/i.test(t)) return true;
+  if (/"(?:mode|croftfile|approval|reply|followups)"\s*:/.test(t)) return true;
+  return false;
+}
+
 function extractJsonObject(raw: string): LLMResult | null {
   const trimmed = raw.trim();
   const candidates: string[] = [trimmed];
@@ -857,7 +865,13 @@ async function callOpenRouterWithRetry(
     budget.remaining -= 1;
     try {
       const result = await callOpenRouterOnce(apiKey, candidateModel, messages, timeoutMs);
-      if (result.content.trim()) {
+      const trimmed = result.content.trim();
+      if (trimmed) {
+        if (looksLikeBrokenJson(trimmed) && !extractJsonObject(trimmed)) {
+          console.warn(`[generate-croftfile] Truncated/invalid JSON from ${candidateModel}, trying fallback`);
+          lastError = new Error("truncated_json_response");
+          continue;
+        }
         return result;
       }
       lastError = new Error("empty_upstream_response");
@@ -983,7 +997,7 @@ export async function POST(req: NextRequest) {
 
     if (!parsedJson) {
       const looksLikeCroftfile = /^title:\s/m.test(content) || /^widget:\s/m.test(content);
-      if (!looksLikeCroftfile && content.length < 700) {
+      if (!looksLikeCroftfile && !looksLikeBrokenJson(content) && content.length < 700) {
         parsedJson = {
           mode: "chat",
           reply: content.trim(),
