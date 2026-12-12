@@ -213,10 +213,10 @@ export default function VisualBuilder({
     page.slots.length > 0;
 
   return (
-    <div className="space-y-5 pb-12">
+    <div className="space-y-3 pb-12">
       {/* 1. Page Type & Template Actions */}
-      <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-        <div className={cn("flex flex-wrap items-center justify-between gap-2", openTypeSection && "mb-3")}>
+      <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
+        <div className={cn("flex flex-wrap items-center justify-between gap-2", openTypeSection && "mb-2")}>
           <button
             type="button"
             onClick={() => setOpenTypeSection((v) => !v)}
@@ -288,7 +288,7 @@ export default function VisualBuilder({
                   setExpandedId(null);
                 }}
                 className={cn(
-                  "flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition",
+                  "flex flex-col items-start rounded-lg border px-3 py-2 text-left transition",
                   active
                     ? "border-emerald-500/70 bg-emerald-500/10 text-white"
                     : "border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700"
@@ -336,7 +336,7 @@ export default function VisualBuilder({
       </section>
 
       {/* 2. Page Identity & Visuals */}
-      <section className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+      <section className="space-y-2.5 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
         <button
           type="button"
           onClick={() => setOpenIdentitySection((v) => !v)}
