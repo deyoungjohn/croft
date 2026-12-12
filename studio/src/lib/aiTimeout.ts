@@ -1,12 +1,47 @@
 /**
- * Dynamic per-model timeout scaled by prompt word count and editing context.
- * Short greetings stay snappy (~14–16s); longer multi-widget prompts get more
- * headroom (up to 38s) while respecting the overall serverless request deadline.
+ * Dynamic per-model timeout scaled by prompt word count and editing context,
+ * plus shared OpenRouter model chain configuration (2 :free tiers -> paid
+ * OpenRouter fallback routed through OPENROUTER_API_KEY).
  */
 export const MAX_AI_REQUEST_MS = 55_000;
 const MIN_PER_MODEL_MS = 14_000;
 const MAX_PER_MODEL_MS = 38_000;
 const MIN_REMAINING_BUDGET_MS = 6_000;
+const FREE_ATTEMPT_CAP_MS = 18_000;
+const PAID_FALLBACK_RESERVE_MS = 15_000;
+
+export const OPENROUTER_DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+export const OPENROUTER_SECONDARY_FREE_MODEL = "google/gemma-4-31b-it:free";
+export const OPENROUTER_PAID_FALLBACK_MODEL = "google/gemini-2.5-flash-lite";
+
+export function isFreeOpenRouterModel(model: string): boolean {
+  const m = model.trim().toLowerCase();
+  return m.endsWith(":free") || m === "openrouter/free";
+}
+
+/**
+ * Builds a deduplicated 3-model OpenRouter chain:
+ * 1. Primary model (`OPENROUTER_MODEL` or default `:free` model)
+ * 2. Secondary `:free` model (if primary is `:free`)
+ * 3. Guaranteed paid OpenRouter fallback (`OPENROUTER_FALLBACK_MODEL` or
+ *    `google/gemini-2.5-flash-lite`, billed to `OPENROUTER_API_KEY`)
+ */
+export function buildOpenRouterModelChain(
+  primaryOverride?: string,
+  paidFallbackOverride?: string
+): string[] {
+  const primary = primaryOverride?.trim() || OPENROUTER_DEFAULT_MODEL;
+  const paidFallback = paidFallbackOverride?.trim() || OPENROUTER_PAID_FALLBACK_MODEL;
+
+  const chain: string[] = [primary];
+  if (isFreeOpenRouterModel(primary) && OPENROUTER_SECONDARY_FREE_MODEL !== primary) {
+    chain.push(OPENROUTER_SECONDARY_FREE_MODEL);
+  }
+  if (!chain.includes(paidFallback)) {
+    chain.push(paidFallback);
+  }
+  return chain;
+}
 
 export function countPromptWords(text: string): number {
   const trimmed = text.trim();
@@ -36,4 +71,25 @@ export function remainingModelTimeoutMs(
   const remaining = maxRequestMs - elapsed;
   if (remaining < MIN_REMAINING_BUDGET_MS) return 0;
   return Math.min(perModelMs, remaining);
+}
+
+/**
+ * Computes timeout for a candidate model in the fallback chain. When running a
+ * `:free` model while a paid OpenRouter fallback is still queued behind it,
+ * caps the free attempt and reserves `PAID_FALLBACK_RESERVE_MS` so slow/hung
+ * free upstreams never starve the guaranteed paid fallback.
+ */
+export function attemptTimeoutMs(
+  perModelMs: number,
+  startedAt: number,
+  hasPaidFallbackQueued: boolean,
+  maxRequestMs = MAX_AI_REQUEST_MS
+): number {
+  if (!hasPaidFallbackQueued) {
+    return remainingModelTimeoutMs(perModelMs, startedAt, maxRequestMs);
+  }
+  const elapsed = Date.now() - startedAt;
+  const remainingBeforeReserve = maxRequestMs - elapsed - PAID_FALLBACK_RESERVE_MS;
+  if (remainingBeforeReserve < MIN_REMAINING_BUDGET_MS) return 0;
+  return Math.min(perModelMs, FREE_ATTEMPT_CAP_MS, remainingBeforeReserve);
 }

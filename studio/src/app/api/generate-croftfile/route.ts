@@ -7,20 +7,20 @@ import {
   validateStudioPage,
 } from "@/lib/croftfile";
 import type { StudioPage, WidgetKind } from "@/lib/types";
-import { computePerModelTimeoutMs, remainingModelTimeoutMs } from "@/lib/aiTimeout";
+import {
+  attemptTimeoutMs,
+  buildOpenRouterModelChain,
+  computePerModelTimeoutMs,
+  isFreeOpenRouterModel,
+  OPENROUTER_DEFAULT_MODEL,
+} from "@/lib/aiTimeout";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free";
-const FALLBACK_MODELS = [
-  "google/gemma-4-31b-it:free",
-  "nvidia/nemotron-3.5-lightning:free",
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
-  "openrouter/free",
-];
+const DEFAULT_MODEL = OPENROUTER_DEFAULT_MODEL;
 const RESERVED_SLUGS = new Set([
   "start",
   "build",
@@ -852,16 +852,27 @@ async function callOpenRouterWithRetry(
   messages: { role: "system" | "user" | "assistant"; content: string }[],
   budget: UpstreamBudget
 ): Promise<{ content: string; modelUsed: string }> {
-  const modelsToTry = [
+  const modelsToTry = buildOpenRouterModelChain(
     primaryModel,
-    ...FALLBACK_MODELS.filter((m) => m !== primaryModel),
-  ];
+    process.env.OPENROUTER_FALLBACK_MODEL
+  );
 
   let lastError: Error | null = null;
-  for (const candidateModel of modelsToTry) {
+  for (let idx = 0; idx < modelsToTry.length; idx++) {
+    const candidateModel = modelsToTry[idx];
     if (budget.remaining <= 0) break;
-    const timeoutMs = remainingModelTimeoutMs(budget.perModelTimeoutMs, budget.startedAt);
-    if (timeoutMs <= 0) break;
+    const hasPaidFallbackQueued =
+      isFreeOpenRouterModel(candidateModel) &&
+      modelsToTry.slice(idx + 1).some((m) => !isFreeOpenRouterModel(m));
+    const timeoutMs = attemptTimeoutMs(
+      budget.perModelTimeoutMs,
+      budget.startedAt,
+      hasPaidFallbackQueued
+    );
+    if (timeoutMs <= 0) {
+      if (hasPaidFallbackQueued) continue;
+      break;
+    }
     budget.remaining -= 1;
     try {
       const result = await callOpenRouterOnce(apiKey, candidateModel, messages, timeoutMs);
@@ -903,7 +914,7 @@ export async function POST(req: NextRequest) {
       }
     );
   }
-  const upstreamBudget: UpstreamBudget = { remaining: 3, perModelTimeoutMs: 20_000, startedAt };
+  const upstreamBudget: UpstreamBudget = { remaining: 4, perModelTimeoutMs: 20_000, startedAt };
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(
