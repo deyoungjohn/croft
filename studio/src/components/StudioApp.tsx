@@ -751,7 +751,7 @@ export default function StudioApp() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-sans font-[450] text-foreground">
+    <div className="flex min-h-screen flex-col bg-background font-sans font-[450] text-foreground lg:h-screen lg:max-h-screen lg:min-h-0 lg:overflow-hidden">
       {/* Bold Top Studio Bar (single-row compact on mobile, full bar on sm+) */}
       <header className="sticky top-0 z-30 shrink-0 border-b border-zinc-800 bg-zinc-950/95 px-3 py-2 backdrop-blur-md sm:px-6 sm:py-3">
         <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:gap-4">
@@ -1011,14 +1011,14 @@ export default function StudioApp() {
       {/* Main Split-Screen Workspace: Unified Full-Page Scroll + Slidable Divider (Canvas >= 50%, Preview >= 30%) */}
       <main
         ref={splitRef}
-        className="flex flex-1 flex-col items-stretch lg:flex-row"
+        className="flex min-h-0 flex-1 flex-col items-stretch lg:flex-row lg:overflow-hidden"
       >
         {/* Left Pane: Builder Canvas */}
         <div
           id="studio-canvas"
           style={isDesktop ? { width: `${canvasPct}%` } : undefined}
           className={cn(
-            "min-w-0 flex-1 flex-col lg:flex lg:flex-none",
+            "min-w-0 min-h-0 flex-1 flex-col lg:flex lg:h-full lg:flex-none lg:overflow-hidden",
             mobilePane === "preview" ? "hidden" : "flex"
           )}
         >
@@ -1121,7 +1121,7 @@ export default function StudioApp() {
             )}
           </div>
 
-          <div className="flex-1 p-3 pb-16 sm:p-4 sm:pb-16">
+          <div className="min-h-0 flex-1 p-3 pb-16 sm:p-4 sm:pb-16 lg:overflow-y-auto">
             <motion.div
               key={workspaceTab === "pages" ? `pages-${mode}` : `widgets-${widgetMode}`}
               initial={reduceMotion ? false : { opacity: 0, y: 4 }}
@@ -1218,7 +1218,7 @@ export default function StudioApp() {
         >
           <div
             className={cn(
-              "sticky top-1/2 flex h-10 w-3.5 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-500 shadow-sm transition group-hover:border-emerald-500/70 group-hover:text-emerald-300",
+              "my-auto flex h-10 w-3.5 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-500 shadow-sm transition group-hover:border-emerald-500/70 group-hover:text-emerald-300",
               draggingSplit && "border-emerald-400 text-emerald-300"
             )}
           >
@@ -1231,7 +1231,7 @@ export default function StudioApp() {
           id="studio-preview"
           aria-label="Live gnoweb preview"
           style={isDesktop ? { width: `${100 - canvasPct}%` } : undefined}
-          className={cn("min-w-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:sticky lg:top-[57px] lg:block lg:h-[calc(100dvh-57px)] lg:flex-none lg:self-start lg:overflow-y-auto lg:border-t-0", mobilePane === "builder" ? "hidden" : "block")}
+          className={cn("min-w-0 min-h-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:block lg:h-full lg:flex-none lg:overflow-y-auto lg:border-t-0", mobilePane === "builder" ? "hidden" : "block")}
         >
           {workspaceTab === "pages" ? (
             <LivePreview
