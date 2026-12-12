@@ -739,7 +739,7 @@ export default function StudioApp() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-sans font-[450] text-foreground lg:h-dvh lg:overflow-hidden">
+    <div className="flex min-h-screen flex-col bg-background font-sans font-[450] text-foreground">
       {/* Bold Top Studio Bar (single-row compact on mobile, full bar on sm+) */}
       <header className="sticky top-0 z-30 shrink-0 border-b border-zinc-800 bg-zinc-950/95 px-3 py-2 backdrop-blur-md sm:px-6 sm:py-3">
         <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:gap-4">
@@ -984,14 +984,14 @@ export default function StudioApp() {
       {/* Main Split-Screen Workspace: Unified Full-Page Scroll + Slidable Divider (Canvas >= 50%, Preview >= 30%) */}
       <main
         ref={splitRef}
-        className="flex min-h-0 flex-1 flex-col items-stretch lg:flex-row lg:overflow-hidden"
+        className="flex flex-1 flex-col items-stretch lg:flex-row"
       >
         {/* Left Pane: Builder Canvas */}
         <div
           id="studio-canvas"
           style={isDesktop ? { width: `${canvasPct}%` } : undefined}
           className={cn(
-            "min-w-0 min-h-0 flex-1 flex-col lg:flex lg:h-full lg:flex-none lg:overflow-hidden",
+            "min-w-0 flex-1 flex-col lg:flex lg:flex-none",
             mobilePane === "preview" ? "hidden" : "flex"
           )}
         >
@@ -1094,7 +1094,7 @@ export default function StudioApp() {
             )}
           </div>
 
-          <div className="min-h-0 flex-1 p-3 pb-16 sm:p-4 sm:pb-16 lg:overflow-y-auto">
+          <div className="flex-1 p-3 pb-16 sm:p-4 sm:pb-16">
             <motion.div
               key={workspaceTab === "pages" ? `pages-${mode}` : `widgets-${widgetMode}`}
               initial={reduceMotion ? false : { opacity: 0, y: 4 }}
@@ -1204,7 +1204,7 @@ export default function StudioApp() {
           id="studio-preview"
           aria-label="Live gnoweb preview"
           style={isDesktop ? { width: `${100 - canvasPct}%` } : undefined}
-          className={cn("min-w-0 min-h-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:block lg:h-full lg:flex-none lg:overflow-y-auto lg:border-t-0", mobilePane === "builder" ? "hidden" : "block")}
+          className={cn("min-w-0 flex-1 scroll-mt-24 border-t border-zinc-800 lg:block lg:flex-none lg:border-t-0", mobilePane === "builder" ? "hidden" : "block")}
         >
           {workspaceTab === "pages" ? (
             <LivePreview

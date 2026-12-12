@@ -193,7 +193,7 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
   return (
     <div
       className={cn(
-        "flex h-full flex-col transition-colors",
+        "flex min-h-full flex-col transition-colors",
         dark ? "bg-[#0d0d0d] text-[#ececec]" : "bg-[#fafafa] text-[#171717]"
       )}
     >

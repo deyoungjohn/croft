@@ -44,6 +44,7 @@ import {
   WidgetElementCategory,
   WidgetElementKind,
   getElementMeta,
+  isSingletonWidgetElement,
   isWidgetElementNonEmpty,
   parseWidgetElement,
   serializeWidgetElement,
@@ -180,6 +181,27 @@ export function validateCustomWidgetDraft(draft: CustomWidgetDraft): Record<stri
   const hasNonEmptyItem = draft.items.some((i) => isWidgetElementNonEmpty(i.text));
   if (!hasNonEmptyItem) {
     errs.items = "Add at least one content element before publishing.";
+  } else {
+    const seenSingletons = new Set<WidgetElementKind>();
+    let dupSingletonLabel = "";
+    let hasEmptyRow = false;
+    for (const item of draft.items) {
+      const parsed = parseWidgetElement(item.text);
+      if (isSingletonWidgetElement(parsed.kind)) {
+        if (seenSingletons.has(parsed.kind)) {
+          dupSingletonLabel = getElementMeta(parsed.kind).label;
+        }
+        seenSingletons.add(parsed.kind);
+      }
+      if (!isWidgetElementNonEmpty(item.text)) {
+        hasEmptyRow = true;
+      }
+    }
+    if (dupSingletonLabel) {
+      errs.items = `Only one ${dupSingletonLabel} is allowed per widget — remove the duplicate.`;
+    } else if (hasEmptyRow) {
+      errs.items = "Fill in or remove empty elements before publishing.";
+    }
   }
   const compiled = compileCustomWidgetCfg(draft);
   const bytes = new TextEncoder().encode(compiled).length;
@@ -206,6 +228,13 @@ export default function WidgetStudioBuilder({
   const cfgBytes = new TextEncoder().encode(compiledCfg).length;
   const markTouched = (k: string) => setTouched((prev) => ({ ...prev, [k]: true }));
   const remainingSlots = Math.max(0, MAX_WIDGET_ELEMENTS - draft.items.length);
+  const lockedSingletons = new Set<WidgetElementKind>();
+  for (const it of draft.items) {
+    const kind = parseWidgetElement(it.text).kind;
+    if (isSingletonWidgetElement(kind)) {
+      lockedSingletons.add(kind);
+    }
+  }
 
   const hasContent = Boolean(
     draft.slug.trim() ||
@@ -237,6 +266,10 @@ export default function WidgetStudioBuilder({
 
   const toggleElementKind = (kind: WidgetElementKind) => {
     setModalError("");
+    if (isSingletonWidgetElement(kind) && lockedSingletons.has(kind)) {
+      setModalError(`${getElementMeta(kind).label} is already added (max 1 per widget).`);
+      return;
+    }
     setSelectedKinds((prev) => {
       if (prev.includes(kind)) {
         return prev.filter((k) => k !== kind);
@@ -253,6 +286,11 @@ export default function WidgetStudioBuilder({
     if (selectedKinds.length === 0) return;
     if (selectedKinds.length > remainingSlots) {
       setModalError(`Only ${remainingSlots} element slot${remainingSlots === 1 ? "" : "s"} remaining.`);
+      return;
+    }
+    const blocked = selectedKinds.find((k) => isSingletonWidgetElement(k) && lockedSingletons.has(k));
+    if (blocked) {
+      setModalError(`${getElementMeta(blocked).label} is already added (max 1 per widget).`);
       return;
     }
     const now = Date.now();
@@ -603,19 +641,27 @@ export default function WidgetStudioBuilder({
               {(items) => (
                 <>
                   <SortableListGroup className="space-y-2">
-                    {items.map((item) => {
+                    {items.map((item, idx) => {
                       const parsed = parseWidgetElement(item.text);
                       const meta = getElementMeta(parsed.kind);
                       const Icon = ELEMENT_ICONS[parsed.kind];
+                      const isRowEmpty = !isWidgetElementNonEmpty(item.text);
+                      const isDupSingleton =
+                        isSingletonWidgetElement(parsed.kind) &&
+                        items.findIndex((other) => parseWidgetElement(other.text).kind === parsed.kind) < idx;
+                      const showRowErr = isDupSingleton || (isRowEmpty && (showErrors || Boolean(touched[`item_${item.id}`])));
                       return (
                         <SortableListItem
                           key={item.id}
                           id={item.id}
-                          className="rounded-lg border border-zinc-800/70 bg-zinc-950/60 p-2 shadow-none"
+                          className={cn(
+                            "rounded-lg border bg-zinc-950/60 p-2 shadow-none",
+                            showRowErr ? "border-red-500/60" : "border-zinc-800/70"
+                          )}
                         >
                           <SortableListItemContent className="flex w-full items-start gap-2">
                             <SortableListHandle className="mt-1 shrink-0 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200" />
-                            <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="min-w-0 flex-1 space-y-1.5" onBlurCapture={() => markTouched(`item_${item.id}`)}>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
                                   <Icon className="h-3 w-3 text-emerald-400" />
@@ -788,6 +834,15 @@ export default function WidgetStudioBuilder({
                                   className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
                                 />
                               )}
+                              {isDupSingleton ? (
+                                <p role="alert" className="text-[11px] text-red-400">
+                                  Only one {meta.label} is allowed per widget — remove this duplicate.
+                                </p>
+                              ) : isRowEmpty && (showErrors || touched[`item_${item.id}`]) ? (
+                                <p role="alert" className="text-[11px] text-red-400">
+                                  Enter content for this {meta.shortLabel.toLowerCase()} or remove it.
+                                </p>
+                              ) : null}
                             </div>
 
                             <button
@@ -911,8 +966,9 @@ export default function WidgetStudioBuilder({
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {catItems.map((opt) => {
                     const Icon = ELEMENT_ICONS[opt.kind];
-                    const checked = selectedKinds.includes(opt.kind);
-                    const disabled = !checked && selectedKinds.length >= remainingSlots;
+                    const alreadyAdded = Boolean(opt.singleton && lockedSingletons.has(opt.kind));
+                    const checked = !alreadyAdded && selectedKinds.includes(opt.kind);
+                    const disabled = alreadyAdded || (!checked && selectedKinds.length >= remainingSlots);
                     return (
                       <button
                         key={opt.kind}
@@ -921,21 +977,28 @@ export default function WidgetStudioBuilder({
                         onClick={() => toggleElementKind(opt.kind)}
                         className={cn(
                           "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition",
-                          checked
-                            ? "border-emerald-500/80 bg-emerald-500/10 text-white"
-                            : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
-                          disabled && "cursor-not-allowed opacity-40"
+                          alreadyAdded
+                            ? "cursor-not-allowed border-zinc-800 bg-zinc-950/90 text-zinc-400 opacity-75"
+                            : checked
+                              ? "border-emerald-500/80 bg-emerald-500/10 text-white"
+                              : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
+                          !alreadyAdded && disabled && "cursor-not-allowed opacity-40"
                         )}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Icon className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                            <span className="text-xs font-semibold text-zinc-100">
+                            <Icon className={cn("h-3.5 w-3.5 shrink-0", alreadyAdded ? "text-zinc-500" : "text-emerald-400")} />
+                            <span className={cn("text-xs font-semibold", alreadyAdded ? "text-zinc-300" : "text-zinc-100")}>
                               {opt.label}
                             </span>
                             <code className="rounded bg-zinc-950/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
                               {opt.gnowebMarkdown}
                             </code>
+                            {alreadyAdded && (
+                              <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
+                                Already added
+                              </span>
+                            )}
                           </div>
                           <p className="mt-1 text-xs font-normal text-zinc-400">
                             {opt.desc}
