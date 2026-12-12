@@ -80,6 +80,10 @@ export default function WidgetPromptBuilder({
         title: w.title || "",
         description: w.description || "",
         layout: w.layout || "card",
+        calloutTone:
+          w.calloutTone === "alert" || w.calloutTone === "warning" || w.calloutTone === "info"
+            ? w.calloutTone
+            : "info",
         headline: w.headline || w.title || "",
         subtitle: w.subtitle || "",
         items: (Array.isArray(w.items) ? w.items : []).map((t: string, i: number) => ({
@@ -221,7 +225,7 @@ export default function WidgetPromptBuilder({
           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
         >
           <Send className="h-3.5 w-3.5" />
-          {loading ? "Generating…" : messages.length > 0 ? "Send Follow-up" : "Generate Widget"}
+          {loading ? "Generating…" : messages.some((m) => m.role === "assistant") ? "Send Follow-up" : "Generate Widget"}
         </button>
         <button
           type="button"

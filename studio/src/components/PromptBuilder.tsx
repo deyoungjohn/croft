@@ -429,6 +429,7 @@ export default function PromptBuilder({
   };
 
   const hasConversation = session.messages.length > 0;
+  const hasAssistantReply = session.messages.some((m) => m.role === "assistant");
 
   return (
     <div className="space-y-5 pb-12">
@@ -637,12 +638,12 @@ export default function PromptBuilder({
             label={
               hasPendingApproval
                 ? "Waiting for confirmation above (or type a different instruction)"
-                : hasConversation
+                : hasAssistantReply
                 ? "Ask a follow-up or request edits"
                 : "Describe your page"
             }
             hint={
-              hasConversation
+              hasAssistantReply
                 ? "e.g. Change capacity to 120 seats, add a Poll widget, and switch to Moss theme..."
                 : "e.g. Create a Berlin Meetup page for Gno builders with RSVP, schedule, FAQ, and links..."
             }
@@ -702,14 +703,14 @@ export default function PromptBuilder({
           >
             {session.loading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : hasConversation ? (
+            ) : hasAssistantReply ? (
               <Send className="h-3.5 w-3.5" />
             ) : (
               <Wand2 className="h-3.5 w-3.5" />
             )}
             {session.loading
               ? "Running agent…"
-              : hasConversation
+              : hasAssistantReply
               ? "Send Follow-up"
               : "Generate Croftfile & Preview"}
           </button>

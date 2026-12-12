@@ -823,13 +823,23 @@ async function callOpenRouterOnce(
       "HTTP-Referer": process.env.NEXT_PUBLIC_SITE_URL || "https://croft.incepture.dev",
       "X-Title": "Croft Studio",
     },
-    body: JSON.stringify({
-      model,
-      messages,
-      temperature: 0.35,
-      max_tokens: 2800,
-      reasoning: { exclude: true },
-    }),
+    body: JSON.stringify(
+      isFreeOpenRouterModel(model)
+        ? {
+            model,
+            messages,
+            temperature: 0.35,
+            max_tokens: 2800,
+            reasoning: { exclude: true },
+          }
+        : {
+            model,
+            messages,
+            temperature: 0.35,
+            max_tokens: 2800,
+            response_format: { type: "json_object" },
+          }
+    ),
     cache: "no-store",
     signal: AbortSignal.timeout(timeoutMs),
   });
