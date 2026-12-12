@@ -33,8 +33,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="bg-background font-sans font-[450] text-foreground antialiased selection:bg-emerald-500/40 selection:text-white">
+    <html lang="en" className="dark lg:h-screen lg:overflow-hidden">
+      <body className="bg-background font-sans font-[450] text-foreground antialiased selection:bg-emerald-500/40 selection:text-white lg:h-screen lg:overflow-hidden">
         {children}
       </body>
     </html>

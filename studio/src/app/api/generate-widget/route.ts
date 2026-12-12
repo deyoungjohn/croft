@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { CustomWidgetLayout } from "@/lib/types";
-import { computePerModelTimeoutMs, remainingModelTimeoutMs } from "@/lib/aiTimeout";
+import {
+  attemptTimeoutMs,
+  buildOpenRouterModelChain,
+  computePerModelTimeoutMs,
+  isFreeOpenRouterModel,
+  OPENROUTER_DEFAULT_MODEL,
+} from "@/lib/aiTimeout";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free";
-const FALLBACK_MODELS = [
-  "google/gemma-4-31b-it:free",
-  "nvidia/nemotron-3.5-lightning:free",
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
-  "openrouter/free",
-];
+const DEFAULT_MODEL = OPENROUTER_DEFAULT_MODEL;
 
 const RATE_LIMIT_MIN = 10;
 const RATE_LIMIT_DAY = 50;
@@ -163,13 +163,20 @@ export async function POST(req: NextRequest) {
   const startedAt = Date.now();
   const perModelTimeoutMs = computePerModelTimeoutMs(prompt, Boolean(body.currentWidget));
   const primaryModel = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
-  const models = [primaryModel, ...FALLBACK_MODELS.filter((m) => m !== primaryModel)].slice(0, 3);
+  const models = buildOpenRouterModelChain(primaryModel, process.env.OPENROUTER_FALLBACK_MODEL);
 
   try {
     let parsed: Record<string, unknown> | null = null;
-    for (const model of models) {
-      const timeoutMs = remainingModelTimeoutMs(perModelTimeoutMs, startedAt);
-      if (timeoutMs <= 0) break;
+    for (let idx = 0; idx < models.length; idx++) {
+      const model = models[idx];
+      const hasPaidFallbackQueued =
+        isFreeOpenRouterModel(model) &&
+        models.slice(idx + 1).some((m) => !isFreeOpenRouterModel(m));
+      const timeoutMs = attemptTimeoutMs(perModelTimeoutMs, startedAt, hasPaidFallbackQueued);
+      if (timeoutMs <= 0) {
+        if (hasPaidFallbackQueued) continue;
+        break;
+      }
       let res: Response;
       try {
         res = await fetch(OPENROUTER_URL, {
