@@ -253,7 +253,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("_No active poll yet._ ")
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(createURL)
-		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "📊") + `Create poll" variant="outline" />`)
+		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "📊") + `Create poll" variant="` + croftkit.AccentButtonVariant(ctx.ButtonStyle, ctx.Accent) + `" />`)
 		sb.WriteByte('\n')
 		return sb.String()
 	}
@@ -305,7 +305,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString(voteURL)
 			sb.WriteString(`" label="`)
 			sb.WriteString(label)
-			sb.WriteString(`" variant="outline" />`)
+			sb.WriteString(`" variant="` + croftkit.AccentButtonVariant(ctx.ButtonStyle, ctx.Accent) + `" />`)
 		}
 		sb.WriteByte('\n')
 	}

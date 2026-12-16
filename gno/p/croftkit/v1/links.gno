@@ -46,9 +46,7 @@ func (LinksWidget) Render(ctx RenderCtx) string {
 		b.WriteString(SanitizeInline(item.Label))
 		b.WriteString("](")
 		b.WriteString(item.URL)
-		b.WriteString(") _(")
-		b.WriteString(item.Domain)
-		b.WriteString(")_\n")
+		b.WriteString(")\n")
 	}
 	return b.String()
 }

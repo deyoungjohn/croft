@@ -163,12 +163,8 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 	page.Tags = spec.Tags
 	page.Theme = spec.Theme
 	page.Icon = spec.Icon
-	if spec.Avatar != "" {
-		page.AvatarURL = spec.Avatar
-	}
-	if spec.Cover != "" {
-		page.CoverURL = spec.Cover
-	}
+	page.AvatarURL = spec.Avatar
+	page.CoverURL = spec.Cover
 	page.ButtonStyle = spec.ButtonStyle
 	page.Accent = spec.Accent
 	page.LinkColor = spec.LinkColor

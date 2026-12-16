@@ -170,12 +170,7 @@ export default function LivePreview({
               <ul className="list-disc space-y-1 pl-5 text-sm font-[450]">
                 {items.map((it, i) => (
                   <li key={i}>
-                    <span className="font-semibold" style={{ color: linkHex }}>{it.l || "Link"}</span>{" "}
-                    {it.u && (
-                      <span className={`text-xs font-normal italic ${muted}`}>
-                        ({it.u.replace(/^https?:\/\//, "").split("/")[0]})
-                      </span>
-                    )}
+                    <span className="font-semibold" style={{ color: linkHex }}>{it.l || "Link"}</span>
                   </li>
                 ))}
               </ul>

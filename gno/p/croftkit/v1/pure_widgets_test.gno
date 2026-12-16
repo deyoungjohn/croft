@@ -70,7 +70,7 @@ func TestPureWidgetsHappyPathAndSecurity(t *testing.T) {
 		t.Errorf("showcase should reject javascript: URL")
 	}
 	sOut := sw.Render(ctx("Croft=/r/nym-croft001/croft/v1 | live | Host realm"))
-	if !strings.Contains(sOut, "gno.land/r/nym-croft001/croft/v1") || !strings.Contains(sOut, "`live`") {
+	if !strings.Contains(sOut, "[View work →](/r/nym-croft001/croft/v1)") || strings.Contains(sOut, "_(") || !strings.Contains(sOut, "`live`") {
 		t.Errorf("showcase render unexpected:\n%s", sOut)
 	}
 

@@ -241,9 +241,7 @@ func writeShowcaseCard(b *strings.Builder, it showcaseItem) {
 	}
 	b.WriteString("[View work →](")
 	b.WriteString(it.URL)
-	b.WriteString(") _(")
-	b.WriteString(it.Target)
-	b.WriteString(")_\n\n</gno-frame>\n")
+	b.WriteString(")\n\n</gno-frame>\n")
 }
 
 func parseShowcaseCfg(cfg string) ([]showcaseItem, error) {
