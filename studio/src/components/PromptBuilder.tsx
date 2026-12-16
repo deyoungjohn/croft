@@ -118,7 +118,7 @@ const LIVE_STEPS: AgentActivityItem[] = [
     id: "live-validate",
     type: "trace",
     kind: "run",
-    label: "Validate croftkit/v0 rules",
+    label: "Validate croftkit/v1 rules",
     detail: "Checking schema, URLs & 4096 B budget…",
   },
 ];

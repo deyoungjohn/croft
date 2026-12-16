@@ -3,15 +3,15 @@
 package home
 
 import (
-	"gno.land/p/nym-croft001/croftkit/v0"
-	"gno.land/r/nym-croft001/feed/v0"
-	"gno.land/r/nym-croft001/guestbook/v0"
-	"gno.land/r/nym-croft001/tipjar/v0"
+	"gno.land/p/nym-croft001/croftkit/v1"
+	"gno.land/r/nym-croft001/feed/v1"
+	"gno.land/r/nym-croft001/guestbook/v1"
+	"gno.land/r/nym-croft001/tipjar/v1"
 )
 
 const (
 	ownerAddr = address("{{.OwnerAddress}}")
-	pagePath  = "gno.land/r/{{.Namespace}}/home/v0"
+	pagePath  = "gno.land/r/{{.Namespace}}/home/v1"
 )
 
 func Render(_ string) string {

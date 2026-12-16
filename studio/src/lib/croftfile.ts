@@ -471,7 +471,7 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
 }
 
 /**
- * Validates a StudioPage + compiled Croftfile against croftkit/v0 on-chain limits.
+ * Validates a StudioPage + compiled Croftfile against croftkit/v1 on-chain limits.
  */
 export function validateStudioPage(page: StudioPage, rawTags?: string): string[] {
   const fe = validateStudioFields(page, rawTags);
@@ -748,7 +748,7 @@ export interface RawCroftfileValidation {
 }
 
 /**
- * Strictly validates a raw pasted/edited Croftfile string against on-chain croftkit/v0 rules.
+ * Strictly validates a raw pasted/edited Croftfile string against on-chain croftkit/v1 rules.
  */
 export function validateRawCroftfile(src: string, fallbackSlug = "my-page"): RawCroftfileValidation {
   const normalized = src.replace(/\r\n/g, "\n");

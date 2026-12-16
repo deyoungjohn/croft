@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Batch deployment script for Croft /v0 packages on Gno.land Onyx testnet (onyx-1).
+# Batch deployment script for Croft /v1 packages on Gno.land Onyx testnet (onyx-1).
 #
 # SAFETY: Deployed Gno packages are immutable. This script requires --confirm-onyx
 # to broadcast real transactions (otherwise it prints the exact plan and exits).

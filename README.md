@@ -19,14 +19,14 @@ Croft lets anyone publish a personal homepage that lives completely on-chain:
 ```text
 croft/
   gno/
-    p/croftkit/v0/          # Pure library: Widget interface, Croftfile parser/validator, sanitize, themes, links, bio
-    r/croft/v0/             # Host realm: pages, registry, router, builder UI, metrics
-    r/guestbook/v0/         # Stateful widget: Retract / Hide / Purge guestbook
-    r/tipjar/v0/            # Stateful widget: non-custodial tip jar
-    r/feed/v0/              # Stateful widget: "now" posts feed
-    r/home/v0/              # Mode B graduated standalone homepage example
-    thirdparty/dice/v0/     # Third-party widget example (separate namespace)
-    thirdparty/evil/v0/     # Test-only hostile widget fixture (never deployed)
+    p/croftkit/v1/          # Pure library: Widget interface, Croftfile parser/validator, sanitize, themes, links, bio
+    r/croft/v1/             # Host realm: pages, registry, router, builder UI, metrics
+    r/guestbook/v1/         # Stateful widget: Retract / Hide / Purge guestbook
+    r/tipjar/v1/            # Stateful widget: non-custodial tip jar
+    r/feed/v1/              # Stateful widget: "now" posts feed
+    r/home/v1/              # Mode B graduated standalone homepage example
+    thirdparty/dice/v1/     # Third-party widget example (separate namespace)
+    thirdparty/evil/v1/     # Test-only hostile widget fixture (never deployed)
   agent/
     SKILL.md                # Croft skill for gnomcp-enabled agents
     examples/               # Sample .croft files

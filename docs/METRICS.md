@@ -6,14 +6,14 @@ Croft renders live, verifiable on-chain adoption metrics on its landing page (`"
 
 | Metric | Source | Notes |
 |---|---|---|
-| **Visible pages (external)** | `r/nym-croft001/croft/v0` | Excludes hidden pages and all `admins` / `teamWallets` addresses |
-| **Visible pages (total)** | `r/nym-croft001/croft/v0` | All non-hidden pages including team demo pages |
-| **Unique external page actors** | `r/nym-croft001/croft/v0` | Unique non-team addresses that executed any host write (`Claim`, `ApplyCroftfile`, edits) |
-| **Guestbook signatures (non-owner)** | `r/nym-croft001/guestbook/v0` | `Sign` rejects owner self-signing on-chain; tracks total signs + unique signers |
-| **Tips forwarded (non-owner)** | `r/nym-croft001/tipjar/v0` | `Tip` rejects owner self-tipping on-chain; tracks total tips, unique tippers, and GNOT volume |
-| **Feed updates published** | `r/nym-croft001/feed/v0` | Owner status updates (counted separately from visitor interactions) |
-| **Third-party widget kinds** | `r/nym-croft001/croft/v0` | Count and list of external realms registered via `RegisterKind` |
-| **Calls by function** | `r/nym-croft001/croft/v0` | Per-function write invocation counts |
+| **Visible pages (external)** | `r/nym-croft001/croft/v1` | Excludes hidden pages and all `admins` / `teamWallets` addresses |
+| **Visible pages (total)** | `r/nym-croft001/croft/v1` | All non-hidden pages including team demo pages |
+| **Unique external page actors** | `r/nym-croft001/croft/v1` | Unique non-team addresses that executed any host write (`Claim`, `ApplyCroftfile`, edits) |
+| **Guestbook signatures (non-owner)** | `r/nym-croft001/guestbook/v1` | `Sign` rejects owner self-signing on-chain; tracks total signs + unique signers |
+| **Tips forwarded (non-owner)** | `r/nym-croft001/tipjar/v1` | `Tip` rejects owner self-tipping on-chain; tracks total tips, unique tippers, and GNOT volume |
+| **Feed updates published** | `r/nym-croft001/feed/v1` | Owner status updates (counted separately from visitor interactions) |
+| **Third-party widget kinds** | `r/nym-croft001/croft/v1` | Count and list of external realms registered via `RegisterKind` |
+| **Calls by function** | `r/nym-croft001/croft/v1` | Per-function write invocation counts |
 
 ## Team Wallet Exclusion Policy
 

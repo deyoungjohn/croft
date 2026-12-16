@@ -485,7 +485,7 @@ function sanitizeQuestions(raw: unknown): SerializedApprovalQuestion[] {
 }
 
 /**
- * Checks both croftkit/v0 schema validation AND agent completeness rules so the LLM
+ * Checks both croftkit/v1 schema validation AND agent completeness rules so the LLM
  * can NEVER ship a 0-widget blank page or silently drop explicitly requested widgets/goals.
  */
 function extractAllowedDomains(text: string): Set<string> {
@@ -1242,8 +1242,8 @@ export async function POST(req: NextRequest) {
       detail:
         checked.errors.length === 0
           ? initialErrCount > 0
-            ? `Auto-repaired ${initialErrCount} issue${initialErrCount === 1 ? "" : "s"} · Passed croftkit/v0`
-            : "Passed croftkit/v0 schema & completeness checks"
+            ? `Auto-repaired ${initialErrCount} issue${initialErrCount === 1 ? "" : "s"} · Passed croftkit/v1`
+            : "Passed croftkit/v1 schema & completeness checks"
           : `${checked.errors.length} validation warning${checked.errors.length === 1 ? "" : "s"} remaining`,
     });
 

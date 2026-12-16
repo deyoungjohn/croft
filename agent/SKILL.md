@@ -9,14 +9,14 @@ Use this skill when a user wants to create, update, inspect, manage, or graduate
 
 ## Target Realms & Networks
 
-- **Host realm:** `gno.land/r/nym-croft001/croft/v0`
-- **Pure library:** `gno.land/p/nym-croft001/croftkit/v0`
+- **Host realm:** `gno.land/r/nym-croft001/croft/v1`
+- **Pure library:** `gno.land/p/nym-croft001/croftkit/v1`
 - **Core stateful widget realms:**
-  - `gno.land/r/nym-croft001/guestbook/v0` (Retract/Hide/Purge visitor wall)
-  - `gno.land/r/nym-croft001/tipjar/v0` (non-custodial GNOT tips & on-chain escrowed Funding Goal campaigns)
-  - `gno.land/r/nym-croft001/feed/v0` (rolling 50-post status / community member updates with likes & replies)
-  - `gno.land/r/nym-croft001/poll/v0` (1-address-1-vote signaling polls with bar charts; created in 1 tx via Croftfile)
-  - `gno.land/r/nym-croft001/rsvp/v0` (event RSVP with capacity cap, deposit-fair Cancel & check-ins)
+  - `gno.land/r/nym-croft001/guestbook/v1` (Retract/Hide/Purge visitor wall)
+  - `gno.land/r/nym-croft001/tipjar/v1` (non-custodial GNOT tips & on-chain escrowed Funding Goal campaigns)
+  - `gno.land/r/nym-croft001/feed/v1` (rolling 50-post status / community member updates with likes & replies)
+  - `gno.land/r/nym-croft001/poll/v1` (1-address-1-vote signaling polls with bar charts; created in 1 tx via Croftfile)
+  - `gno.land/r/nym-croft001/rsvp/v1` (event RSVP with capacity cap, deposit-fair Cancel & check-ins)
 - **Croft Studio (Visual & AI Preview):** `https://croft.incepture.dev`
 - **Network endpoints (adapt to active `gnomcp` profile):**
   - `profile="local"` (`dev`): RPC `http://127.0.0.1:26657` · gnoweb `http://127.0.0.1:8888`
@@ -40,13 +40,13 @@ Call `gno_status` with the requested profile (`profile="testnet"` for `onyx-1`, 
 
 ### Step 2 — Read the Live Widget Catalog (Source of Truth)
 Call `gno_eval` (free, read-only):
-- `path`: `"gno.land/r/nym-croft001/croft/v0"`
+- `path`: `"gno.land/r/nym-croft001/croft/v1"`
 - `expr`: `"Catalog()"`
 
 Treat `Catalog()` as the authoritative source for registered widget kinds and one-line syntax hints (including any third-party `verified` or `community` widgets).
 
 #### Complete Core Widget Reference (17 Built-In Kinds)
-- **Pure widgets (`croftkit/v0`):**
+- **Pure widgets (`croftkit/v1`):**
   - `hero`: `Headline :: Subtitle :: CTA Label=https://url :: Status Badge :: img=https://url` (CTA, status, and `img=` are optional)
   - `bio`: Plain-text intro / bio paragraph (≤ 512 bytes)
   - `links`: `Label=https://url ; Label2=https://url` (up to 8 links; also accepts safe `/r/...` paths)
@@ -72,7 +72,7 @@ Treat `Catalog()` as the authoritative source for registered widget kinds and on
 When the user gives a short or vague prompt (e.g. *"Make me an event page for a Lagos Gno meetup"*), do **not** stall with unnecessary questions or invent fake URLs—apply these sensible defaults:
 - **Page type:** Infer from intent (`community` | `event` | `project` | `campaign` | `portfolio`; legacy `personal` maps to `portfolio`).
 - **Slug:** Slugify the title to lowercase `3–40` chars using `[a-z0-9_-]` (no leading/trailing `-`, no consecutive `--`, not a reserved route: `start`, `build`, `catalog`, `metrics`, `edit`, `source`, `dir`). For `portfolio` pages, passing an empty slug `""` defaults to the creator's username or short address.
-- **Check slug availability before publishing** (free `gno_eval` on `gno.land/r/nym-croft001/croft/v0`):
+- **Check slug availability before publishing** (free `gno_eval` on `gno.land/r/nym-croft001/croft/v1`):
   - `OwnerOf("<slug>")` → returns `""` if unclaimed, or `"g1..."` if already owned.
   - If owned by someone else, check `IsEditor("<slug>", "<caller_addr>")`; if `false`, pick a different slug (e.g. append `-hub`, `-2026`, or ask the user) **before** sending a transaction.
 - **Visual defaults:** `theme: moss` for `community`, `ember` for other types; `accent: blue` (optional: `green | blue | amber | coral | purple | neutral`); `link-color` defaults to `accent`; `icon` defaults to page-type emoji (optional bare single emoji).
@@ -111,7 +111,7 @@ widget: guestbook | max=240
 ```
 
 ### Step 5 — Validate On-Chain for Free
-Call `gno_eval` on `gno.land/r/nym-croft001/croft/v0`:
+Call `gno_eval` on `gno.land/r/nym-croft001/croft/v1`:
 - **Tip (avoid Gno string-escape errors):** Pass the Croftfile as a **Go/Gno raw backtick string** so quotes (`"`) and backslashes (`\`) inside `code`, `faq`, or `bio` never cause a Gno parse error:
   ```go
   Validate(`title: Lagos Gno Builders Meetup
@@ -124,7 +124,7 @@ Call `gno_eval` on `gno.land/r/nym-croft001/croft/v0`:
 - Otherwise, fix the reported line-numbered errors and re-validate (**at most 3 attempts**; if still failing, show the exact errors to the user).
 
 ### Step 6 — Write to the Chain (`PublishCroftfile`)
-**Preferred entrypoint:** `PublishCroftfile(slug, src)` on `gno.land/r/nym-croft001/croft/v0`.
+**Preferred entrypoint:** `PublishCroftfile(slug, src)` on `gno.land/r/nym-croft001/croft/v1`.
 - **Flat top-level URL:** Publishes to `v0:<slug>` (e.g. `v0:lagos-meetup`).
 - **Idempotent create-or-update:** If `<slug>` is unclaimed, `PublishCroftfile` creates the page (up to 10 pages per owner) and applies `src` in **1 transaction** (also syncing `poll` and enabling community `feed`). If you already own `<slug>` (or are listed as an editor), calling `PublishCroftfile` again **updates the page in place**. If another address owns `<slug>`, it aborts.
 - **1-Portfolio-Per-Wallet Rule:** Each wallet can own at most **1 `portfolio` page** (and up to 10 pages total across communities, events, projects, and campaigns). Before creating a `portfolio`, check `PortfolioOf("<caller_addr>")` via `gno_eval`—if it returns an existing slug, update that slug in place via `PublishCroftfile` instead of creating a second portfolio.
@@ -133,17 +133,17 @@ Choose the `gnomcp` write identity that matches the user's setup:
 
 1. **Direct Agent Identity (`identity="agent"`, default — fastest, zero wallet pop-up):**
    - On `profile="local"`: signs automatically with the built-in `test1` key—call `gno_call` directly!
-   - On `profile="testnet"` (`onyx-1`): ensure an agent key exists (`gno_key_list` / `gno_key_generate`) and is funded (`gno_faucet_fund`), then call `gno_call` directly (`pkg_path="gno.land/r/nym-croft001/croft/v0"`, `func="PublishCroftfile"`, `args=[slug, croftfile]`).
+   - On `profile="testnet"` (`onyx-1`): ensure an agent key exists (`gno_key_list` / `gno_key_generate`) and is funded (`gno_faucet_fund`), then call `gno_call` directly (`pkg_path="gno.land/r/nym-croft001/croft/v1"`, `func="PublishCroftfile"`, `args=[slug, croftfile]`).
 
 2. **User-Owned Scoped Session (`identity="session"` — use only when the user wants ownership under their own `master-address`):**
-   - Call `gno_session_propose` with `allow_paths: ["gno.land/r/nym-croft001/croft/v0"]` (plus `rsvp/v0` if calling `rsvp.Configure`), low `spend_limit` (e.g. `"5000000ugnot"`), and short `expires_in` (e.g. `"30m"`).
+   - Call `gno_session_propose` with `allow_paths: ["gno.land/r/nym-croft001/croft/v1"]` (plus `rsvp/v1` if calling `rsvp.Configure`), low `spend_limit` (e.g. `"5000000ugnot"`), and short `expires_in` (e.g. `"30m"`).
    - Hand the user the paste-ready `gnokey maketx session create ...` command, verify with `gno_auth_status`, then call `gno_call` with `identity="session"`.
 
 3. **Fallback / No-Write Path (always available):**
    Print the ready-to-sign `gnokey` command (matching the active network's `-chainid` and `-remote`) or tell the user they can paste the Croftfile into **Croft Studio** (`https://croft.incepture.dev` → **AI Prompt / gnomcp → Paste agent Croftfile**) to preview and sign in 1 Adena click:
    ```bash
    gnokey maketx call \
-     -pkgpath "gno.land/r/nym-croft001/croft/v0" \
+     -pkgpath "gno.land/r/nym-croft001/croft/v1" \
      -func "PublishCroftfile" \
      -args "<slug>" \
      -args '<croftfile>' \
@@ -154,9 +154,9 @@ Choose the `gnomcp` write identity that matches the user's setup:
 
 ### Step 7 — Share Live Page URLs (Matched to Active Profile)
 Set `<GNOWEB_BASE>` to `http://127.0.0.1:8888` for `profile="local"` or `https://onyx.testnets.gno.land` for `profile="testnet"`, and share:
-- **Live page:** `<GNOWEB_BASE>/r/nym-croft001/croft/v0:<slug>`
-- **Croftfile source & Fork:** `<GNOWEB_BASE>/r/nym-croft001/croft/v0:source:<slug>`
-- **Directory listing:** `<GNOWEB_BASE>/r/nym-croft001/croft/v0:dir`
+- **Live page:** `<GNOWEB_BASE>/r/nym-croft001/croft/v1:<slug>`
+- **Croftfile source & Fork:** `<GNOWEB_BASE>/r/nym-croft001/croft/v1:source:<slug>`
+- **Directory listing:** `<GNOWEB_BASE>/r/nym-croft001/croft/v1:dir`
 - **Visual Studio:** `https://croft.incepture.dev`
 
 Offer to **configure RSVP capacity** (`rsvp.Configure`), **add co-editors** (`AddEditor`), or **graduate to Mode B** (standalone realm from `agent/templates/home.gno.tmpl`).

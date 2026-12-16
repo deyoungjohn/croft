@@ -112,7 +112,7 @@ call_tx alice -pkgpath "gno.land/r/nym-croft001/rsvp/v1" -func "Configure" -args
 call_tx bob   -pkgpath "gno.land/r/nym-croft001/rsvp/v1" -func "Join" -args "$ALICE" -args "$ALICE_H" -args "Count me in"
 call_tx alice -pkgpath "gno.land/r/nym-croft001/rsvp/v1" -func "CheckIn" -args "$ALICE_H" -args "$BOB"
 
-echo "=== 5. Asserting rendered routes, Mode B home/v0, and third-party dice ==="
+echo "=== 5. Asserting rendered routes, Mode B home/v1, and third-party dice ==="
 PAGE_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:$ALICE_H")
 echo "$PAGE_OUT" | grep -q "Alice — Go dev, Lagos"
 echo "$PAGE_OUT" | grep -q "Shipping Croft e2e"

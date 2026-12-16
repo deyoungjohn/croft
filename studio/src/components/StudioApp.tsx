@@ -1322,7 +1322,7 @@ export default function StudioApp() {
                 </h2>
                 <p className="text-xs font-normal text-zinc-400">
                   Paste or edit a Croftfile directly — validated against on-chain{" "}
-                  <code className="font-semibold text-zinc-200">croftkit/v0</code> rules before applying.
+                  <code className="font-semibold text-zinc-200">croftkit/v1</code> rules before applying.
                 </p>
               </div>
               <button
