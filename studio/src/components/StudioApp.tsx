@@ -961,12 +961,6 @@ export default function StudioApp() {
                 id: "widgets",
                 label: "Widget Studio",
                 icon: <Puzzle className="h-4 w-4" />,
-                badge:
-                  communityWidgets.length > 0 ? (
-                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                      {communityWidgets.length}
-                    </span>
-                  ) : undefined,
               },
             ]}
           />
