@@ -28,8 +28,9 @@ type Spec struct {
 	ButtonStyle string // filled | outline
 	Accent      string // green | blue | amber | coral | purple | neutral
 	LinkColor   string // optional link color (defaults to Accent)
-	CardStyle   string // cards | compact
-	Slots       []Slot
+	CardStyle    string // cards | compact
+	WidgetEmojis string // off | on
+	Slots        []Slot
 }
 
 // Slot represents one widget instance on a page.
@@ -68,6 +69,7 @@ func Parse(src string) (Spec, error) {
 	seenAccent := false
 	seenLinkColor := false
 	seenCards := false
+	seenEmojis := false
 
 	lines := strings.Split(normalized, "\n")
 	for idx, rawLine := range lines {
@@ -209,6 +211,17 @@ func Parse(src string) (Spec, error) {
 			}
 			spec.CardStyle = cs
 
+		case "emojis":
+			if seenEmojis {
+				return Spec{}, lineErr(lineNum, "duplicate 'emojis' key")
+			}
+			seenEmojis = true
+			em := strings.ToLower(val)
+			if !IsValidWidgetEmojis(em) {
+				return Spec{}, lineErr(lineNum, "unknown emojis setting '"+val+"' (allowed: off, on)")
+			}
+			spec.WidgetEmojis = em
+
 		case "widget":
 			if len(spec.Slots) >= MaxSlots {
 				return Spec{}, lineErr(lineNum, "too many widgets (max "+strconv.Itoa(MaxSlots)+")")
@@ -220,7 +233,7 @@ func Parse(src string) (Spec, error) {
 			spec.Slots = append(spec.Slots, slot)
 
 		default:
-			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, icon, avatar, cover, buttons, accent, link-color, cards, widget)")
+			return Spec{}, lineErr(lineNum, "unknown key '"+key+"' (allowed: title, type, tags, theme, icon, avatar, cover, buttons, accent, link-color, cards, emojis, widget)")
 		}
 	}
 
@@ -241,6 +254,9 @@ func Parse(src string) (Spec, error) {
 	}
 	if spec.CardStyle == "" {
 		spec.CardStyle = DefaultCardStyle
+	}
+	if spec.WidgetEmojis == "" {
+		spec.WidgetEmojis = DefaultWidgetEmojis
 	}
 	return spec, nil
 }
@@ -308,6 +324,11 @@ func Format(s Spec) string {
 	if s.CardStyle != "" && s.CardStyle != DefaultCardStyle {
 		b.WriteString("cards: ")
 		b.WriteString(s.CardStyle)
+		b.WriteByte('\n')
+	}
+	if s.WidgetEmojis != "" && s.WidgetEmojis != DefaultWidgetEmojis {
+		b.WriteString("emojis: ")
+		b.WriteString(s.WidgetEmojis)
 		b.WriteByte('\n')
 	}
 	for _, slot := range s.Slots {

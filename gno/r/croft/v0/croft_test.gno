@@ -362,7 +362,7 @@ func TestE2PageTypesTagsTemplatesAndPureWidgets(cur realm, t *testing.T) {
 	ApplyCroftfile(cross(cur), croftkit.StarterTemplate(croftkit.PageTypeProject))
 	h := PageOf(alice.String())
 	out := Render(h)
-	for _, want := range []string{"🚀 Project", "`#systems`", "<gno-frame>", "### Selected Works", "### Roadmap", "✅", "🚧"} {
+	for _, want := range []string{"🚀 Project", "`#systems`", "<gno-frame>", "### Selected Works", "### Roadmap", "**done:**", "**active:**"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("project page render missing %q:\n%s", want, out)
 		}

@@ -67,7 +67,7 @@ func TestRSVPCapacityCancelAndCheckInT15(cur realm, t *testing.T) {
 
 	// Render shows 2/2 seats, check-in badge, and neutralized note.
 	out := Widget().Render(croftkit.RenderCtx{Owner: owner, PageID: "meetup"})
-	if !strings.Contains(out, "2 / 2 seats") || !strings.Contains(out, "✅") || strings.Contains(out, "/r/x$help") {
+	if !strings.Contains(out, "2 / 2 seats") || !strings.Contains(out, "(checked in)") || strings.Contains(out, "/r/x$help") {
 		t.Fatalf("rsvp render unexpected:\n%s", out)
 	}
 

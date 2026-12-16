@@ -22,7 +22,7 @@ func TestQAFixesOwnerGuardsGoalCapDonateAndButtons(cur realm, t *testing.T) {
 	campHandle := QuickCreatePage(cross(cur), "campaign", "qa-camp", "QA Campaign", "woman-5", "")
 	campOut := Render(campHandle)
 	// Fund Privately must stack below Custom Amount (separated by blank line) and have uniform padded labels.
-	if !strings.Contains(campOut, "⚡ Custom Amount") || !strings.Contains(campOut, "🕵️ Fund Privately") {
+	if !strings.Contains(campOut, "Custom Amount") || !strings.Contains(campOut, "Fund Privately") {
 		t.Fatalf("expected stacked Custom Amount and Fund Privately buttons:\n%s", campOut)
 	}
 	if strings.Contains(campOut, `variant="outline" /> <gno-button`) {
@@ -167,7 +167,7 @@ func TestQARound3InlineIconsDonateWidgetBlankPageAndEditSlot(cur realm, t *testi
 		"### Donate",
 		`label="1 GNOT"`,
 		`label="5 GNOT"`,
-		`label="🕵️ Donate privately"`,
+		`label="Donate privately"`,
 		"**Top donors:**",
 		"**Recent donations:**",
 		"**Young** donated **1 GNOT**",

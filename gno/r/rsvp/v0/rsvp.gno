@@ -357,7 +357,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("_Event not configured yet._ ")
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(cfgURL)
-		sb.WriteString(`" label="🎟️ Configure RSVP" variant="outline" />`)
+		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "🎟️") + `Configure RSVP" variant="outline" />`)
 		sb.WriteByte('\n')
 		return sb.String()
 	}
@@ -401,12 +401,12 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			URL()
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(joinURL)
-		sb.WriteString(`" label="🎟️ RSVP" variant="`)
+		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "🎟️") + `RSVP" variant="`)
 		sb.WriteString(btnVariant)
 		sb.WriteString(`" /> `)
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(privURL)
-		sb.WriteString(`" label="🕵️ Private RSVP" variant="outline" /> `)
+		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "🕵️") + `Private RSVP" variant="outline" /> `)
 	}
 	cancelURL := txlink.Realm(realmPath).NewLink("Cancel").
 		AddArgs("owner", ctx.Owner.String(), "pageID", pid).
@@ -449,7 +449,11 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString("- ")
 			sb.WriteString(attLabel)
 			if a.CheckedIn {
-				sb.WriteString(" ✅")
+				if croftkit.ShowWidgetEmojis(ctx) {
+					sb.WriteString(" ✅")
+				} else {
+					sb.WriteString(" (checked in)")
+				}
 			}
 			if a.Note != "" {
 				sb.WriteString(" — ")
@@ -458,7 +462,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteByte('\n')
 		}
 		if anonCount > 0 {
-			sb.WriteString("- _🕵️ +")
+			sb.WriteString("- _" + croftkit.EmojiPrefix(ctx, "🕵️") + "+")
 			sb.WriteString(strconv.Itoa(anonCount))
 			sb.WriteString(" private attendee(s)_\n")
 		}

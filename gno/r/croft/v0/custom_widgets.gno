@@ -247,7 +247,7 @@ func (w *noCodeWidget) Render(ctx croftkit.RenderCtx) string {
 
 	if ctaLabel != "" && ctaURL != "" {
 		if _, err := croftkit.ValidateHTTPSURL(ctaURL); err == nil {
-			b.WriteString("👉 **[" + croftkit.SanitizeInline(ctaLabel) + "](" + ctaURL + ")**\n")
+			b.WriteString(croftkit.EmojiPrefix(ctx, "👉") + "**[" + croftkit.SanitizeInline(ctaLabel) + "](" + ctaURL + ")**\n")
 		}
 	}
 	return b.String()

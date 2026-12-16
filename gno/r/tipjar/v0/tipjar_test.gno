@@ -57,8 +57,8 @@ func TestTipForwardsAndHoldsNothing(cur realm, t *testing.T) {
 
 	out := Widget().Render(croftkit.RenderCtx{Owner: owner, Cfg: "amounts=1,5"})
 	for _, want := range []string{
-		"⚡ Tip 1 GNOT",
-		"⚡ Tip 5 GNOT",
+		"Tip 1 GNOT",
+		"Tip 5 GNOT",
 		".send=1000000ugnot",
 		"**Total received:** 1 GNOT",
 		"Great work on Croft",
@@ -210,7 +210,7 @@ func TestTipjarFundingGoalModeT16(cur realm, t *testing.T) {
 	if strings.Contains(out, "Fuel the Change") {
 		t.Errorf("tipjar render must not include default Fuel the Change headline:\n%s", out)
 	}
-	for _, want := range []string{"🎯", "5 / 10 GNOT", "50% funded", "⚡ Fund 1 GNOT", "Top tippers", "Recent tips"} {
+	for _, want := range []string{"## Docs", "5 / 10 GNOT", "50% funded", "Fund 1 GNOT", "Top tippers", "Recent tips"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("goal render missing %q:\n%s", want, out)
 		}
@@ -259,7 +259,7 @@ func TestTipjarEscrowAutoPayoutAndCreatorContribution(cur realm, t *testing.T) {
 	if strings.Contains(rendered, "Small Acts") {
 		t.Fatalf("unexpected hardcoded Small Acts title in default goal render:\n%s", rendered)
 	}
-	if !strings.Contains(rendered, "## 🎯 Funding Goal") {
+	if !strings.Contains(rendered, "## Funding Goal") {
 		t.Fatalf("expected default Funding Goal heading, got:\n%s", rendered)
 	}
 

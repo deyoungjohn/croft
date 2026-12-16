@@ -16,6 +16,7 @@ import {
   compileCroftfile,
   hasFieldErrors,
   parseCroftfile,
+  validateRawCroftfile,
   validateStudioFields,
 } from "@/lib/croftfile";
 import {
@@ -326,6 +327,7 @@ export default function StudioApp() {
   }, [hasUnsavedWork]);
   const [walletAddr, setWalletAddr] = useState<string>("");
   const [showCroftfile, setShowCroftfile] = useState(false);
+  const [croftfileDraft, setCroftfileDraft] = useState("");
   const [showAllErrors, setShowAllErrors] = useState(false);
   const [focusSlotId, setFocusSlotId] = useState<string | null>(null);
   const [slugTakenError, setSlugTakenError] = useState<string | undefined>(undefined);
@@ -411,6 +413,16 @@ export default function StudioApp() {
   }, [draggingSplit, updateSplitFromClientX]);
 
   const croftfile = useMemo(() => compileCroftfile(page), [page]);
+  useEffect(() => {
+    if (showCroftfile) {
+      setCroftfileDraft(croftfile);
+    }
+  }, [showCroftfile, croftfile]);
+  const draftValidation = useMemo(
+    () => validateRawCroftfile(croftfileDraft, page.slug || "my-page"),
+    [croftfileDraft, page.slug]
+  );
+  const isDraftDirty = croftfileDraft.trim() !== croftfile.trim();
   const baseFieldErrors = useMemo(() => validateStudioFields(page, rawTags), [page, rawTags]);
   const fieldErrors = useMemo(
     () => ({
@@ -1312,11 +1324,11 @@ export default function StudioApp() {
             <div className="mb-2 flex items-center justify-between">
               <div>
                 <h2 id="croftfile-dialog-title" className="text-sm font-bold text-white">
-                  Compiled Croftfile ({bytes} / 4096 B)
+                  Croftfile Editor ({draftValidation.bytes} / 4096 B)
                 </h2>
                 <p className="text-xs font-normal text-zinc-400">
-                  Generated live in the background — signed in 1 tx via{" "}
-                  <code className="font-semibold text-zinc-200">PublishCroftfile</code>.
+                  Paste or edit a Croftfile directly — validated against on-chain{" "}
+                  <code className="font-semibold text-zinc-200">croftkit/v0</code> rules before applying.
                 </p>
               </div>
               <button
@@ -1329,19 +1341,69 @@ export default function StudioApp() {
               </button>
             </div>
 
-            <p
-              role={fieldErrors.totalBytes ? "alert" : undefined}
-              aria-live="polite"
-              className="mb-2 h-4 truncate text-[11px] font-normal leading-4 text-red-400"
-            >
-              {fieldErrors.totalBytes || "\u00A0"}
-            </p>
+            <textarea
+              aria-label="Editable Croftfile"
+              value={croftfileDraft}
+              onChange={(e) => setCroftfileDraft(e.target.value)}
+              spellCheck={false}
+              rows={11}
+              className={`w-full resize-y rounded-xl border bg-black p-3 font-mono text-xs font-[450] leading-relaxed text-emerald-300 focus:outline-none focus:ring-2 ${
+                draftValidation.ok
+                  ? "border-zinc-800 focus:border-emerald-500 focus:ring-emerald-500/30"
+                  : "border-red-500/60 focus:border-red-500 focus:ring-red-500/30"
+              }`}
+              placeholder={"title: My Page\ntype: community\ntheme: moss\nwidget: bio | Hello Gno.land"}
+            />
 
-            <pre className="max-h-64 overflow-auto rounded-xl border border-zinc-800 bg-black p-3 text-xs font-[450] text-emerald-300">
-              {croftfile}
-            </pre>
+            {!draftValidation.ok ? (
+              <div
+                role="alert"
+                className="mt-2 max-h-28 overflow-auto rounded-lg border border-red-500/40 bg-red-950/30 px-3 py-2 text-[11px] text-red-300"
+              >
+                <div className="mb-1 font-semibold text-red-200">
+                  Fix {draftValidation.errors.length} validation{" "}
+                  {draftValidation.errors.length === 1 ? "error" : "errors"} before applying:
+                </div>
+                <ul className="list-disc space-y-0.5 pl-4">
+                  {draftValidation.errors.slice(0, 8).map((err, idx) => (
+                    <li key={idx}>{err}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="mt-2 text-[11px] font-medium text-emerald-400">
+                Valid Croftfile{isDraftDirty ? " — click Apply to Studio to sync Visual Builder & Live Preview." : " — synced with Studio."}
+              </p>
+            )}
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!draftValidation.ok || !isDraftDirty}
+                onClick={() => {
+                  if (!draftValidation.ok || !draftValidation.page) return;
+                  const nextPage = { ...draftValidation.page, slug: page.slug };
+                  setPage(nextPage);
+                  setShowCroftfile(false);
+                  setActionToast({
+                    ok: true,
+                    msg: "Applied Croftfile to Visual Builder & Live Preview.",
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Check className="h-3.5 w-3.5" />
+                Apply to Studio
+              </button>
+              {isDraftDirty && (
+                <button
+                  type="button"
+                  onClick={() => setCroftfileDraft(croftfile)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:border-zinc-500"
+                >
+                  Reset
+                </button>
+              )}
               <button
                 type="button"
                 onClick={copyCroftfile}

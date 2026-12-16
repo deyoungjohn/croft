@@ -32,7 +32,7 @@ gnokey maketx call \
   -pkgpath "gno.land/r/nym-croft001/croft/v0" \
   -func "ApplyCroftfile" \
   -args "$(cat "$ROOT_DIR/agent/examples/developer.croft")" \
-  -gas-fee 1000000ugnot -gas-wanted 25000000 \
+  -gas-fee 1000000ugnot -gas-wanted 60000000 \
   -chainid "$CHAIN_ID" -remote "$RPC" -broadcast \
   --home "$GNOKEY_HOME" "$ADMIN_KEY"
 
@@ -41,7 +41,7 @@ gnokey maketx call \
   -pkgpath "gno.land/r/nym-croft001/croft/v0" \
   -func "ApplyCroftfile" \
   -args "$(cat "$ROOT_DIR/agent/examples/community_dice.croft")" \
-  -gas-fee 1000000ugnot -gas-wanted 25000000 \
+  -gas-fee 1000000ugnot -gas-wanted 60000000 \
   -chainid "$CHAIN_ID" -remote "$RPC" -broadcast \
   --home "$GNOKEY_HOME" "$DEMO_KEY"
 

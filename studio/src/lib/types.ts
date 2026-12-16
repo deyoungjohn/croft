@@ -4,6 +4,7 @@ export type PageType = "community" | "event" | "project" | "campaign" | "portfol
 export type Theme = "ember" | "oak" | "moss";
 export type ButtonStyle = "filled" | "outline";
 export type CardStyle = "cards" | "compact";
+export type WidgetEmojis = "off" | "on";
 export type AccentColor = "green" | "blue" | "amber" | "coral" | "purple" | "neutral";
 
 export const THEME_DEFAULT_ACCENT: Record<Theme, AccentColor> = {
@@ -241,6 +242,7 @@ export interface StudioPage {
   accent?: AccentColor;
   linkColor?: AccentColor; // optional override; defaults to page accent
   cards: CardStyle;
+  emojis?: WidgetEmojis;
   slots: WidgetSlot[];
 }
 

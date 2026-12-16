@@ -34,6 +34,10 @@ const (
 	CardStyleCards   = "cards"
 	CardStyleCompact = "compact"
 	DefaultCardStyle = CardStyleCards
+
+	WidgetEmojisOff     = "off"
+	WidgetEmojisOn      = "on"
+	DefaultWidgetEmojis = WidgetEmojisOff
 )
 
 // IsValidButtonStyle reports whether s is a supported button style.
@@ -44,6 +48,24 @@ func IsValidButtonStyle(s string) bool {
 // IsValidCardStyle reports whether s is a supported card density style.
 func IsValidCardStyle(s string) bool {
 	return s == CardStyleCards || s == CardStyleCompact
+}
+
+// IsValidWidgetEmojis reports whether s is a supported widget emoji setting.
+func IsValidWidgetEmojis(s string) bool {
+	return s == WidgetEmojisOff || s == WidgetEmojisOn
+}
+
+// ShowWidgetEmojis reports whether decorative widget emojis are enabled for ctx.
+func ShowWidgetEmojis(ctx RenderCtx) bool {
+	return ctx.WidgetEmojis == WidgetEmojisOn
+}
+
+// EmojiPrefix returns emoji + " " when widget emojis are enabled, or "" when off.
+func EmojiPrefix(ctx RenderCtx, emoji string) string {
+	if ShowWidgetEmojis(ctx) {
+		return emoji + " "
+	}
+	return ""
 }
 
 const (
@@ -115,7 +137,8 @@ type RenderCtx struct {
 	ButtonStyle string  // filled | outline
 	Accent      string  // green | blue | amber | coral | purple | neutral
 	LinkColor   string  // optional link color override (defaults to Accent)
-	CardStyle   string  // cards | compact
+	CardStyle    string  // cards | compact
+	WidgetEmojis string  // off | on
 	GoalReached bool    // true when a page's campaign/tipjar funding goal has been met
 	AvatarURL   string  // optional resolved https:// avatar URL for the page/owner
 	AuthorName    string                                      // optional display name for the page owner

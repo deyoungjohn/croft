@@ -477,10 +477,10 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 
 		sb.WriteString("<gno-columns>\n\n")
 		sb.WriteString("<gno-frame>\n\n")
-		sb.WriteString("## 🎯 ")
+		sb.WriteString("## " + croftkit.EmojiPrefix(ctx, "🎯"))
 		sb.WriteString(heading)
 		sb.WriteString("\n\n")
-		sb.WriteString("👥 **")
+		sb.WriteString(croftkit.EmojiPrefix(ctx, "👥") + "**")
 		sb.WriteString(strconv.Itoa(supporters))
 		sb.WriteString(" backers** supported this campaign\n\n")
 		sb.WriteString("**")
@@ -491,7 +491,9 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString(formatGnot(parsed.GoalUgnot))
 		sb.WriteString(" GNOT**")
 		if raised >= parsed.GoalUgnot {
-			sb.WriteString(" 🎉")
+			if croftkit.ShowWidgetEmojis(ctx) {
+				sb.WriteString(" 🎉")
+			}
 		}
 		sb.WriteString("\n\n`")
 		sb.WriteString(progressBar(barPct))
@@ -515,16 +517,16 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString(refundURL)
 			sb.WriteString(`" variant="warning" fullWidth="true">Claim Escrow Refund</gno-button>` + "\n\n")
 		} else if isClosed || isGoalReached {
-			sb.WriteString("### 🎉 Campaign Funded!\n\n")
+			sb.WriteString("### " + croftkit.EmojiPrefix(ctx, "🎉") + "Campaign Funded!\n\n")
 			sb.WriteString("This campaign has reached its target and is no longer accepting contributions.\n\n")
-			sb.WriteString("_✅ Target met · Escrowed funds automatically paid out to `" + shortAddr(payoutWallet.String()) + "`._\n\n")
+			sb.WriteString("_" + croftkit.EmojiPrefix(ctx, "✅") + "Target met · Escrowed funds automatically paid out to `" + shortAddr(payoutWallet.String()) + "`._\n\n")
 		} else {
 			for _, amt := range parsed.Presets {
 				url := buildTipURL(ctx.Owner, pid, amt)
 				sb.WriteString(`<gno-button href="`)
 				sb.WriteString(url)
 				sb.WriteString(`" label="`)
-				sb.WriteString(padButtonLabel("⚡ Fund "+formatGnot(amt)+" GNOT", 18))
+				sb.WriteString(padButtonLabel(croftkit.EmojiPrefix(ctx, "⚡")+"Fund "+formatGnot(amt)+" GNOT", 18))
 				sb.WriteString(`" variant="`)
 				sb.WriteString(btnVariant)
 				sb.WriteString(`" />` + "\n\n")
@@ -537,14 +539,14 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString(`<gno-button href="`)
 			sb.WriteString(customURL)
 			sb.WriteString(`" label="`)
-			sb.WriteString(padButtonLabel("⚡ Custom Amount", 18))
+			sb.WriteString(padButtonLabel(croftkit.EmojiPrefix(ctx, "⚡")+"Custom Amount", 18))
 			sb.WriteString(`" variant="outline" />` + "\n\n")
 			sb.WriteString(`<gno-button href="`)
 			sb.WriteString(privURL)
 			sb.WriteString(`" label="`)
-			sb.WriteString(padButtonLabel("🕵️ Fund Privately", 18))
+			sb.WriteString(padButtonLabel(croftkit.EmojiPrefix(ctx, "🕵️")+"Fund Privately", 18))
 			sb.WriteString(`" variant="outline" />`)
-			sb.WriteString("\n\n_🔒 Escrowed on-chain · Auto-pays out to `" + shortAddr(payoutWallet.String()) + "` once target is met (`1000000ugnot` = 1 GNOT)._\n\n")
+			sb.WriteString("\n\n_" + croftkit.EmojiPrefix(ctx, "🔒") + "Escrowed on-chain · Auto-pays out to `" + shortAddr(payoutWallet.String()) + "` once target is met (`1000000ugnot` = 1 GNOT)._\n\n")
 		}
 		sb.WriteString("</gno-frame>\n\n")
 		sb.WriteString("</gno-columns>\n\n")
@@ -566,7 +568,7 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 				btn.WriteString(formatGnot(amt))
 				btn.WriteString(` GNOT" variant="`)
 			} else {
-				btn.WriteString(`" label="⚡ Tip `)
+				btn.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "⚡") + `Tip `)
 				btn.WriteString(formatGnot(amt))
 				btn.WriteString(` GNOT" variant="`)
 			}
@@ -578,9 +580,9 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
 			SetSend("1000000ugnot").
 			URL()
-		privLabel := "🕵️ Tip Privately"
+		privLabel := croftkit.EmojiPrefix(ctx, "🕵️") + "Tip Privately"
 		if isDonate {
-			privLabel = "🕵️ Donate privately"
+			privLabel = croftkit.EmojiPrefix(ctx, "🕵️") + "Donate privately"
 		}
 		buttons = append(buttons, `<gno-button href="`+privURL+`" label="`+privLabel+`" variant="outline" />`)
 
@@ -673,7 +675,7 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		rec := j.recent[i]
 		shown++
 		if rec.Anonymous {
-			sb.WriteString("- _🕵️ Anonymous backer_ contributed **")
+			sb.WriteString("- _" + croftkit.EmojiPrefix(ctx, "🕵️") + "Anonymous backer_ contributed **")
 		} else {
 			label, av := resolveTipper(ctx, rec.Tipper)
 			sb.WriteString("- ")

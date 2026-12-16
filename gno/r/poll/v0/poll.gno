@@ -253,7 +253,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("_No active poll yet._ ")
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(createURL)
-		sb.WriteString(`" label="📊 Create poll" variant="outline" />`)
+		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "📊") + `Create poll" variant="outline" />`)
 		sb.WriteByte('\n')
 		return sb.String()
 	}

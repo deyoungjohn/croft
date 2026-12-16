@@ -165,6 +165,7 @@ Header keys:
 - buttons: filled | outline
 - accent: green | blue | amber | coral | purple | neutral
 - cards: cards | compact
+- emojis: off | on (default off — omit unless user asks for widget emojis)
 - NEVER emit "cover:" and NEVER use "img=" in hero.
 
 Widget lines MUST use EXACTLY "widget: <kind> | <cfg>" (or "widget: feed" with no pipe):
