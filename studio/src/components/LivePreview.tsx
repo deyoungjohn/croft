@@ -55,7 +55,8 @@ export default function LivePreview({
     : `border border-[#dcdcdc] bg-[#fafafa] rounded-lg ${compact ? "p-2.5" : "p-3.5"}`;
 
   const pal = getAccentPalette(page.accent);
-  const linkPal = getAccentPalette(page.linkColor || page.accent);
+  // gnoweb renders plain Markdown links in its built-in green regardless of button accent
+  const linkPal = getAccentPalette("green");
   const linkHex = dark ? linkPal.textDark : linkPal.textLight;
 
   const darkFilledText =
