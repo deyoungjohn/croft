@@ -227,7 +227,7 @@ export function createStarterPage(
         slots: [
           { id: nextSlotId(), kind: "hero", cfg: "Gnosh Swarm :: Multi-agent task orchestration coordinating GnoVM sessions against a shared on-chain plan and live Croft storefront. :: Gnosh AI=https://gnosh.ai :: 🤖 Agent Swarm" },
           { id: nextSlotId(), kind: "services", cfg: "Task Tree in mem :: Agents push and pop task frames in Gno so every todo is claimed and completed once. ; Verifiable Output :: Every swarm run publishes test results and status updates directly on-chain." },
-          { id: nextSlotId(), kind: "showcase", cfg: "Coordinator Realm=/r/nym-croft001/croft/v0 | live | Shared on-chain task ledger and public storefront ; Gnosh Harness=https://gnosh.ai | active | Local GnoVM agent harness with call-stack memory" },
+          { id: nextSlotId(), kind: "showcase", cfg: "Coordinator Realm=/r/nym-croft001/croft/v1 | live | Shared on-chain task ledger and public storefront ; Gnosh Harness=https://gnosh.ai | active | Local GnoVM agent harness with call-stack memory" },
           { id: nextSlotId(), kind: "code", cfg: `sh :: gnosh --mcp gnomcp "Claim next open todo, run gno test ./..., and post update to croft"` },
           { id: nextSlotId(), kind: "roadmap", cfg: "[done] Shared Gno task realm & schema ; [active] Parallel Gnosh worker sessions ; [planned] Automated verification & bounty payout" },
           { id: nextSlotId(), kind: "feed", cfg: "" },
@@ -253,7 +253,7 @@ export function createStarterPage(
         slots: [
           { id: nextSlotId(), kind: "hero", cfg: "Atlas Sync :: Local-first state sync engine for offline-ready web and on-chain apps. :: GitHub Repo=https://github.com/gnolang/gno :: ⚙️ Technical Project" },
           { id: nextSlotId(), kind: "services", cfg: "The Problem :: Client apps break or drop edits when networks flake. ; The Architecture :: Deterministic CRDT merge layer with schema-safe adapters." },
-          { id: nextSlotId(), kind: "showcase", cfg: "Deterministic Merge=/r/nym-croft001/croft/v0 | core | Pure state reducer ; Schema Adapters=https://docs.gno.land | v0.4 | Typed storage bindings" },
+          { id: nextSlotId(), kind: "showcase", cfg: "Deterministic Merge=/r/nym-croft001/croft/v1 | core | Pure state reducer ; Schema Adapters=https://docs.gno.land | v0.4 | Typed storage bindings" },
           { id: nextSlotId(), kind: "code", cfg: "go :: engine := sync.New(schema)" },
           { id: nextSlotId(), kind: "roadmap", cfg: "[done] CRDT core & fuzz tests ; [active] Onyx demo ; [planned] v1.0 release" },
           { id: nextSlotId(), kind: "poll", cfg: "Priority adapter? :: React Hooks ; Gno Realm Sync ; CLI Mirror" },
@@ -279,7 +279,7 @@ export function createStarterPage(
           { id: nextSlotId(), kind: "hero", cfg: "Hello! I'm Ada :: Product designer & Gno smart-contract builder crafting zero-hosting on-chain web experiences. :: Talk with me=https://github.com/deyoungjohn/croft :: 🟢 Available for work" },
           { id: nextSlotId(), kind: "experience", cfg: "Lead Gno Builder @ Croft (2025 - Present) ; Product Designer @ Studio (2022 - 2025) || Gnome Tavern Finalist (2026) ; 10+ Live Gno Realms" },
           { id: nextSlotId(), kind: "services", cfg: "Gno Realm Architecture :: End-to-end Interrealm v2 realms with zero hosting. ; Product Design :: Clean, scannable on-chain UIs." },
-          { id: nextSlotId(), kind: "showcase", cfg: "Croft Platform=/r/nym-croft001/croft/v0 | live | Composable on-chain page platform ; Croft Poll=/r/nym-croft001/poll/v0 | live | 1-address-1-vote signaling" },
+          { id: nextSlotId(), kind: "showcase", cfg: "Croft Platform=/r/nym-croft001/croft/v1 | live | Composable on-chain page platform ; Croft Poll=/r/nym-croft001/poll/v1 | live | 1-address-1-vote signaling" },
           { id: nextSlotId(), kind: "links", cfg: "GitHub=https://github.com/deyoungjohn/croft ; Gno.land=https://gno.land" },
           { id: nextSlotId(), kind: "feed", cfg: "" },
           { id: nextSlotId(), kind: "guestbook", cfg: "max=200" },

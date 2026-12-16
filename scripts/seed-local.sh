@@ -28,43 +28,43 @@ call_tx() {
 }
 
 echo "=== 2. Setting profile & creating all 5 page types ==="
-call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "SetProfile" \
+call_tx -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "SetProfile" \
   -args "Ada Lovelace" -args "jenny"
 
-call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" \
+call_tx -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "QuickCreatePage" \
   -args "community" -args "builders-guild" -args "Builders Guild Hub" -args "" -args ""
 
-call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" \
+call_tx -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "QuickCreatePage" \
   -args "event" -args "luna-lights" -args "Luna Lights Fest" -args "" -args ""
 
-call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" \
+call_tx -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "QuickCreatePage" \
   -args "project:technical" -args "atlas-sync" -args "Atlas Sync — Technical Project" -args "" -args ""
 
-call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" \
+call_tx -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "QuickCreatePage" \
   -args "campaign" -args "small-acts" -args "Small Acts, Immense Change" -args "" -args ""
 
-call_tx -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" \
+call_tx -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "QuickCreatePage" \
   -args "portfolio" -args "ada" -args "Ada — Product Designer & Gno Builder" -args "jenny" -args ""
 
 echo "=== 3. Populating live poll, RSVP, and community feed ==="
-call_tx -pkgpath "gno.land/r/nym-croft001/feed/v0" -func "SetCommunityMode" \
+call_tx -pkgpath "gno.land/r/nym-croft001/feed/v1" -func "SetCommunityMode" \
   -args "$DEV_H/builders-guild" -args "true" -args "false"
 
-call_tx -pkgpath "gno.land/r/nym-croft001/feed/v0" -func "PostPage" \
+call_tx -pkgpath "gno.land/r/nym-croft001/feed/v1" -func "PostPage" \
   -args "$DEV_H/builders-guild" -args "Welcome to Builders Guild on Croft! Drop a reply or vote in the poll below."
 
-call_tx -pkgpath "gno.land/r/nym-croft001/poll/v0" -func "Create" \
+call_tx -pkgpath "gno.land/r/nym-croft001/poll/v1" -func "Create" \
   -args "$DEV_H/builders-guild" -args "Which widget should we ship next?" -args "Badges ; Bounties ; Audio Clips" -args "0"
 
-call_tx -pkgpath "gno.land/r/nym-croft001/rsvp/v0" -func "Configure" \
+call_tx -pkgpath "gno.land/r/nym-croft001/rsvp/v1" -func "Configure" \
   -args "$DEV_H/luna-lights" -args "Luna Lights Fest" -args "50"
 
 echo ""
 echo "Local gnodev seeded! Open:"
-echo "  Landing:   http://127.0.0.1:8888/r/nym-croft001/croft/v0"
-echo "  Onboard:   http://127.0.0.1:8888/r/nym-croft001/croft/v0:start"
-echo "  Community: http://127.0.0.1:8888/r/nym-croft001/croft/v0:$DEV_H/builders-guild"
-echo "  Event:     http://127.0.0.1:8888/r/nym-croft001/croft/v0:$DEV_H/luna-lights"
-echo "  Project:   http://127.0.0.1:8888/r/nym-croft001/croft/v0:$DEV_H/atlas-sync"
-echo "  Campaign:  http://127.0.0.1:8888/r/nym-croft001/croft/v0:$DEV_H/small-acts"
-echo "  Portfolio: http://127.0.0.1:8888/r/nym-croft001/croft/v0:$DEV_H/ada"
+echo "  Landing:   http://127.0.0.1:8888/r/nym-croft001/croft/v1"
+echo "  Onboard:   http://127.0.0.1:8888/r/nym-croft001/croft/v1:start"
+echo "  Community: http://127.0.0.1:8888/r/nym-croft001/croft/v1:$DEV_H/builders-guild"
+echo "  Event:     http://127.0.0.1:8888/r/nym-croft001/croft/v1:$DEV_H/luna-lights"
+echo "  Project:   http://127.0.0.1:8888/r/nym-croft001/croft/v1:$DEV_H/atlas-sync"
+echo "  Campaign:  http://127.0.0.1:8888/r/nym-croft001/croft/v1:$DEV_H/small-acts"
+echo "  Portfolio: http://127.0.0.1:8888/r/nym-croft001/croft/v1:$DEV_H/ada"

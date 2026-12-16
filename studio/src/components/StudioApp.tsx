@@ -744,7 +744,7 @@ export default function StudioApp() {
       setActionToast({
         ok: true,
         msg: `Published ${publishedKind} on ${NETWORKS[network].label}! It's now live in Pages → + Add Widget → Community Widgets. (tx: ${hash.slice(0, 12)}…)`,
-        url: `${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v0:catalog`,
+        url: `${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v1:catalog`,
       });
     } catch (err) {
       setActionToast({
@@ -781,7 +781,7 @@ export default function StudioApp() {
                   Croft Studio
                 </span>
                 <span className="hidden max-w-full truncate rounded-md border border-emerald-500/25 bg-emerald-950/40 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 md:inline-block">
-                  gno.land/r/nym-croft001/croft/v0
+                  gno.land/r/nym-croft001/croft/v1
                 </span>
               </div>
             </div>
@@ -793,7 +793,7 @@ export default function StudioApp() {
           <nav aria-label="Studio actions" className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             {/* Desktop/Tablet inline secondary actions */}
             <a
-              href={`${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v0`}
+              href={`${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v1`}
               target="_blank"
               rel="noreferrer"
               className="hidden h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50 hover:text-white sm:inline-flex"
@@ -885,7 +885,7 @@ export default function StudioApp() {
                     </button>
                   )}
                   <a
-                    href={`${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v0`}
+                    href={`${NETWORKS[network].gnowebBase}/r/nym-croft001/croft/v1`}
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => setMobileMenuOpen(false)}

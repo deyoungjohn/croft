@@ -180,7 +180,7 @@ Only "callout" and "code" may repeat; every other widget can appear at most ONCE
 - roadmap: [done] Milestone 1 ; [active] Milestone 2 ; [goal] Milestone 3 (statuses: done, active, goal, planned; max 10)
 - faq: Question 1? :: Answer 1 ; Question 2? :: Answer 2
 - services: Item Title :: Short description ; Item 2 :: Short description
-- showcase: Work Title=https://domain.com | live | Short description ; Work 2=/r/nym-croft001/croft/v0 | beta | Desc
+- showcase: Work Title=https://domain.com | live | Short description ; Work 2=/r/nym-croft001/croft/v1 | beta | Desc
 - experience: Role :: Organization :: 2025 ; Award :: Event :: 2026
 - callout: info :: Message (style must be info, tip, or warning)
 - code: gno :: func Render(path string) string { return "hi" }

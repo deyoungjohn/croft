@@ -3,7 +3,7 @@
 #
 # SAFETY: Deployed Gno packages are immutable. This script requires --confirm-onyx
 # to broadcast real transactions (otherwise it prints the exact plan and exits).
-# NEVER deploy gno/thirdparty/evil/v0 (test-only hostile fixture).
+# NEVER deploy gno/thirdparty/evil/v1 (test-only hostile fixture).
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,15 +27,15 @@ echo "  Mode:           $([[ "$CONFIRM" == "true" ]] && echo "LIVE BROADCAST" ||
 echo ""
 
 PACKAGES=(
-  "tier1|$PRIMARY_KEY|gno.land/p/nym-croft001/croftkit/v0|$ROOT_DIR/gno/p/croftkit/v0"
-  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/guestbook/v0|$ROOT_DIR/gno/r/guestbook/v0"
-  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/tipjar/v0|$ROOT_DIR/gno/r/tipjar/v0"
-  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/feed/v0|$ROOT_DIR/gno/r/feed/v0"
-  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/poll/v0|$ROOT_DIR/gno/r/poll/v0"
-  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/rsvp/v0|$ROOT_DIR/gno/r/rsvp/v0"
-  "tier3|$PRIMARY_KEY|gno.land/r/nym-croft001/croft/v0|$ROOT_DIR/gno/r/croft/v0"
-  "tier3|$PRIMARY_KEY|gno.land/r/nym-croft001/home/v0|$ROOT_DIR/gno/r/home/v0"
-  "tier4|$THIRDPARTY_KEY|gno.land/r/nym-croft002/dice/v0|$ROOT_DIR/gno/thirdparty/dice/v0"
+  "tier1|$PRIMARY_KEY|gno.land/p/nym-croft001/croftkit/v1|$ROOT_DIR/gno/p/croftkit/v1"
+  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/guestbook/v1|$ROOT_DIR/gno/r/guestbook/v1"
+  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/tipjar/v1|$ROOT_DIR/gno/r/tipjar/v1"
+  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/feed/v1|$ROOT_DIR/gno/r/feed/v1"
+  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/poll/v1|$ROOT_DIR/gno/r/poll/v1"
+  "tier2|$PRIMARY_KEY|gno.land/r/nym-croft001/rsvp/v1|$ROOT_DIR/gno/r/rsvp/v1"
+  "tier3|$PRIMARY_KEY|gno.land/r/nym-croft001/croft/v1|$ROOT_DIR/gno/r/croft/v1"
+  "tier3|$PRIMARY_KEY|gno.land/r/nym-croft001/home/v1|$ROOT_DIR/gno/r/home/v1"
+  "tier4|$THIRDPARTY_KEY|gno.land/r/nym-croft002/dice/v1|$ROOT_DIR/gno/thirdparty/dice/v1"
 )
 
 if [[ "$CONFIRM" != "true" ]]; then
@@ -43,7 +43,7 @@ if [[ "$CONFIRM" != "true" ]]; then
     IFS='|' read -r tier key pkgpath pkgdir <<< "$item"
     echo "  [$tier] $key -> $pkgpath ($pkgdir)"
   done
-  echo "  [post]  $THIRDPARTY_KEY -> gno.land/r/nym-croft002/dice/v0.Register()"
+  echo "  [post]  $THIRDPARTY_KEY -> gno.land/r/nym-croft002/dice/v1.Register()"
   echo ""
   echo "Dry run complete. Re-run with --confirm-onyx when ready for final testnet deployment."
   exit 0
@@ -87,7 +87,7 @@ done
 
 echo "=== Registering third-party widget nym-croft002.roll ==="
 gnokey maketx call \
-  -pkgpath "gno.land/r/nym-croft002/dice/v0" \
+  -pkgpath "gno.land/r/nym-croft002/dice/v1" \
   -func "Register" \
   -gas-fee 1000000ugnot \
   -gas-wanted 20000000 \

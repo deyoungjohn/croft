@@ -329,15 +329,13 @@ export default function LivePreview({
         }
         if ((slot.kind === "tipjar" || slot.kind === "donate") && goal) {
           return (
-            <div className="space-y-2.5">
-              <div className={frameCls}>
-                <div className="text-sm font-bold">{em("🎯")}{label}</div>
-                <div className="mt-1.5 text-xs font-[450]">{em("👥")}<strong className="font-semibold">0 backers</strong> supported this campaign</div>
-                <div className="mt-1 text-xs font-[450]"><strong className="font-semibold">0% funded</strong> · <strong className="font-semibold">0 / {goal} GNOT</strong></div>
-                <div className="mt-2 text-xs font-normal">░░░░░░░░░░</div>
-              </div>
-              <div className={frameCls}>
-                <div className="grid grid-cols-2 gap-2">
+            <div className={frameCls}>
+              <div className="text-sm font-bold">{em("🎯")}{label}</div>
+              <div className="mt-1.5 text-xs font-[450]">{em("👥")}<strong className="font-semibold">0 backers</strong> supported this campaign</div>
+              <div className="mt-1 text-xs font-[450]"><strong className="font-semibold">0% funded</strong> · <strong className="font-semibold">0 / {goal} GNOT</strong></div>
+              <div className="mt-2 mb-3 text-xs font-normal">░░░░░░░░░░</div>
+              <div>
+                <div className="flex flex-wrap gap-2">
                   {amounts.map((a, i) => (
                     <button key={i} type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>
                       {em("⚡")}Fund {a} GNOT{bolt}
@@ -738,7 +736,7 @@ export default function LivePreview({
         <div className="flex items-center gap-1 overflow-hidden text-xs font-normal text-zinc-400">
           <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-semibold text-zinc-300">r</span>
           <span>/</span>
-          <span className="truncate">croft/v0:</span>
+          <span className="truncate">croft/v1:</span>
           <span className="truncate rounded bg-zinc-800 px-1.5 py-0.5 font-semibold text-zinc-100">
             {displayHandle}
           </span>
