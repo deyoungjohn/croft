@@ -12,7 +12,7 @@ const RPC_URLS: Record<string, string> = {
 
 const REALM_PATH =
   process.env.NEXT_PUBLIC_CROFT_REALM_PATH ||
-  "gno.land/r/nym-croft001/croft/v0";
+  "gno.land/r/nym-croft001/croft/v1";
 
 function unescapeGnoQuotedString(raw: string): string {
   const m = raw.match(/^\("([\s\S]*)"\s+string\)\s*$/);

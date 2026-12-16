@@ -1185,7 +1185,7 @@ function ShowcaseForm({
           </div>
           <FloatingLabelInput
             label="Link URL"
-            hint="https://... or /r/nym-croft001/croft/v0"
+            hint="https://... or /r/nym-croft001/croft/v1"
             tooltip="Required https:// URL or on-chain Gno realm path (/r/...)."
             value={r.url}
             error={validateRealHttpsURL(r.url, true)}

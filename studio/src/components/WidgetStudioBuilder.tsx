@@ -822,7 +822,7 @@ export default function WidgetStudioBuilder({
                                       })
                                     )
                                   }
-                                  placeholder="e.g. gno.land/r/nym-croft001/croft/v0"
+                                  placeholder="e.g. gno.land/r/nym-croft001/croft/v1"
                                   className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 font-mono text-xs text-emerald-300 placeholder:font-sans placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none"
                                 />
                               ) : (

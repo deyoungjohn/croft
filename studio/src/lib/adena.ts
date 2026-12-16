@@ -2,7 +2,7 @@ import { NetworkId } from "./types";
 
 export const CROFT_REALM_PATH =
   process.env.NEXT_PUBLIC_CROFT_REALM_PATH ||
-  "gno.land/r/nym-croft001/croft/v0";
+  "gno.land/r/nym-croft001/croft/v1";
 
 export const DEFAULT_NETWORK: NetworkId =
   process.env.NEXT_PUBLIC_DEFAULT_NETWORK === "local"
@@ -131,7 +131,7 @@ export function buildGnowebPageURL(
 ): string {
   const base = NETWORKS[network].gnowebBase;
   const cleanSlug = slug.trim() || (address && address.length >= 10 ? address.slice(0, 10) : "my-page");
-  return `${base}/r/nym-croft001/croft/v0:${cleanSlug}`;
+  return `${base}/r/nym-croft001/croft/v1:${cleanSlug}`;
 }
 
 export function buildGnowebTxLink(
@@ -145,7 +145,7 @@ export function buildGnowebTxLink(
     slug,
     src: croftfile,
   });
-  return `${base}/r/nym-croft001/croft/v0$help&${params.toString()}`;
+  return `${base}/r/nym-croft001/croft/v1$help&${params.toString()}`;
 }
 
 export function buildGnokeyCommand(

@@ -118,7 +118,7 @@ export function generatePageFromPrompt(prompt: string): StudioPage {
     add("schedule", "18:00 Doors & Welcome (Main Hall) ; 19:00 Talks & Live Demos (Stage A) ; 20:30 Open Q&A (Lounge) || General Admission (Free RSVP)");
   }
   if (type === "project" || /\bshowcase\b/.test(lower)) {
-    add("showcase", `${title}=/r/nym-croft001/croft/v0 | live | Verifiable on-chain release`);
+    add("showcase", `${title}=/r/nym-croft001/croft/v1 | live | Verifiable on-chain release`);
   }
   if (/\bcode\b|\bsnippet\b|\bcli\b/.test(lower)) {
     add("code", "sh :: gno test ./...");
@@ -175,8 +175,8 @@ export function generatePageFromPrompt(prompt: string): StudioPage {
  */
 export function buildGnoMCPPrompt(userPrompt: string, slug: string): string {
   return `Using the Croft skill (agent/SKILL.md) and gnomcp:
-1. Call gno_eval on gno.land/r/nym-croft001/croft/v0 Catalog() to verify available widgets.
+1. Call gno_eval on gno.land/r/nym-croft001/croft/v1 Catalog() to verify available widgets.
 2. Draft a Croftfile for: "${userPrompt}"
 3. Validate it for free with gno_eval Validate(src) until it returns "ok".
-4. Publish it in 1 transaction with PublishCroftfile("${slug}", src) on gno.land/r/nym-croft001/croft/v0 (or output the Croftfile so I can review it in Croft Studio Live Preview first).`;
+4. Publish it in 1 transaction with PublishCroftfile("${slug}", src) on gno.land/r/nym-croft001/croft/v1 (or output the Croftfile so I can review it in Croft Studio Live Preview first).`;
 }

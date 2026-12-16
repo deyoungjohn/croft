@@ -46,15 +46,15 @@ gnodev local \
   -add-account "$BOB" \
   -add-account "$CAROL" \
   -root "$GNO_ROOT" \
-  "$ROOT_DIR/gno/p/croftkit/v0" \
-  "$ROOT_DIR/gno/r/guestbook/v0" \
-  "$ROOT_DIR/gno/r/tipjar/v0" \
-  "$ROOT_DIR/gno/r/feed/v0" \
-  "$ROOT_DIR/gno/r/poll/v0" \
-  "$ROOT_DIR/gno/r/rsvp/v0" \
-  "$ROOT_DIR/gno/r/croft/v0" \
-  "$ROOT_DIR/gno/r/home/v0" \
-  "$ROOT_DIR/gno/thirdparty/dice/v0" \
+  "$ROOT_DIR/gno/p/croftkit/v1" \
+  "$ROOT_DIR/gno/r/guestbook/v1" \
+  "$ROOT_DIR/gno/r/tipjar/v1" \
+  "$ROOT_DIR/gno/r/feed/v1" \
+  "$ROOT_DIR/gno/r/poll/v1" \
+  "$ROOT_DIR/gno/r/rsvp/v1" \
+  "$ROOT_DIR/gno/r/croft/v1" \
+  "$ROOT_DIR/gno/r/home/v1" \
+  "$ROOT_DIR/gno/thirdparty/dice/v1" \
   >"$LOG_FILE" 2>&1 &
 GNO_PID=$!
 
@@ -75,45 +75,45 @@ call_tx() {
 }
 
 echo "=== 3. Registering third-party dice widget & creating 3 pages (Alice, Bob, Carol) ==="
-call_tx carol -pkgpath "gno.land/r/nym-croft002/dice/v0" -func "Register"
+call_tx carol -pkgpath "gno.land/r/nym-croft002/dice/v1" -func "Register"
 
 CF_ALICE=$'title: Alice — Go dev, Lagos\ntheme: ember\nwidget: bio | Building Croft.\nwidget: links | GitHub=https://github.com/alice\nwidget: feed\nwidget: guestbook | max=200\nwidget: tipjar | amounts=1,5'
-call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "ApplyCroftfile" -args "$CF_ALICE"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "ApplyCroftfile" -args "$CF_ALICE"
 
-call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "Claim" -args ""
-call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "SetTitle" -args "Bob Builder"
-call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "SetTheme" -args "oak"
-call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AddSlot" -args "bio" -args "Browser-built page"
+call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "Claim" -args ""
+call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "SetTitle" -args "Bob Builder"
+call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "SetTheme" -args "oak"
+call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "AddSlot" -args "bio" -args "Browser-built page"
 
-call_tx carol -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "ApplyCroftfile" -args "$(cat "$ROOT_DIR/agent/examples/community_dice.croft")"
+call_tx carol -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "ApplyCroftfile" -args "$(cat "$ROOT_DIR/agent/examples/community_dice.croft")"
 
 ALICE_H="${ALICE:0:10}"
 CAROL_H="${CAROL:0:10}"
 
 echo "=== 4. Multi-page, editor co-editing, ownership transfer, Feed, Guestbook & Tip ==="
-call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "CreatePage" -args "project"
-call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AddEditor" -args "$ALICE_H/project" -args "$BOB"
-call_tx bob   -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "SetTitleFor" -args "$ALICE_H/project" -args "Alice Project Hub"
-call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "OfferTransfer" -args "$ALICE_H/project" -args "$BOB"
-call_tx bob   -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AcceptTransfer" -args "$ALICE_H/project"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "CreatePage" -args "project"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "AddEditor" -args "$ALICE_H/project" -args "$BOB"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "SetTitleFor" -args "$ALICE_H/project" -args "Alice Project Hub"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "OfferTransfer" -args "$ALICE_H/project" -args "$BOB"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "AcceptTransfer" -args "$ALICE_H/project"
 
-call_tx alice -pkgpath "gno.land/r/nym-croft001/feed/v0" -func "PostPage" -args "$ALICE_H" -args "Shipping Croft e2e!"
-call_tx bob   -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "SignPage" -args "$ALICE" -args "$ALICE_H" -args "Great page Alice!"
-call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "SignPage" -args "$ALICE" -args "$ALICE_H" -args "Will retract this"
-call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v0" -func "RetractPage" -args "$ALICE" -args "$ALICE_H" -args "2"
-call_tx bob   -pkgpath "gno.land/r/nym-croft001/tipjar/v0" -func "TipPage" -args "$ALICE" -args "$ALICE_H" -args "Cheers" -send 1000000ugnot
+call_tx alice -pkgpath "gno.land/r/nym-croft001/feed/v1" -func "PostPage" -args "$ALICE_H" -args "Shipping Croft e2e!"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/guestbook/v1" -func "SignPage" -args "$ALICE" -args "$ALICE_H" -args "Great page Alice!"
+call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v1" -func "SignPage" -args "$ALICE" -args "$ALICE_H" -args "Will retract this"
+call_tx carol -pkgpath "gno.land/r/nym-croft001/guestbook/v1" -func "RetractPage" -args "$ALICE" -args "$ALICE_H" -args "2"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/tipjar/v1" -func "TipPage" -args "$ALICE" -args "$ALICE_H" -args "Cheers" -send 1000000ugnot
 
 # E3: Poll + RSVP live interactions
-call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AddSlot" -args "poll" -args ""
-call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "AddSlot" -args "rsvp" -args ""
-call_tx alice -pkgpath "gno.land/r/nym-croft001/poll/v0" -func "Create" -args "$ALICE_H" -args "Next feature?" -args "Polls ; RSVPs ; Directory" -args "0"
-call_tx bob   -pkgpath "gno.land/r/nym-croft001/poll/v0" -func "Vote" -args "$ALICE" -args "$ALICE_H" -args "0"
-call_tx alice -pkgpath "gno.land/r/nym-croft001/rsvp/v0" -func "Configure" -args "$ALICE_H" -args "Croft Launch Party" -args "20"
-call_tx bob   -pkgpath "gno.land/r/nym-croft001/rsvp/v0" -func "Join" -args "$ALICE" -args "$ALICE_H" -args "Count me in"
-call_tx alice -pkgpath "gno.land/r/nym-croft001/rsvp/v0" -func "CheckIn" -args "$ALICE_H" -args "$BOB"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "AddSlot" -args "poll" -args ""
+call_tx alice -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "AddSlot" -args "rsvp" -args ""
+call_tx alice -pkgpath "gno.land/r/nym-croft001/poll/v1" -func "Create" -args "$ALICE_H" -args "Next feature?" -args "Polls ; RSVPs ; Directory" -args "0"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/poll/v1" -func "Vote" -args "$ALICE" -args "$ALICE_H" -args "0"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/rsvp/v1" -func "Configure" -args "$ALICE_H" -args "Croft Launch Party" -args "20"
+call_tx bob   -pkgpath "gno.land/r/nym-croft001/rsvp/v1" -func "Join" -args "$ALICE" -args "$ALICE_H" -args "Count me in"
+call_tx alice -pkgpath "gno.land/r/nym-croft001/rsvp/v1" -func "CheckIn" -args "$ALICE_H" -args "$BOB"
 
-echo "=== 5. Asserting rendered routes, Mode B home/v0, and third-party dice ==="
-PAGE_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$ALICE_H")
+echo "=== 5. Asserting rendered routes, Mode B home/v1, and third-party dice ==="
+PAGE_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:$ALICE_H")
 echo "$PAGE_OUT" | grep -q "Alice — Go dev, Lagos"
 echo "$PAGE_OUT" | grep -q "Shipping Croft e2e"
 echo "$PAGE_OUT" | grep -q "Great page Alice"
@@ -126,50 +126,50 @@ if echo "$PAGE_OUT" | grep -q "Will retract this"; then
   exit 1
 fi
 
-SUB_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$ALICE_H/project")
+SUB_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:$ALICE_H/project")
 echo "$SUB_OUT" | grep -q "Alice Project Hub"
 
-CAROL_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$CAROL_H")
-echo "$CAROL_OUT" | grep -q "Community widget · gno.land/r/nym-croft002/dice/v0"
+CAROL_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:$CAROL_H")
+echo "$CAROL_OUT" | grep -q "Community widget · gno.land/r/nym-croft002/dice/v1"
 echo "$CAROL_OUT" | grep -q "roll (d20)"
 
-HOME_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/home/v0:")
+HOME_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/home/v1:")
 echo "$HOME_OUT" | grep -q "Mode B Graduated Realm"
 
-BUILD_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:build")
+BUILD_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:build")
 echo "$BUILD_OUT" | grep -q "Build your Croft"
 
-EDIT_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:edit:$ALICE_H")
+EDIT_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:edit:$ALICE_H")
 echo "$EDIT_OUT" | grep -q "MoveSlotFor"
 
-CAT_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:catalog")
+CAT_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:catalog")
 echo "$CAT_OUT" | grep -q "nym-croft002.roll"
 
-MET_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:metrics")
+MET_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:metrics")
 echo "$MET_OUT" | grep -q "Visible pages (external) | 4"
 echo "$MET_OUT" | grep -q "Tips & campaign funds forwarded (non-owner) | 1"
 echo "$MET_OUT" | grep -q "Poll votes (non-owner) | 1"
 echo "$MET_OUT" | grep -q "Event RSVPs (non-owner) | 1"
 echo "$MET_OUT" | grep -q "Third-party widget kinds registered | 1"
 
-DIR_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:dir")
+DIR_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:dir")
 echo "$DIR_OUT" | grep -q "Croft Directory"
 echo "$DIR_OUT" | grep -q "Alice — Go dev, Lagos"
 
-ACTIVE_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:dir/active")
+ACTIVE_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:dir/active")
 echo "$ACTIVE_OUT" | grep -q "Most Active"
 echo "$ACTIVE_OUT" | grep -q "4 actions"
 
-START_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:start")
+START_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:start")
 echo "$START_OUT" | grep -q "Welcome to Croft"
 echo "$START_OUT" | grep -q "croft-icon.svg"
 echo "$START_OUT" | grep -q "Use Mike"
 echo "$START_OUT" | grep -q "Use Zara"
 
-call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "SetProfile" -args "Bob Builder" -args "man-2"
-call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v0" -func "QuickCreatePage" -args "community" -args "gno-guild" -args "Gno Builders Guild" -args "woman-3" -args "https://example.com/guild-cover.png"
+call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "SetProfile" -args "Bob Builder" -args "man-2"
+call_tx bob -pkgpath "gno.land/r/nym-croft001/croft/v1" -func "QuickCreatePage" -args "community" -args "gno-guild" -args "Gno Builders Guild" -args "woman-3" -args "https://example.com/guild-cover.png"
 BOB_H="${BOB:0:10}"
-GUILD_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v0:$BOB_H/gno-guild")
+GUILD_OUT=$(gnokey query vm/qrender -remote "$RPC" -data "gno.land/r/nym-croft001/croft/v1:$BOB_H/gno-guild")
 echo "$GUILD_OUT" | grep -q "Gno Builders Guild"
 echo "$GUILD_OUT" | grep -q "by \*\*Bob Builder\*\*"
 echo "$GUILD_OUT" | grep -q "woman-3.png"

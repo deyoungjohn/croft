@@ -11,7 +11,7 @@ const RPC_URLS: Record<string, string> = {
 
 const REALM_PATH =
   process.env.NEXT_PUBLIC_CROFT_REALM_PATH ||
-  "gno.land/r/nym-croft001/croft/v0";
+  "gno.land/r/nym-croft001/croft/v1";
 
 const SLUG_RE = /^[a-z0-9_-]{1,40}(?:\/[a-z0-9_-]{1,40})?$/;
 

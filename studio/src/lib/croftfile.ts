@@ -80,7 +80,7 @@ export function validateRealHttpsURL(val: string, allowRealmPath = false): strin
   if (!s) return undefined;
   if (allowRealmPath && s.startsWith("/r/")) {
     if (!/^\/r\/[a-z0-9_-]+\/[a-z0-9_/:.-]+$/i.test(s)) {
-      return "Enter a valid Gno realm path (e.g. /r/nym-croft001/croft/v0).";
+      return "Enter a valid Gno realm path (e.g. /r/nym-croft001/croft/v1).";
     }
     return undefined;
   }
@@ -307,7 +307,7 @@ export function hasFieldErrors(fe: StudioFieldErrors): boolean {
 }
 
 /**
- * Compiles a StudioPage into a canonical Croftfile matching gno/p/croftkit/v0/croftfile.gno.
+ * Compiles a StudioPage into a canonical Croftfile matching gno/p/croftkit/v1/croftfile.gno.
  */
 function sanitizeWidgetCfgForCompile(kind: WidgetKind, cfg: string): string {
   if (!cfg) return "";
@@ -471,7 +471,7 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
 }
 
 /**
- * Validates a StudioPage + compiled Croftfile against croftkit/v0 on-chain limits.
+ * Validates a StudioPage + compiled Croftfile against croftkit/v1 on-chain limits.
  */
 export function validateStudioPage(page: StudioPage, rawTags?: string): string[] {
   const fe = validateStudioFields(page, rawTags);
@@ -488,7 +488,7 @@ export function validateStudioPage(page: StudioPage, rawTags?: string): string[]
 }
 
 /**
- * Full pre-publish widget validation matching gno/p/croftkit/v0 and stateful widget realms 1-to-1
+ * Full pre-publish widget validation matching gno/p/croftkit/v1 and stateful widget realms 1-to-1
  * so invalid widget configs are caught inline in Studio BEFORE Adena ever opens.
  */
 export function validateWidgetSlot(
@@ -748,7 +748,7 @@ export interface RawCroftfileValidation {
 }
 
 /**
- * Strictly validates a raw pasted/edited Croftfile string against on-chain croftkit/v0 rules.
+ * Strictly validates a raw pasted/edited Croftfile string against on-chain croftkit/v1 rules.
  */
 export function validateRawCroftfile(src: string, fallbackSlug = "my-page"): RawCroftfileValidation {
   const normalized = src.replace(/\r\n/g, "\n");

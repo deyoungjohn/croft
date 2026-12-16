@@ -20,7 +20,7 @@ fi
 
 echo "=== 1. Marking $DEMO_KEY ($DEMO_ADDR) as team wallet (excluded from external metrics) ==="
 gnokey maketx call \
-  -pkgpath "gno.land/r/nym-croft001/croft/v0" \
+  -pkgpath "gno.land/r/nym-croft001/croft/v1" \
   -func "AddTeamWallet" \
   -args "$DEMO_ADDR" \
   -gas-fee 1000000ugnot -gas-wanted 10000000 \
@@ -29,7 +29,7 @@ gnokey maketx call \
 
 echo "=== 2. Applying developer.croft from $ADMIN_KEY ==="
 gnokey maketx call \
-  -pkgpath "gno.land/r/nym-croft001/croft/v0" \
+  -pkgpath "gno.land/r/nym-croft001/croft/v1" \
   -func "ApplyCroftfile" \
   -args "$(cat "$ROOT_DIR/agent/examples/developer.croft")" \
   -gas-fee 1000000ugnot -gas-wanted 60000000 \
@@ -38,7 +38,7 @@ gnokey maketx call \
 
 echo "=== 3. Applying community_dice.croft from $DEMO_KEY ==="
 gnokey maketx call \
-  -pkgpath "gno.land/r/nym-croft001/croft/v0" \
+  -pkgpath "gno.land/r/nym-croft001/croft/v1" \
   -func "ApplyCroftfile" \
   -args "$(cat "$ROOT_DIR/agent/examples/community_dice.croft")" \
   -gas-fee 1000000ugnot -gas-wanted 60000000 \
