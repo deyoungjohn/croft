@@ -484,40 +484,14 @@ export default function VisualBuilder({
             ))}
           </div>
 
-          {/* 6-Circle gnoweb Color Selector Popover */}
+          {/* 6-Circle gnoweb Button Color Selector Popover */}
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-normal text-zinc-400">Color:</span>
             <PalettePicker
-              title="Page Color"
+              title="Button Color"
               value={page.accent}
-              onValueChange={(accent) =>
-                patch({
-                  accent,
-                  // Preserve existing Link color instead of silently overwriting it
-                  linkColor: page.linkColor ?? (page.accent || "green"),
-                })
-              }
+              onValueChange={(accent) => patch({ accent })}
             />
-          </div>
-
-          {/* Customizable Page Link Color (decoupled from Color; explicit Match button syncs) */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-normal text-zinc-400">Links:</span>
-            <PalettePicker
-              title="Link Color"
-              value={page.linkColor || page.accent}
-              onValueChange={(linkColor) => patch({ linkColor })}
-            />
-            {page.linkColor && page.linkColor !== (page.accent || "green") && (
-              <button
-                type="button"
-                onClick={() => patch({ linkColor: undefined })}
-                title="Reset links to match page color"
-                className="rounded-md border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 transition hover:border-emerald-500/50 hover:text-emerald-300"
-              >
-                Match
-              </button>
-            )}
           </div>
 
           {/* Page Emoji Modal Trigger */}

@@ -1377,7 +1377,15 @@ export default function StudioApp() {
                 onClick={() => {
                   if (!draftValidation.ok || !draftValidation.page) return;
                   const nextPage = { ...draftValidation.page, slug: page.slug };
-                  setPage(nextPage);
+                  justStartedBlankRef.current = false;
+                  setActiveType(nextPage.type);
+                  setDrafts((prev) => ({
+                    ...prev,
+                    [nextPage.type]: {
+                      page: nextPage,
+                      rawTags: nextPage.tags.join(", "),
+                    },
+                  }));
                   setShowCroftfile(false);
                   setActionToast({
                     ok: true,

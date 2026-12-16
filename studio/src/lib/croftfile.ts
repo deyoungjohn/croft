@@ -366,8 +366,6 @@ export function compileCroftfile(page: StudioPage): string {
   }
   if (page.buttons && page.buttons !== "filled") lines.push(`buttons: ${page.buttons}`);
   if (page.accent && page.accent !== "green") lines.push(`accent: ${page.accent}`);
-  const effAccent = page.accent || "green";
-  if (page.linkColor && page.linkColor !== effAccent) lines.push(`link-color: ${page.linkColor}`);
   if (page.cards && page.cards !== "cards") lines.push(`cards: ${page.cards}`);
   if (page.emojis === "on") lines.push(`emojis: on`);
 
