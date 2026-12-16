@@ -3,6 +3,7 @@ import {
   AccentColor,
   ButtonStyle,
   CardStyle,
+  WidgetEmojis,
   PageType,
   StudioPage,
   Theme,
@@ -368,6 +369,7 @@ export function compileCroftfile(page: StudioPage): string {
   const effAccent = page.accent || "green";
   if (page.linkColor && page.linkColor !== effAccent) lines.push(`link-color: ${page.linkColor}`);
   if (page.cards && page.cards !== "cards") lines.push(`cards: ${page.cards}`);
+  if (page.emojis === "on") lines.push(`emojis: on`);
 
   for (const slot of page.slots) {
     const cfg = sanitizeWidgetCfgForCompile(slot.kind, slot.cfg.trim());
@@ -396,6 +398,7 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
     buttons: "filled",
     accent: "green",
     cards: "cards",
+    emojis: "off",
     slots: [],
   };
 
@@ -448,11 +451,16 @@ export function parseCroftfile(src: string, fallbackSlug = "my-page"): StudioPag
       case "cards":
         if (val === "cards" || val === "compact") page.cards = val as CardStyle;
         break;
+      case "emojis":
+        if (val.toLowerCase() === "on" || val.toLowerCase() === "off") {
+          page.emojis = val.toLowerCase() as WidgetEmojis;
+        }
+        break;
       case "widget": {
         const pipe = val.indexOf("|");
         const kind = (pipe >= 0 ? val.slice(0, pipe) : val).trim() as WidgetKind;
         const cfg = (pipe >= 0 ? val.slice(pipe + 1) : "").trim();
-        if (VALID_KINDS.has(kind)) {
+        if (VALID_KINDS.has(kind) || /^[a-z0-9][a-z0-9_-]{0,31}\.[a-z0-9][a-z0-9_-]{0,31}$/.test(kind)) {
           page.slots.push({ id: nextSlotId(), kind, cfg });
         }
         break;
@@ -708,4 +716,177 @@ export function validateWidgetSlot(
     }
   }
   return undefined;
+}
+
+const ALLOWED_CROFTFILE_KEYS = new Set([
+  "title",
+  "type",
+  "tags",
+  "theme",
+  "icon",
+  "avatar",
+  "cover",
+  "buttons",
+  "accent",
+  "link-color",
+  "cards",
+  "emojis",
+  "widget",
+]);
+
+const COMMUNITY_KIND_RE = /^[a-z0-9][a-z0-9_-]{0,31}\.[a-z0-9][a-z0-9_-]{0,31}$/;
+
+function byteLen(s: string): number {
+  return new TextEncoder().encode(s).length;
+}
+
+export interface RawCroftfileValidation {
+  ok: boolean;
+  errors: string[];
+  bytes: number;
+  page?: StudioPage;
+}
+
+/**
+ * Strictly validates a raw pasted/edited Croftfile string against on-chain croftkit/v0 rules.
+ */
+export function validateRawCroftfile(src: string, fallbackSlug = "my-page"): RawCroftfileValidation {
+  const normalized = src.replace(/\r\n/g, "\n");
+  const bytes = byteLen(normalized);
+  const errors: string[] = [];
+
+  if (!normalized.trim()) {
+    return { ok: false, errors: ["Croftfile cannot be empty."], bytes };
+  }
+  if (bytes > MAX_FILE_BYTES) {
+    errors.push(`Croftfile exceeds ${MAX_FILE_BYTES} B on-chain limit (${bytes} B).`);
+  }
+
+  const seenSingle = new Set<string>();
+  let widgetCount = 0;
+  const lines = normalized.split("\n");
+
+  for (let i = 0; i < lines.length; i++) {
+    const lineNum = i + 1;
+    const raw = lines[i];
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+
+    if (/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(raw)) {
+      errors.push(`Line ${lineNum}: contains non-printable control characters.`);
+      continue;
+    }
+
+    const colon = line.indexOf(":");
+    if (colon <= 0) {
+      errors.push(`Line ${lineNum}: expected 'key: value' syntax.`);
+      continue;
+    }
+
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const val = line.slice(colon + 1).trim();
+
+    if (!ALLOWED_CROFTFILE_KEYS.has(key)) {
+      errors.push(`Line ${lineNum}: unknown key '${key}'.`);
+      continue;
+    }
+    if (key !== "widget") {
+      if (seenSingle.has(key)) {
+        errors.push(`Line ${lineNum}: duplicate '${key}' key.`);
+        continue;
+      }
+      seenSingle.add(key);
+    }
+
+    switch (key) {
+      case "title":
+        if (!val) errors.push(`Line ${lineNum}: title cannot be empty.`);
+        else if (val.length > MAX_TITLE_CHARS) errors.push(`Line ${lineNum}: title exceeds ${MAX_TITLE_CHARS} characters.`);
+        break;
+      case "type": {
+        const norm = (val.toLowerCase() === "personal" ? "portfolio" : val.toLowerCase()) as PageType;
+        if (!VALID_TYPES.has(norm)) {
+          errors.push(`Line ${lineNum}: invalid type '${val}' (allowed: community, event, project, campaign, portfolio).`);
+        }
+        break;
+      }
+      case "tags": {
+        const tags = val.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
+        if (tags.length > MAX_TAGS) {
+          errors.push(`Line ${lineNum}: max ${MAX_TAGS} tags allowed.`);
+        }
+        for (const t of tags) {
+          if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(t)) {
+            errors.push(`Line ${lineNum}: invalid tag '${t}' (lowercase letters, digits, hyphens only).`);
+          }
+        }
+        break;
+      }
+      case "theme":
+        if (!VALID_THEMES.has(val.toLowerCase() as Theme)) {
+          errors.push(`Line ${lineNum}: invalid theme '${val}' (allowed: ember, oak, moss).`);
+        }
+        break;
+      case "buttons":
+        if (val.toLowerCase() !== "filled" && val.toLowerCase() !== "outline") {
+          errors.push(`Line ${lineNum}: invalid buttons '${val}' (allowed: filled, outline).`);
+        }
+        break;
+      case "accent":
+      case "link-color":
+        if (!VALID_ACCENTS.has(val.toLowerCase() as AccentColor)) {
+          errors.push(`Line ${lineNum}: invalid ${key} '${val}' (allowed: green, blue, amber, coral, purple, neutral).`);
+        }
+        break;
+      case "cards":
+        if (val.toLowerCase() !== "cards" && val.toLowerCase() !== "compact") {
+          errors.push(`Line ${lineNum}: invalid cards '${val}' (allowed: cards, compact).`);
+        }
+        break;
+      case "emojis":
+        if (val.toLowerCase() !== "off" && val.toLowerCase() !== "on") {
+          errors.push(`Line ${lineNum}: invalid emojis '${val}' (allowed: off, on).`);
+        }
+        break;
+      case "cover": {
+        const urlErr = validateRealHttpsURL(val, false);
+        if (urlErr) errors.push(`Line ${lineNum}: cover ${urlErr}`);
+        break;
+      }
+      case "avatar": {
+        const isPreset = /^[a-z0-9_-]{1,24}$/i.test(val);
+        if (!isPreset) {
+          const urlErr = validateRealHttpsURL(val, false);
+          if (urlErr) errors.push(`Line ${lineNum}: avatar must be a preset name or valid https:// URL.`);
+        }
+        break;
+      }
+      case "widget": {
+        widgetCount++;
+        if (widgetCount > MAX_SLOTS) {
+          errors.push(`Line ${lineNum}: too many widgets (max ${MAX_SLOTS}).`);
+          break;
+        }
+        const pipe = val.indexOf("|");
+        const kind = (pipe >= 0 ? val.slice(0, pipe) : val).trim();
+        const cfg = (pipe >= 0 ? val.slice(pipe + 1) : "").trim();
+        if (!kind || (!VALID_KINDS.has(kind as WidgetKind) && !COMMUNITY_KIND_RE.test(kind))) {
+          errors.push(`Line ${lineNum}: unknown widget kind '${kind}'.`);
+        }
+        if (byteLen(cfg) > MAX_SLOT_CFG_BYTES) {
+          errors.push(`Line ${lineNum}: widget '${kind}' config exceeds ${MAX_SLOT_CFG_BYTES} B.`);
+        }
+        if (/<gno-/i.test(cfg)) {
+          errors.push(`Line ${lineNum}: raw <gno-*> tags are not allowed inside widget configs.`);
+        }
+        break;
+      }
+    }
+  }
+
+  if (errors.length > 0) {
+    return { ok: false, errors, bytes };
+  }
+  const page = parseCroftfile(normalized, fallbackSlug);
+  return { ok: true, errors: [], bytes, page };
 }

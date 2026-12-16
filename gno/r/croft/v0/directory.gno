@@ -90,13 +90,13 @@ func renderDirectory(sub string) string {
 
 	// Inline insertion sort (FL-007: Gno stdlib omits sort.Slice).
 	for i := 1; i < len(list); i++ {
-		cur := list[i]
+		entry := list[i]
 		j := i - 1
-		for j >= 0 && dirBefore(cur, list[j], mode) {
+		for j >= 0 && dirBefore(entry, list[j], mode) {
 			list[j+1] = list[j]
 			j--
 		}
-		list[j+1] = cur
+		list[j+1] = entry
 	}
 
 	b.WriteString("## Pages\n\n")

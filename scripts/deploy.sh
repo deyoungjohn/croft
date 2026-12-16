@@ -70,8 +70,8 @@ deploy_pkg() {
     -pkgpath "$pkgpath" \
     -pkgdir "$pkgdir" \
     -gas-fee 1000000ugnot \
-    -gas-wanted 50000000 \
-    -max-deposit 50000000ugnot \
+    -gas-wanted 300000000 \
+    -max-deposit 100000000ugnot \
     -chainid "$CHAIN_ID" \
     -remote "$RPC" \
     -broadcast \

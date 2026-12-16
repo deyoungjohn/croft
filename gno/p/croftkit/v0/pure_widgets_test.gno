@@ -83,8 +83,14 @@ func TestPureWidgetsHappyPathAndSecurity(t *testing.T) {
 		t.Errorf("roadmap should reject unknown status")
 	}
 	rOut := rw.Render(ctx("[done] Shipped <gno-button /> ; [active] Now"))
-	if strings.Contains(rOut, "<gno-button") || !strings.Contains(rOut, "✅") || !strings.Contains(rOut, "🚧") {
-		t.Errorf("roadmap render/sanitization unexpected:\n%s", rOut)
+	if strings.Contains(rOut, "<gno-button") || !strings.Contains(rOut, "**done:**") || !strings.Contains(rOut, "**active:**") || strings.Contains(rOut, "✅") {
+		t.Errorf("roadmap render/sanitization (emojis off) unexpected:\n%s", rOut)
+	}
+	onCtx := ctx("[done] Shipped ; [active] Now")
+	onCtx.WidgetEmojis = WidgetEmojisOn
+	rOutOn := rw.Render(onCtx)
+	if !strings.Contains(rOutOn, "✅") || !strings.Contains(rOutOn, "🚧") {
+		t.Errorf("roadmap render (emojis on) unexpected:\n%s", rOutOn)
 	}
 
 	// 4. FAQ

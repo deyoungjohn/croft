@@ -43,6 +43,9 @@ export default function LivePreview({
     : "bg-[#fafafa] text-[#171717] border-zinc-200";
 
   const compact = page.cards === "compact";
+  const showEmojis = page.emojis === "on";
+  const em = (icon: string) => (showEmojis ? `${icon} ` : "");
+  const bolt = showEmojis ? " ⚡" : "";
   const slotCardCls = dark
     ? "rounded-xl border border-zinc-800 bg-[#121215] p-4 shadow-sm"
     : "rounded-xl border border-zinc-200 bg-white p-4 shadow-sm";
@@ -134,10 +137,7 @@ export default function LivePreview({
                       style={btnPrimaryStyle}
                       className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold"
                     >
-                      👉 {ctaLabel}
-                    </span>
-                    <span className={`text-xs font-normal italic ${muted}`}>
-                      ({ctaURL.replace(/^https?:\/\//, "").split("/")[0]})
+                      {em("👉")}{ctaLabel}
                     </span>
                   </div>
                 )}
@@ -196,12 +196,12 @@ export default function LivePreview({
                 style={btnPrimaryStyle}
                 className={`inline-flex items-center rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}
               >
-                ✍️ {isComm ? "Post member update" : "Post update"} ⚡
+                {em("✍️")}{isComm ? "Post member update" : "Post update"}{bolt}
               </button>
               <span className={`font-normal italic ${muted}`}>
                 {isComm
-                  ? "Member updates · non-members can ❤️ like & 💬 reply."
-                  : "Owner updates · visitors can ❤️ like & 💬 reply."}
+                  ? `Member updates · non-members can ${em("❤️")}like & ${em("💬")}reply.`
+                  : `Owner updates · visitors can ${em("❤️")}like & ${em("💬")}reply.`}
               </span>
             </div>
             {compact ? (
@@ -209,17 +209,17 @@ export default function LivePreview({
                 <span className="font-semibold">@{page.slug || "owner"}</span>
                 <span>— Your on-chain posts will appear here cleanly inline.</span>
                 <span className={`italic ${muted}`}>(Live UTC)</span>
-                <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnBase}`}>❤️ 0 ⚡</button>
-                <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnBase}`}>💬 0 ⚡</button>
+                <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnBase}`}>{showEmojis ? "❤️ 0 ⚡" : "Like 0"}</button>
+                <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${btnBase}`}>{showEmojis ? "💬 0 ⚡" : "Reply 0"}</button>
               </div>
             ) : (
               <div className={frameCls}>
                 <div className="text-xs font-semibold">@{page.slug || "owner"}</div>
-                <p className="mt-1.5 text-sm font-[450]">Your on-chain posts will appear here with UTC timestamps, ❤️ likes, and 💬 replies.</p>
+                <p className="mt-1.5 text-sm font-[450]">Your on-chain posts will appear here with UTC timestamps, {em("❤️")}likes, and {em("💬")}replies.</p>
                 <div className={`mt-2 flex items-center gap-2 text-xs ${muted}`}>
                   <span className="font-normal italic">Live UTC timestamp</span>
-                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2 py-0.5 font-semibold ${btnBase}`}>❤️ 0 ⚡</button>
-                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2 py-0.5 font-semibold ${btnBase}`}>💬 0 ⚡</button>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2 py-0.5 font-semibold ${btnBase}`}>{showEmojis ? "❤️ 0 ⚡" : "Like 0"}</button>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2 py-0.5 font-semibold ${btnBase}`}>{showEmojis ? "💬 0 ⚡" : "Reply 0"}</button>
                 </div>
               </div>
             )}
@@ -261,7 +261,7 @@ export default function LivePreview({
                     style={btnPrimaryStyle}
                     className={`rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}
                   >
-                    Vote: {opt} ⚡
+                    Vote: {opt}{bolt}
                   </button>
                 ))}
               </div>
@@ -295,8 +295,8 @@ export default function LivePreview({
                 <div className="text-sm font-semibold">{rsvpTitle || page.title || "Event RSVP"}</div>
                 <div className="mt-1.5 text-xs font-normal">░░░░░░░░░░ 0 / {cap} seats</div>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnPrimaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}>🎟️ RSVP ⚡</button>
-                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}>🕵️ Private RSVP ⚡</button>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnPrimaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}>{em("🎟️")}RSVP{bolt}</button>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}>{em("🕵️")}Private RSVP{bolt}</button>
                 </div>
               </div>
               <div className={frameCls}>
@@ -331,8 +331,8 @@ export default function LivePreview({
           return (
             <div className="space-y-2.5">
               <div className={frameCls}>
-                <div className="text-sm font-bold">🎯 {label}</div>
-                <div className="mt-1.5 text-xs font-[450]">👥 <strong className="font-semibold">0 backers</strong> supported this campaign</div>
+                <div className="text-sm font-bold">{em("🎯")}{label}</div>
+                <div className="mt-1.5 text-xs font-[450]">{em("👥")}<strong className="font-semibold">0 backers</strong> supported this campaign</div>
                 <div className="mt-1 text-xs font-[450]"><strong className="font-semibold">0% funded</strong> · <strong className="font-semibold">0 / {goal} GNOT</strong></div>
                 <div className="mt-2 text-xs font-normal">░░░░░░░░░░</div>
               </div>
@@ -340,14 +340,14 @@ export default function LivePreview({
                 <div className="grid grid-cols-2 gap-2">
                   {amounts.map((a, i) => (
                     <button key={i} type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>
-                      Fund {a} GNOT ⚡
+                      {em("⚡")}Fund {a} GNOT{bolt}
                     </button>
                   ))}
-                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>Custom Amount ⚡</button>
-                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>🕵️ Fund Privately ⚡</button>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>{em("⚡")}Custom Amount{bolt}</button>
+                  <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>{em("🕵️")}Fund Privately{bolt}</button>
                 </div>
                 <p className={`mt-2 text-[11px] font-normal italic ${muted}`}>
-                  🔒 Escrowed on-chain · Auto-pays out to{" "}
+                  {em("🔒")}Escrowed on-chain · Auto-pays out to{" "}
                   {beneficiary ? `${beneficiary.slice(0, 8)}…${beneficiary.slice(-4)}` : "page owner"} once goal is met.
                 </p>
               </div>
@@ -361,11 +361,11 @@ export default function LivePreview({
             <div className="grid grid-cols-2 gap-2">
               {amounts.map((a, i) => (
                 <button key={i} type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnPrimaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>
-                  {isDonate ? `${a} GNOT ⚡` : `Tip ${a} GNOT ⚡`}
+                  {isDonate ? `${a} GNOT${bolt}` : `${em("⚡")}Tip ${a} GNOT${bolt}`}
                 </button>
               ))}
               <button type="button" title={ON_CHAIN_TOOLTIP} onClick={triggerOnChainHint} style={btnSecondaryStyle} className={`rounded px-2.5 py-1.5 text-center text-xs font-semibold ${btnBase}`}>
-                {isDonate ? "🕵️ Donate privately ⚡" : "🕵️ Tip Privately ⚡"}
+                {isDonate ? `${em("🕵️")}Donate privately${bolt}` : `${em("🕵️")}Tip Privately${bolt}`}
               </button>
             </div>
           </div>
@@ -383,7 +383,7 @@ export default function LivePreview({
               style={btnPrimaryStyle}
               className={`inline-flex rounded px-2.5 py-1 text-xs font-semibold ${btnBase}`}
             >
-              ✍️ Sign the guestbook ⚡
+              {em("✍️")}Sign the guestbook{bolt}
             </button>
             <p className={`text-xs font-normal italic ${muted}`}>Visitor notes appear with display names, avatars &amp; UTC timestamps.</p>
           </div>
@@ -399,7 +399,7 @@ export default function LivePreview({
             ) : (
               <ul className="space-y-1 text-sm font-[450]">
                 {items.map((it, i) => {
-                  const icon = it.startsWith("[done]") ? "✅" : it.startsWith("[active]") ? "🚧" : it.startsWith("[goal]") ? "🎯" : "🗓️";
+                  const icon = showEmojis ? (it.startsWith("[done]") ? "✅" : it.startsWith("[active]") ? "🚧" : it.startsWith("[goal]") ? "🎯" : "🗓️") : "";
                   return (
                     <li key={i}>
                       {icon} {it.replace(/^\[(done|active|goal|planned)\]\s*/i, "")}
@@ -722,7 +722,7 @@ export default function LivePreview({
                 </div>
               )}
               {ctaLabel && ctaUrl.startsWith("https://") && (
-                <div className="pt-1 text-xs font-semibold text-emerald-400">👉 {ctaLabel}</div>
+                <div className="pt-1 text-xs font-semibold text-emerald-400">{em("👉")}{ctaLabel}</div>
               )}
             </div>
           </div>

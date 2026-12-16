@@ -61,13 +61,13 @@ func (HeroWidget) Render(ctx RenderCtx) string {
 			b.WriteString("\n\n")
 		}
 		if ctaURL != "" {
-			b.WriteString("👉 **[")
+			_ = ctaDomain
+			b.WriteString(EmojiPrefix(ctx, "👉"))
+			b.WriteString("**[")
 			b.WriteString(SanitizeInline(ctaLabel))
 			b.WriteString("](")
 			b.WriteString(ctaURL)
-			b.WriteString(")** _(")
-			b.WriteString(ctaDomain)
-			b.WriteString(")_\n\n")
+			b.WriteString(")**\n\n")
 		}
 		b.WriteString("</gno-columns>\n")
 		return b.String()
@@ -378,16 +378,19 @@ func (RoadmapWidget) Render(ctx RenderCtx) string {
 				st = "active"
 			}
 		}
-		icon := "🗓️"
-		switch st {
-		case "done":
-			icon = "✅"
-		case "active":
-			icon = "🚧"
-		}
 		b.WriteString("- ")
-		b.WriteString(icon)
-		b.WriteString(" **")
+		if ShowWidgetEmojis(ctx) {
+			icon := "🗓️"
+			switch st {
+			case "done":
+				icon = "✅"
+			case "active":
+				icon = "🚧"
+			}
+			b.WriteString(icon)
+			b.WriteByte(' ')
+		}
+		b.WriteString("**")
 		b.WriteString(st)
 		b.WriteString(":** ")
 		b.WriteString(SanitizeInline(it.Label))
@@ -541,14 +544,17 @@ func (CalloutWidget) Render(ctx RenderCtx) string {
 	if err != nil {
 		return "_Invalid callout configuration._"
 	}
-	icon := "ℹ️"
-	switch kind {
-	case "tip":
-		icon = "💡"
-	case "warning":
-		icon = "⚠️"
+	prefix := ""
+	if ShowWidgetEmojis(ctx) {
+		prefix = "ℹ️ "
+		switch kind {
+		case "tip":
+			prefix = "💡 "
+		case "warning":
+			prefix = "⚠️ "
+		}
 	}
-	return "<gno-frame>\n\n" + icon + " " + SanitizeInline(msg) + "\n\n</gno-frame>\n"
+	return "<gno-frame>\n\n" + prefix + SanitizeInline(msg) + "\n\n</gno-frame>\n"
 }
 
 func parseCalloutCfg(cfg string) (kind, msg string, err error) {

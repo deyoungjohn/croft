@@ -325,10 +325,10 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			URL()
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(postURL)
-		sb.WriteString(`" label="✍️ Post member update" variant="`)
+		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "✍️") + `Post member update" variant="`)
 		sb.WriteString(btnVariant)
 		sb.WriteString(`" />`)
-		sb.WriteString(" _Member updates · non-members can ❤️ like & 💬 reply below._\n\n")
+		sb.WriteString(" _Member updates · non-members can " + croftkit.EmojiPrefix(ctx, "❤️") + "like & " + croftkit.EmojiPrefix(ctx, "💬") + "reply below._\n\n")
 	} else {
 		sb.WriteString("### Updates\n\n")
 		postURL := txlink.Realm(realmPath).NewLink("PostForOwner").
@@ -336,10 +336,10 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			URL()
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(postURL)
-		sb.WriteString(`" label="✍️ Post update" variant="`)
+		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "✍️") + `Post update" variant="`)
 		sb.WriteString(btnVariant)
 		sb.WriteString(`" />`)
-		sb.WriteString(" _Owner updates · visitors can ❤️ like & 💬 reply below._\n\n")
+		sb.WriteString(" _Owner updates · visitors can " + croftkit.EmojiPrefix(ctx, "❤️") + "like & " + croftkit.EmojiPrefix(ctx, "💬") + "reply below._\n\n")
 	}
 
 	if f == nil || f.posts.Size() == 0 {
@@ -381,8 +381,8 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString(" _(")
 			sb.WriteString(ts)
 			sb.WriteString(")_ ")
-			sb.WriteString(`<gno-button href="` + likeURL + `" label="❤️ ` + strconv.Itoa(p.Likes.Size()) + `" variant="outline" /> `)
-			sb.WriteString(`<gno-button href="` + replyURL + `" label="💬 ` + strconv.Itoa(len(p.Replies)) + `" variant="outline" />`)
+			likeLbl := "Like "; if croftkit.ShowWidgetEmojis(ctx) { likeLbl = "❤️ " }; sb.WriteString(`<gno-button href="` + likeURL + `" label="` + likeLbl + strconv.Itoa(p.Likes.Size()) + `" variant="outline" /> `)
+			replyLbl := "Reply "; if croftkit.ShowWidgetEmojis(ctx) { replyLbl = "💬 " }; sb.WriteString(`<gno-button href="` + replyURL + `" label="` + replyLbl + strconv.Itoa(len(p.Replies)) + `" variant="outline" />`)
 			sb.WriteString("\n\n")
 			return false
 		}
@@ -398,8 +398,8 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("\n\n_")
 		sb.WriteString(ts)
 		sb.WriteString("_  ")
-		sb.WriteString(`<gno-button href="` + likeURL + `" label="❤️ ` + strconv.Itoa(p.Likes.Size()) + `" variant="outline" /> `)
-		sb.WriteString(`<gno-button href="` + replyURL + `" label="💬 ` + strconv.Itoa(len(p.Replies)) + `" variant="outline" />`)
+		likeLbl := "Like "; if croftkit.ShowWidgetEmojis(ctx) { likeLbl = "❤️ " }; sb.WriteString(`<gno-button href="` + likeURL + `" label="` + likeLbl + strconv.Itoa(p.Likes.Size()) + `" variant="outline" /> `)
+		replyLbl := "Reply "; if croftkit.ShowWidgetEmojis(ctx) { replyLbl = "💬 " }; sb.WriteString(`<gno-button href="` + replyURL + `" label="` + replyLbl + strconv.Itoa(len(p.Replies)) + `" variant="outline" />`)
 		sb.WriteByte('\n')
 
 		if len(p.Replies) > 0 {

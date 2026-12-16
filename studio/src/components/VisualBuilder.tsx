@@ -556,6 +556,28 @@ export default function VisualBuilder({
               </button>
             ))}
           </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-normal text-zinc-400">Widget Emojis:</span>
+            {(["off", "on"] as const).map((em) => {
+              const active = (page.emojis ?? "off") === em;
+              return (
+                <button
+                  key={em}
+                  type="button"
+                  onClick={() => patch({ emojis: em })}
+                  className={cn(
+                    "rounded-md border px-2.5 py-1 text-xs font-semibold capitalize transition",
+                    active
+                      ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-200"
+                      : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                  )}
+                >
+                  {em}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Human Avatar Picker — strictly visible only for Portfolio pages */}

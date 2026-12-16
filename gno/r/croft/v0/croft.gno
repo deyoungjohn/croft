@@ -173,6 +173,7 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 	page.Accent = spec.Accent
 	page.LinkColor = spec.LinkColor
 	page.CardStyle = spec.CardStyle
+	page.WidgetEmojis = spec.WidgetEmojis
 	page.Slots = spec.Slots
 	page.Updated = runtime.ChainHeight()
 	if page.Type == croftkit.PageTypeCommunity {
@@ -959,7 +960,8 @@ func Croftfile(handle string) string {
 		ButtonStyle: page.ButtonStyle,
 		Accent:      page.Accent,
 		LinkColor:   page.LinkColor,
-		CardStyle:   page.CardStyle,
+		CardStyle:    page.CardStyle,
+		WidgetEmojis: page.WidgetEmojis,
 		Slots:       page.Slots,
 	})
 }
@@ -1055,7 +1057,8 @@ func createPage(owner address, handle string, setPrimary bool) *Page {
 		ButtonStyle: croftkit.DefaultButtonStyle,
 		Accent:      croftkit.DefaultAccent,
 		LinkColor:   croftkit.DefaultAccent,
-		CardStyle:   croftkit.DefaultCardStyle,
+		CardStyle:    croftkit.DefaultCardStyle,
+		WidgetEmojis: croftkit.DefaultWidgetEmojis,
 		Created:     now,
 		Updated:     now,
 	}

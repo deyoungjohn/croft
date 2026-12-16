@@ -45,6 +45,7 @@ type Page struct {
 	Accent       string // green | blue | amber | coral | purple | neutral
 	LinkColor    string // optional link color override (defaults to Accent)
 	CardStyle    string // cards | compact
+	WidgetEmojis string // off | on
 	Slots        []croftkit.Slot
 	Created      int64 // block height
 	Updated      int64 // block height

@@ -38,7 +38,7 @@ func TestGuestbookButtonForgeryEscaped(cur realm, t *testing.T) {
 	if strings.Contains(out, "/r/evil$help") {
 		t.Fatalf("forged $help txlink survived in guestbook render:\n%s", out)
 	}
-	if !strings.Contains(out, "✍️ Sign the guestbook") {
+	if !strings.Contains(out, "Sign the guestbook") {
 		t.Fatalf("legitimate Sign button missing:\n%s", out)
 	}
 }

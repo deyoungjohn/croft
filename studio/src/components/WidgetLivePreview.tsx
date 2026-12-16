@@ -184,7 +184,7 @@ export default function WidgetLivePreview({ draft }: WidgetLivePreviewProps) {
   const ctaNode = hasCta ? (
     <div className="pt-2">
       <span className={cn("text-xs font-semibold break-words [overflow-wrap:anywhere]", ctaColorCls)}>
-        👉 {draft.ctaLabel.trim()}
+        {draft.ctaLabel.trim()}
         <ExternalLink className="ml-1 inline h-3 w-3 align-text-bottom opacity-75" />
       </span>
     </div>
