@@ -115,6 +115,18 @@ export default function VisualBuilder({
     }
   }, [focusSlotId, onClearFocusSlot]);
 
+  useEffect(() => {
+    if (!showModal) return;
+    const next = new Set<WidgetKind>();
+    for (const slot of page.slots) {
+      const single = isCommunityWidgetKind(slot.kind)
+        ? !communityWidgets.find((cw) => cw.kind === slot.kind)?.allowMultiple
+        : isSingletonWidget(slot.kind, page.type);
+      if (single) next.add(slot.kind);
+    }
+    setLockedSingletons(next);
+  }, [showModal, page.slots, page.type, communityWidgets]);
+
   const markTouched = (field: string) =>
     setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
 
@@ -127,10 +139,18 @@ export default function VisualBuilder({
   const remainingSlots = Math.max(0, MAX_SLOTS - page.slots.length);
   const currentPageMeta = PAGE_TYPES.find((p) => p.id === page.type) || PAGE_TYPES[0];
 
+  const isKindSingleton = (kind: WidgetKind) => {
+    if (isCommunityWidgetKind(kind)) {
+      const meta = communityWidgets.find((cw) => cw.kind === kind);
+      return !meta?.allowMultiple;
+    }
+    return isSingletonWidget(kind, page.type);
+  };
+
   const getExistingSingletons = () => {
     const existing = new Set<WidgetKind>();
     for (const slot of page.slots) {
-      if (isSingletonWidget(slot.kind, page.type)) {
+      if (isKindSingleton(slot.kind)) {
         existing.add(slot.kind);
       }
     }
@@ -171,7 +191,7 @@ export default function VisualBuilder({
     const safeKinds: WidgetKind[] = [];
 
     for (const kind of selectedKinds) {
-      const isSingle = isSingletonWidget(kind, page.type);
+      const isSingle = isKindSingleton(kind);
       if (isSingle && (liveSingletons.has(kind) || seenInBatch.has(kind))) {
         duplicates.push(getWidgetMeta(kind, page.type).label);
         continue;
@@ -756,7 +776,9 @@ export default function VisualBuilder({
                                 {meta.label}
                               </span>
                               <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
-                                {slot.kind}
+                                {isCommunityWidgetKind(slot.kind)
+                                  ? communityMeta?.tier || "community"
+                                  : slot.kind}
                               </span>
                               {slotErr && !isOpen && (
                                 <span className="ml-auto truncate text-[11px] font-normal text-red-400">
@@ -938,7 +960,7 @@ export default function VisualBuilder({
 
                     const searchOverlayItems = filtered.map((cw) => {
                       const kind = cw.kind as WidgetKind;
-                      const alreadyAdded = lockedSingletons.has(kind);
+                      const alreadyAdded = !cw.allowMultiple && lockedSingletons.has(kind);
                       const checked = !alreadyAdded && selectedKinds.includes(kind);
                       const disabled = alreadyAdded || (!checked && selectedKinds.length >= remainingSlots);
                       return {
@@ -976,7 +998,7 @@ export default function VisualBuilder({
                             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                               {pageItems.map((cw) => {
                                 const kind = cw.kind as WidgetKind;
-                                const alreadyAdded = lockedSingletons.has(kind);
+                                const alreadyAdded = !cw.allowMultiple && lockedSingletons.has(kind);
                                 const checked = !alreadyAdded && selectedKinds.includes(kind);
                                 const disabled = alreadyAdded || (!checked && selectedKinds.length >= remainingSlots);
                                 const displayTitle = formatCommunityWidgetName(cw.kind, cw.title);
@@ -1022,6 +1044,11 @@ export default function VisualBuilder({
                                         <span className="rounded bg-zinc-950/80 px-1.5 py-0.5 text-[10px] font-normal text-zinc-400">
                                           Sandboxed
                                         </span>
+                                        {cw.allowMultiple && (
+                                          <span className="rounded bg-zinc-950/80 px-1.5 py-0.5 text-[10px] font-normal text-emerald-400/90">
+                                            Repeatable
+                                          </span>
+                                        )}
                                       </div>
                                     </div>
                                     <span

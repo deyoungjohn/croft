@@ -21,12 +21,13 @@ var customWidgetOwners avl.Tree
 // noCodeWidget implements croftkit.Widget for user-authored no-code widgets
 // published directly from Croft Studio via PublishCustomWidget (1-tx Adena).
 type noCodeWidget struct {
-	kind        string
-	owner       address
-	title       string
-	description string
-	layout      string // "card" | "list" | "stats" | "callout"
-	defaultCfg  string
+	kind          string
+	owner         address
+	title         string
+	description   string
+	layout        string // "card" | "list" | "stats" | "callout"
+	defaultCfg    string
+	allowMultiple bool
 }
 
 func (w *noCodeWidget) Kind() string     { return w.kind }
@@ -316,8 +317,18 @@ func validateCustomWidgetSlug(slug string) error {
 // PublishCustomWidget lets any user publish or update a no-code community widget
 // in 1 transaction (no terminal or Gno realm deployment required).
 // Registered under "community.<slug>" at TierCommunity (<gno-foreign> sandbox).
+// Defaults to single-use per page (allowMultiple = false).
 func PublishCustomWidget(cur realm, slug, title, description, layout, templateCfg string) string {
-	caller := requireUserCaller(cur)
+	return publishCustomWidgetInternal(requireUserCaller(cur), slug, title, description, layout, templateCfg, false)
+}
+
+// PublishCustomWidgetWithOptions lets a widget creator also specify whether
+// their widget can be added more than once to a single Croft page.
+func PublishCustomWidgetWithOptions(cur realm, slug, title, description, layout, templateCfg string, allowMultiple bool) string {
+	return publishCustomWidgetInternal(requireUserCaller(cur), slug, title, description, layout, templateCfg, allowMultiple)
+}
+
+func publishCustomWidgetInternal(caller address, slug, title, description, layout, templateCfg string, allowMultiple bool) string {
 
 	cleanSlug := strings.ToLower(strings.TrimSpace(slug))
 	if err := validateCustomWidgetSlug(cleanSlug); err != nil {
@@ -385,20 +396,22 @@ func PublishCustomWidget(cur realm, slug, title, description, layout, templateCf
 	}
 
 	w := &noCodeWidget{
-		kind:        kind,
-		owner:       caller,
-		title:       cleanTitle,
-		description: cleanDesc,
-		layout:      cleanLayout,
-		defaultCfg:  cleanCfg,
+		kind:          kind,
+		owner:         caller,
+		title:         cleanTitle,
+		description:   cleanDesc,
+		layout:        cleanLayout,
+		defaultCfg:    cleanCfg,
+		allowMultiple: allowMultiple,
 	}
 	isNew := !kinds.Has(kind)
 	kinds.Set(kind, &KindEntry{
-		Kind:     kind,
-		Tier:     croftkit.TierCommunity,
-		Source:   "no-code:" + caller.String(),
-		W:        w,
-		Disabled: false,
+		Kind:          kind,
+		Tier:          croftkit.TierCommunity,
+		Source:        "no-code:" + caller.String(),
+		W:             w,
+		Disabled:      false,
+		AllowMultiple: allowMultiple,
 	})
 	customWidgetOwners.Set(kind, caller.String())
 	if isNew {
@@ -410,7 +423,7 @@ func PublishCustomWidget(cur realm, slug, title, description, layout, templateCf
 
 // CommunityCatalog returns tab-separated metadata lines for all active non-core
 // widgets (both developer-deployed realms and no-code community widgets):
-// kind \t tier \t source \t title \t layout \t description \t defaultCfg
+// kind \t tier \t source \t title \t layout \t description \t defaultCfg \t allowMultiple
 func CommunityCatalog() string {
 	var b strings.Builder
 	kinds.Iterate("", "", func(key string, val any) bool {
@@ -421,10 +434,12 @@ func CommunityCatalog() string {
 		title := entry.Kind
 		layout := "realm"
 		defaultCfg := ""
+		allowMultiple := entry.AllowMultiple
 		if ncw, ok := entry.W.(*noCodeWidget); ok {
 			title = ncw.title
 			layout = ncw.layout
 			defaultCfg = ncw.defaultCfg
+			allowMultiple = ncw.allowMultiple
 		}
 		b.WriteString(entry.Kind)
 		b.WriteByte('\t')
@@ -439,6 +454,12 @@ func CommunityCatalog() string {
 		b.WriteString(entry.W.Describe())
 		b.WriteByte('\t')
 		b.WriteString(defaultCfg)
+		b.WriteByte('\t')
+		if allowMultiple {
+			b.WriteString("true")
+		} else {
+			b.WriteString("false")
+		}
 		b.WriteByte('\n')
 		return false
 	})

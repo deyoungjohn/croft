@@ -680,6 +680,27 @@ func TestPublishCustomWidgetAndCommunityCatalog(cur realm, t *testing.T) {
 		PublishCustomWidget(cross(cur), "release-notes", "Hijack", "Evil", "card", "Hack")
 	})
 
+	// PublishCustomWidgetWithOptions sets allowMultiple=true in CommunityCatalog.
+	multiKind := PublishCustomWidgetWithOptions(
+		cross(cur),
+		"note-box",
+		"Note Box",
+		"Reusable note block",
+		"callout",
+		"Note :: Hello",
+		true,
+	)
+	if multiKind != "community.note-box" {
+		t.Fatalf("expected community.note-box, got %q", multiKind)
+	}
+	catAfter := CommunityCatalog()
+	if !strings.Contains(catAfter, "community.note-box\t") || !strings.Contains(catAfter, "Note :: Hello\ttrue") {
+		t.Fatalf("CommunityCatalog missing allowMultiple=true for note-box:\n%s", catAfter)
+	}
+	if !strings.Contains(catAfter, "\tfalse\n") {
+		t.Fatalf("CommunityCatalog missing allowMultiple=false for default widget:\n%s", catAfter)
+	}
+
 	// Bob CAN add Alice's published community widget to his own page in 1 tx
 	src := "title: Bob Project\ntype: project\ntheme: ember\nwidget: community.release-notes\n"
 	h := PublishCroftfile(cross(cur), "bob-proj", src)

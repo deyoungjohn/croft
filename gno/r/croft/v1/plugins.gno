@@ -54,12 +54,17 @@ func RegisterKind(cur realm, w croftkit.Widget) {
 		panic("invalid widget description: " + err.Error())
 	}
 
+	allowMultiple := false
+	if rw, ok := w.(interface{ AllowMultiple() bool }); ok {
+		allowMultiple = rw.AllowMultiple()
+	}
 	kinds.Set(kind, &KindEntry{
-		Kind:     kind,
-		Tier:     croftkit.TierCommunity,
-		Source:   pkgPath,
-		W:        w,
-		Disabled: false,
+		Kind:          kind,
+		Tier:          croftkit.TierCommunity,
+		Source:        pkgPath,
+		W:             w,
+		Disabled:      false,
+		AllowMultiple: allowMultiple,
 	})
 	metrics.ImportsKnown = append(metrics.ImportsKnown, kind)
 	recordFunctionCall("RegisterKind")

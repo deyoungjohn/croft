@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
       if (!line) continue;
       const parts = line.split("\t");
       if (parts.length < 6) continue;
-      const [kind, tier, source, title, layout, description, defaultCfg = ""] = parts;
+      const [kind, tier, source, title, layout, description, defaultCfg = "", allowMultipleRaw = "false"] = parts;
       if (!kind || !kind.includes(".")) continue;
       widgets.push({
         kind,
@@ -84,6 +84,7 @@ export async function GET(req: NextRequest) {
             : "realm",
         description: description || "Community widget",
         defaultCfg,
+        allowMultiple: allowMultipleRaw.trim().toLowerCase() === "true",
       });
     }
 

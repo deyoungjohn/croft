@@ -169,6 +169,7 @@ export interface CommunityWidgetMeta {
   layout: CustomWidgetLayout | "realm";
   description: string;
   defaultCfg: string;
+  allowMultiple?: boolean;
 }
 
 export interface CustomWidgetItem {
@@ -182,6 +183,7 @@ export interface CustomWidgetDraft {
   description: string;
   layout: CustomWidgetLayout;
   calloutTone?: CustomWidgetCalloutTone;
+  allowMultiple?: boolean;
   headline: string;
   subtitle: string;
   items: CustomWidgetItem[];
