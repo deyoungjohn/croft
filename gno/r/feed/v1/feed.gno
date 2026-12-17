@@ -29,6 +29,7 @@ const (
 	MaxRepliesPerPost = 20
 	MaxRenderPosts    = 5
 	MaxRenderReplies  = 3
+	EditWindowSeconds = 15 * 60 // 15 minutes
 )
 
 // ReplyItem is a short on-chain comment on a timeline post.
@@ -45,6 +46,7 @@ type PostItem struct {
 	Text      string
 	Height    int64
 	CreatedAt int64       // block Unix timestamp (seconds)
+	Edited    bool        // true once edited within EditWindowSeconds
 	Likes     avl.Tree    // liker address string -> true (1 like per address)
 	Replies   []ReplyItem // capped at MaxRepliesPerPost
 }
@@ -233,6 +235,53 @@ func postInternal(cur realm, owner address, pageID, text string, memberPost bool
 }
 
 // Like adds a single on-chain ❤️ reaction (1 per address per post).
+// EditPost updates a post's text. Only the original author may edit, and only
+// within 15 minutes (EditWindowSeconds) of when the post was created.
+func EditPost(cur realm, owner address, pageID string, seq uint64, text string) {
+	caller := requireUserCaller(cur)
+	p := getPost(owner, pageID, seq)
+	if p == nil {
+		panic("post not found")
+	}
+	if caller != p.Author {
+		panic("unauthorized: only the post author can edit this post")
+	}
+	if time.Now().Unix()-p.CreatedAt > EditWindowSeconds {
+		panic("edit window expired: posts can only be edited within 15 minutes of posting")
+	}
+	t := strings.TrimSpace(text)
+	if t == "" {
+		panic("post text cannot be empty")
+	}
+	if len(t) > MaxPostBytes {
+		panic("post exceeds max size of " + strconv.Itoa(MaxPostBytes) + " bytes")
+	}
+	if err := croftkit.CheckPrintableMultiline(t); err != nil {
+		panic("invalid post: " + err.Error())
+	}
+	p.Text = t
+	p.Edited = true
+}
+
+// DeletePost permanently removes a post from (owner, pageID), freeing its on-chain
+// state. Callable by the post author or the page owner.
+func DeletePost(cur realm, owner address, pageID string, seq uint64) {
+	caller := requireUserCaller(cur)
+	f := getFeed(owner, pageID)
+	if f == nil {
+		panic("post not found")
+	}
+	p := getPost(owner, pageID, seq)
+	if p == nil {
+		panic("post not found")
+	}
+	key := seqKey(seq)
+	if caller != p.Author && caller != owner {
+		panic("unauthorized: only the post author or page owner can delete this post")
+	}
+	f.posts.Remove(key)
+}
+
 func Like(cur realm, owner address, pageID string, seq uint64) {
 	liker := requireUserCaller(cur)
 	if !owner.IsValid() {
@@ -395,7 +444,11 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			}
 		}
 		ts := formatTimestamp(p.CreatedAt)
+		if p.Edited {
+			ts += " · edited"
+		}
 		seqStr := strconv.FormatUint(p.Seq, 10)
+		canEdit := time.Now().Unix()-p.CreatedAt <= EditWindowSeconds
 
 		likeURL := txlink.Realm(realmPath).NewLink("Like").
 			AddArgs("owner", ctx.Owner.String(), "pageID", pid, "seq", seqStr).
@@ -403,6 +456,28 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		replyURL := txlink.Realm(realmPath).NewLink("Reply").
 			AddArgs("owner", ctx.Owner.String(), "pageID", pid, "seq", seqStr).
 			URL()
+		editURL := txlink.Realm(realmPath).NewLink("EditPost").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid, "seq", seqStr).
+			URL()
+		deleteURL := txlink.Realm(realmPath).NewLink("DeletePost").
+			AddArgs("owner", ctx.Owner.String(), "pageID", pid, "seq", seqStr).
+			URL()
+
+		actionBtns := func() string {
+			likeLbl := "Like "
+			replyLbl := "Reply "
+			if croftkit.ShowWidgetEmojis(ctx) {
+				likeLbl = "❤️ "
+				replyLbl = "💬 "
+			}
+			btns := `<gno-button href="` + likeURL + `" label="` + likeLbl + strconv.Itoa(p.Likes.Size()) + `" variant="outline" /> ` +
+				`<gno-button href="` + replyURL + `" label="` + replyLbl + strconv.Itoa(len(p.Replies)) + `" variant="outline" />`
+			if canEdit {
+				btns += ` <gno-button href="` + editURL + `" label="Edit" variant="outline" />`
+			}
+			btns += ` <gno-button href="` + deleteURL + `" label="Delete" variant="outline" />`
+			return btns
+		}
 
 		if ctx.CardStyle == croftkit.CardStyleCompact {
 			sb.WriteString("**@")
@@ -412,8 +487,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString(" _(")
 			sb.WriteString(ts)
 			sb.WriteString(")_ ")
-			likeLbl := "Like "; if croftkit.ShowWidgetEmojis(ctx) { likeLbl = "❤️ " }; sb.WriteString(`<gno-button href="` + likeURL + `" label="` + likeLbl + strconv.Itoa(p.Likes.Size()) + `" variant="outline" /> `)
-			replyLbl := "Reply "; if croftkit.ShowWidgetEmojis(ctx) { replyLbl = "💬 " }; sb.WriteString(`<gno-button href="` + replyURL + `" label="` + replyLbl + strconv.Itoa(len(p.Replies)) + `" variant="outline" />`)
+			sb.WriteString(actionBtns())
 			sb.WriteString("\n\n")
 			return false
 		}
@@ -429,8 +503,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("\n\n_")
 		sb.WriteString(ts)
 		sb.WriteString("_  ")
-		likeLbl := "Like "; if croftkit.ShowWidgetEmojis(ctx) { likeLbl = "❤️ " }; sb.WriteString(`<gno-button href="` + likeURL + `" label="` + likeLbl + strconv.Itoa(p.Likes.Size()) + `" variant="outline" /> `)
-		replyLbl := "Reply "; if croftkit.ShowWidgetEmojis(ctx) { replyLbl = "💬 " }; sb.WriteString(`<gno-button href="` + replyURL + `" label="` + replyLbl + strconv.Itoa(len(p.Replies)) + `" variant="outline" />`)
+		sb.WriteString(actionBtns())
 		sb.WriteByte('\n')
 
 		if len(p.Replies) > 0 {
