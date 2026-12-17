@@ -54,11 +54,12 @@ type Page struct {
 
 // KindEntry describes a registered widget kind and its trust tier.
 type KindEntry struct {
-	Kind     string
-	Tier     string // core | verified | community
-	Source   string // package path that provides/registered it
-	W        croftkit.Widget
-	Disabled bool // maintainer kill switch
+	Kind          string
+	Tier          string // core | verified | community
+	Source        string // package path that provides/registered it
+	W             croftkit.Widget
+	Disabled      bool // maintainer kill switch
+	AllowMultiple bool // true if page builders may add this widget more than once per page
 }
 
 // Profile stores a user's optional display name and avatar across Croft.

@@ -65,6 +65,7 @@ function createInitialWidgetDraft(): CustomWidgetDraft {
     title: "",
     description: "",
     layout: "card",
+    allowMultiple: false,
     headline: "",
     subtitle: "",
     items: [],
@@ -715,13 +716,15 @@ export default function StudioApp() {
       const cleanDesc = widgetDraft.description.trim();
       const compiledCfg = compileCustomWidgetCfg(widgetDraft);
 
+      const allowMultiple = Boolean(widgetDraft.allowMultiple);
       const { hash } = await publishCustomWidgetViaAdena(
         addr,
         cleanSlug,
         cleanTitle,
         cleanDesc,
         widgetDraft.layout,
-        compiledCfg
+        compiledCfg,
+        allowMultiple
       );
 
       const publishedKind = `community.${cleanSlug}` as CommunityWidgetMeta["kind"];
@@ -734,6 +737,7 @@ export default function StudioApp() {
           layout: widgetDraft.layout,
           description: cleanDesc,
           defaultCfg: compiledCfg,
+          allowMultiple,
         };
         const exists = prev.some((w) => w.kind === publishedKind);
         return exists ? prev.map((w) => (w.kind === publishedKind ? nextEntry : w)) : [nextEntry, ...prev];

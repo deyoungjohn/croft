@@ -170,11 +170,16 @@ export async function publishCustomWidgetViaAdena(
   title: string,
   description: string,
   layout: string,
-  templateCfg: string
+  templateCfg: string,
+  allowMultiple = false
 ): Promise<{ hash: string }> {
   if (!hasAdena() || !window.adena) {
     throw new Error("Adena wallet extension not detected.");
   }
+  const func = allowMultiple ? "PublishCustomWidgetWithOptions" : "PublishCustomWidget";
+  const args = allowMultiple
+    ? [slug, title, description, layout, templateCfg, "true"]
+    : [slug, title, description, layout, templateCfg];
   const res = await window.adena.DoContract({
     messages: [
       {
@@ -183,8 +188,8 @@ export async function publishCustomWidgetViaAdena(
           caller: callerAddress,
           send: "",
           pkg_path: CROFT_REALM_PATH,
-          func: "PublishCustomWidget",
-          args: [slug, title, description, layout, templateCfg],
+          func,
+          args,
         },
       },
     ],
