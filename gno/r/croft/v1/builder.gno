@@ -226,27 +226,76 @@ func renderEdit(handle string) string {
 	return b.String()
 }
 
+// formatCommunityWidgetTitle strips any creator address or namespace prefix
+// (e.g. "g1e8tw...8acy.countdown" -> "Countdown") so catalog cards lead with
+// the widget name rather than the creator's address.
+func formatCommunityWidgetTitle(kind string) string {
+	slug := kind
+	if dot := strings.IndexByte(slug, '.'); dot >= 0 && dot+1 < len(slug) {
+		slug = slug[dot+1:]
+	}
+	parts := strings.FieldsFunc(slug, func(r rune) bool {
+		return r == '-' || r == '_' || r == '.'
+	})
+	if len(parts) == 0 {
+		return croftkit.SanitizeInline(kind)
+	}
+	for i, part := range parts {
+		if len(part) > 0 && part[0] >= 'a' && part[0] <= 'z' {
+			parts[i] = string(part[0]-('a'-'A')) + part[1:]
+		}
+	}
+	return croftkit.SanitizeInline(strings.Join(parts, " "))
+}
+
 func renderCatalog() string {
 	var b strings.Builder
 	b.WriteString("# " + inlineCroftIcon() + " Croft Widget Catalog\n\n")
-	b.WriteString("All registered widget kinds available in Croftfiles and the browser builder.\n\n")
+	b.WriteString("Intrinsic widgets built into Croft and third-party widgets registered on-chain by the community.\n\n")
 
-	b.WriteString("| Kind | Tier | Budget | Description | Source |\n")
-	b.WriteString("|---|---|---|---|---|\n")
+	var external []*KindEntry
+	b.WriteString("## Intrinsic widgets\n\n")
+	b.WriteString("_Built into Croft — statically imported core widgets (`core`, 4 KB budget)._\n\n")
+	b.WriteString("| Widget | Budget | Description |\n")
+	b.WriteString("|---|---|---|\n")
 	kinds.Iterate("", "", func(_ string, val any) bool {
 		entry := val.(*KindEntry)
 		if entry.Disabled {
 			return false
 		}
+		if entry.Tier != croftkit.TierCore {
+			external = append(external, entry)
+			return false
+		}
 		budget := croftkit.BudgetForTier(entry.Tier).MaxBytes
-		b.WriteString("| `" + entry.Kind + "` | `" + entry.Tier + "` | " + strconv.Itoa(budget) + " B | " + croftkit.SanitizeInline(entry.W.Describe()) + " | `" + entry.Source + "` |\n")
+		desc := strings.ReplaceAll(croftkit.SanitizeInline(entry.W.Describe()), "|", `\|`)
+		b.WriteString("| `" + entry.Kind + "` | " + strconv.Itoa(budget) + " B | " + desc + " |\n")
 		return false
 	})
 
-	b.WriteString("\n## Trust tiers\n\n")
-	b.WriteString("- **`core`** (4 KB): First-party widgets imported statically; buttons built only from validated owner config.\n")
-	b.WriteString("- **`verified`** (2 KB): Third-party widgets reviewed by Croft maintainers; `<gno-button>`, txlinks, and raw HTML escaped.\n")
-	b.WriteString("- **`community`** (1 KB): Unreviewed third-party widgets; strict sanitization inside a `<gno-foreign>` sandbox box.\n\n")
+	b.WriteString("\n## Community widgets\n\n")
+	b.WriteString("_Third-party widgets registered on-chain by the community (`verified` 2 KB · `community` 1 KB, sandboxed)._\n\n")
+	if len(external) == 0 {
+		b.WriteString("_No community widgets registered yet._\n\n")
+	} else {
+		for _, entry := range external {
+			budget := croftkit.BudgetForTier(entry.Tier).MaxBytes
+			title := formatCommunityWidgetTitle(entry.Kind)
+			b.WriteString("<gno-frame>\n\n")
+			b.WriteString("**" + title + "** · `" + entry.Tier + "` · `" + strconv.Itoa(budget) + " B`\n\n")
+			b.WriteString(croftkit.SanitizeInline(entry.W.Describe()) + "\n\n")
+			if strings.HasPrefix(entry.Source, "gno.land/") {
+				rel := strings.TrimPrefix(entry.Source, "gno.land")
+				b.WriteString("[View source](" + rel + ")\n\n")
+			}
+			b.WriteString("</gno-frame>\n\n")
+		}
+	}
+
+	b.WriteString("## Trust tiers\n\n")
+	b.WriteString("- **`core`** (4 KB): Intrinsic first-party widgets imported statically; buttons built only from validated owner config.\n")
+	b.WriteString("- **`verified`** (2 KB): Community widgets reviewed by Croft maintainers; `<gno-button>`, txlinks, and raw HTML escaped.\n")
+	b.WriteString("- **`community`** (1 KB): Unreviewed community widgets; strict sanitization inside a `<gno-foreign>` sandbox box.\n\n")
 
 	b.WriteString("[← Back to Croft](" + relativeRealmPath + ") · [Get started](" + relativeRealmPath + ":start) · [Build yours](" + relativeRealmPath + ":build) · [Metrics](" + relativeRealmPath + ":metrics)\n")
 	return b.String()

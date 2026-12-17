@@ -1,4 +1,4 @@
-import { isCommunityWidgetKind, PageType, StudioPage, WidgetKind, WidgetSlot } from "./types";
+import { formatCommunityWidgetName, isCommunityWidgetKind, PageType, StudioPage, WidgetKind, WidgetSlot } from "./types";
 import { nextSlotId } from "./croftfile";
 import pageWidgetsData from "./page-widgets.json";
 
@@ -67,12 +67,12 @@ export function getWidgetMeta(kind: WidgetKind, pageType?: PageType): WidgetMeta
   const core = ALL_WIDGETS.find((w) => w.kind === kind);
   if (core) return core;
   if (isCommunityWidgetKind(kind)) {
-    const shortName = kind.includes(".") ? kind.split(".").slice(1).join(".") : kind;
+    const displayName = formatCommunityWidgetName(kind);
     return {
       kind,
-      label: shortName,
+      label: displayName,
       category: "Content",
-      desc: `Community widget (${kind})`,
+      desc: "Community widget",
       features: ["Community", "Sandboxed"],
       defaultCfg: "",
       singleton: true,

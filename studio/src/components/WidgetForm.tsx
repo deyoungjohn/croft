@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { isCommunityWidgetKind, PageType, WidgetSlot } from "@/lib/types";
+import { formatCommunityWidgetName, isCommunityWidgetKind, PageType, WidgetSlot } from "@/lib/types";
 import { validateRealHttpsURL, validateStrictTime } from "@/lib/croftfile";
 import {
   FloatingLabelInput,
@@ -1490,7 +1490,7 @@ export default function WidgetForm({ slot, pageType, onChange, slotError }: Prop
       <div className="pt-1">
         <FloatingLabelTextarea
           rows={2}
-          label={isCommunity ? `${kind} config (optional override)` : labels[kind] || "Widget content"}
+          label={isCommunity ? `${formatCommunityWidgetName(kind)} config (optional override)` : labels[kind] || "Widget content"}
           hint={
             isCommunity
               ? "Leave blank to use default on-chain template, or override: Headline :: Subtitle :: Item 1 ; Item 2 :: CTA=https://..."

@@ -6,6 +6,7 @@ import {
   ASSET_BASE,
   AVATAR_PRESETS,
   CommunityWidgetMeta,
+  formatCommunityWidgetName,
   isCommunityWidgetKind,
   PAGE_ICON_GROUPS,
   PAGE_TYPES,
@@ -16,6 +17,8 @@ import {
   WidgetKind,
 } from "@/lib/types";
 import PalettePicker from "@/components/motion/palette-picker";
+import MorphingSearchOverlay from "@/components/motion/morphing-search-overlay";
+import Pagination from "@/components/motion/pagination";
 import ModalDialog from "@/components/ui/modal-dialog";
 import {
   MAX_SLOTS,
@@ -91,6 +94,8 @@ export default function VisualBuilder({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [modalTab, setModalTab] = useState<"core" | "community">("core");
+  const [communitySearch, setCommunitySearch] = useState("");
+  const [communityPage, setCommunityPage] = useState(1);
   const [selectedKinds, setSelectedKinds] = useState<WidgetKind[]>([]);
   const [lockedSingletons, setLockedSingletons] = useState<Set<WidgetKind>>(new Set());
   const [modalError, setModalError] = useState<string>("");
@@ -135,6 +140,8 @@ export default function VisualBuilder({
   const openWidgetModal = () => {
     setSelectedKinds([]);
     setModalError("");
+    setCommunitySearch("");
+    setCommunityPage(1);
     // Check the active page canvas onClick and lock any one-per-page widgets already present
     setLockedSingletons(getExistingSingletons());
     setShowModal(true);
@@ -710,7 +717,7 @@ export default function VisualBuilder({
                     ? communityWidgets.find((cw) => cw.kind === slot.kind)
                     : undefined;
                   const meta = communityMeta
-                    ? { ...rawMeta, label: communityMeta.title }
+                    ? { ...rawMeta, label: formatCommunityWidgetName(slot.kind, communityMeta.title) }
                     : rawMeta;
                     const isOpen = expandedId === slot.id;
                     const isUntouchedDefaultCallout =
@@ -856,6 +863,7 @@ export default function VisualBuilder({
                     aria-selected={modalTab === "community"}
                     onClick={() => {
                       setModalTab("community");
+                      setCommunityPage(1);
                       onRefreshCommunity?.();
                     }}
                     className={cn(
@@ -910,73 +918,146 @@ export default function VisualBuilder({
                         </button>
                       )}
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      {communityWidgets.map((cw) => {
-                        const kind = cw.kind as WidgetKind;
-                        const alreadyAdded = lockedSingletons.has(kind);
-                        const checked = !alreadyAdded && selectedKinds.includes(kind);
-                        const disabled = alreadyAdded || (!checked && selectedKinds.length >= remainingSlots);
-                        return (
-                          <button
-                            key={cw.kind}
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => toggleKind(kind)}
-                            className={cn(
-                              "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition",
-                              alreadyAdded
-                                ? "cursor-not-allowed border-zinc-800 bg-zinc-950/90 text-zinc-400 opacity-75"
-                                : checked
-                                  ? "border-emerald-500/80 bg-emerald-500/10 text-white"
-                                  : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
-                              !alreadyAdded && disabled && "cursor-not-allowed opacity-40"
-                            )}
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className={cn("text-xs font-semibold", alreadyAdded ? "text-zinc-300" : "text-zinc-100")}>
-                                  {cw.title}
-                                </span>
-                                <span className="rounded bg-zinc-950/90 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
-                                  {cw.kind}
-                                </span>
-                                <span className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
-                                  {cw.tier}
-                                </span>
-                                {alreadyAdded && (
-                                  <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
-                                    Already added
-                                  </span>
-                                )}
-                              </div>
-                              <p className="mt-1 text-xs font-normal text-zinc-400">
-                                {cw.description}
-                              </p>
-                              <div className="mt-2 flex flex-wrap gap-1">
-                                <span className="rounded bg-zinc-950/80 px-1.5 py-0.5 text-[10px] font-normal text-zinc-400">
-                                  {cw.layout === "realm" ? "Gno realm" : `No-code · ${cw.layout}`}
-                                </span>
-                                <span className="rounded bg-zinc-950/80 px-1.5 py-0.5 text-[10px] font-normal text-zinc-400">
-                                  Sandboxed
-                                </span>
-                              </div>
+                  ) : (() => {
+                    const COMMUNITY_PAGE_SIZE = 6;
+                    const q = communitySearch.trim().toLowerCase();
+                    const filtered = q
+                      ? communityWidgets.filter((cw) => {
+                          const displayName = formatCommunityWidgetName(cw.kind, cw.title).toLowerCase();
+                          return (
+                            displayName.includes(q) ||
+                            cw.description.toLowerCase().includes(q) ||
+                            cw.tier.toLowerCase().includes(q)
+                          );
+                        })
+                      : communityWidgets;
+                    const totalPages = Math.max(1, Math.ceil(filtered.length / COMMUNITY_PAGE_SIZE));
+                    const safePage = Math.min(communityPage, totalPages);
+                    const startIdx = (safePage - 1) * COMMUNITY_PAGE_SIZE;
+                    const pageItems = filtered.slice(startIdx, startIdx + COMMUNITY_PAGE_SIZE);
+
+                    const searchOverlayItems = filtered.map((cw) => {
+                      const kind = cw.kind as WidgetKind;
+                      const alreadyAdded = lockedSingletons.has(kind);
+                      const checked = !alreadyAdded && selectedKinds.includes(kind);
+                      const disabled = alreadyAdded || (!checked && selectedKinds.length >= remainingSlots);
+                      return {
+                        id: cw.kind,
+                        title: formatCommunityWidgetName(cw.kind, cw.title),
+                        description: cw.description,
+                        badge: cw.tier,
+                        selected: checked,
+                        disabled,
+                        statusLabel: alreadyAdded ? "Added" : undefined,
+                      };
+                    });
+
+                    return (
+                      <div className="space-y-3.5">
+                        <MorphingSearchOverlay
+                          query={communitySearch}
+                          onQueryChange={(next) => {
+                            setCommunitySearch(next);
+                            setCommunityPage(1);
+                          }}
+                          results={searchOverlayItems}
+                          totalCount={communityWidgets.length}
+                          onSelect={(id) => toggleKind(id as WidgetKind)}
+                          placeholder={`Search ${communityWidgets.length} community widgets by name or description…`}
+                          emptyMessage={`No community widgets match "${communitySearch.trim()}".`}
+                        />
+
+                        {filtered.length === 0 ? (
+                          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/60 px-6 py-8 text-center text-xs text-zinc-400">
+                            No community widgets match &ldquo;{communitySearch.trim()}&rdquo;.
+                          </div>
+                        ) : (
+                          <>
+                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                              {pageItems.map((cw) => {
+                                const kind = cw.kind as WidgetKind;
+                                const alreadyAdded = lockedSingletons.has(kind);
+                                const checked = !alreadyAdded && selectedKinds.includes(kind);
+                                const disabled = alreadyAdded || (!checked && selectedKinds.length >= remainingSlots);
+                                const displayTitle = formatCommunityWidgetName(cw.kind, cw.title);
+                                return (
+                                  <button
+                                    key={cw.kind}
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => toggleKind(kind)}
+                                    className={cn(
+                                      "flex min-w-0 items-start justify-between gap-3 overflow-hidden rounded-xl border px-3.5 py-3 text-left transition",
+                                      alreadyAdded
+                                        ? "cursor-not-allowed border-zinc-800 bg-zinc-950/90 text-zinc-400 opacity-75"
+                                        : checked
+                                          ? "border-emerald-500/80 bg-emerald-500/10 text-white"
+                                          : "border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900",
+                                      !alreadyAdded && disabled && "cursor-not-allowed opacity-40"
+                                    )}
+                                  >
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                      <div className="flex min-w-0 items-center gap-1.5">
+                                        <span
+                                          className={cn("truncate text-xs font-semibold", alreadyAdded ? "text-zinc-300" : "text-zinc-100")}
+                                        >
+                                          {displayTitle}
+                                        </span>
+                                        <span className="shrink-0 rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
+                                          {cw.tier}
+                                        </span>
+                                        {alreadyAdded && (
+                                          <span className="shrink-0 rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
+                                            Added
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="line-clamp-2 break-words text-xs font-normal text-zinc-400">
+                                        {cw.description}
+                                      </p>
+                                      <div className="flex flex-wrap gap-1 pt-0.5">
+                                        <span className="rounded bg-zinc-950/80 px-1.5 py-0.5 text-[10px] font-normal text-zinc-400">
+                                          {cw.layout === "realm" ? "Gno realm" : `No-code · ${cw.layout}`}
+                                        </span>
+                                        <span className="rounded bg-zinc-950/80 px-1.5 py-0.5 text-[10px] font-normal text-zinc-400">
+                                          Sandboxed
+                                        </span>
+                                      </div>
+                                    </div>
+                                    <span
+                                      className={cn(
+                                        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition",
+                                        checked
+                                          ? "border-emerald-500 bg-emerald-500 text-zinc-950"
+                                          : "border-zinc-700 bg-zinc-950 text-transparent"
+                                      )}
+                                    >
+                                      <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                                    </span>
+                                  </button>
+                                );
+                              })}
                             </div>
-                            <span
-                              className={cn(
-                                "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition",
-                                checked
-                                  ? "border-emerald-500 bg-emerald-500 text-zinc-950"
-                                  : "border-zinc-700 bg-zinc-950 text-transparent"
-                              )}
-                            >
-                              <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )
+
+                            {totalPages > 1 && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <span className="text-[11px] text-zinc-500 tabular-nums">
+                                  Showing {startIdx + 1}–{Math.min(startIdx + COMMUNITY_PAGE_SIZE, filtered.length)} of {filtered.length}
+                                </span>
+                                <Pagination
+                                  page={safePage}
+                                  total={totalPages}
+                                  onChange={setCommunityPage}
+                                  size="sm"
+                                  showEdges={totalPages > 5}
+                                />
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()
                 ) : (["Interactive", "Layout", "Content"] as const).map((cat) => {
                   const catItems = availableWidgets.filter((w) => w.category === cat);
                   if (catItems.length === 0) return null;
