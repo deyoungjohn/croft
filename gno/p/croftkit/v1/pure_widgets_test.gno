@@ -115,7 +115,7 @@ func TestPureWidgetsHappyPathAndSecurity(t *testing.T) {
 		t.Errorf("callout should reject unknown style")
 	}
 	cOut := cw.Render(ctx(`tip :: Hello <gno-button href="/r/x$help" />`))
-	if strings.Contains(cOut, "<gno-button") || strings.Contains(cOut, "$help") || !strings.Contains(cOut, "<gno-frame>") {
+	if strings.Contains(cOut, "<gno-button") || strings.Contains(cOut, "$help") || !strings.Contains(cOut, "> [!TIP]") {
 		t.Errorf("callout render/sanitization unexpected:\n%s", cOut)
 	}
 
