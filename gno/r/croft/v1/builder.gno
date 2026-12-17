@@ -198,6 +198,18 @@ func renderEdit(handle string) string {
 	b.WriteString("> [!TIP]\n")
 	b.WriteString("> **Using an AI agent with `gnomcp`?** Call `PublishCroftfile(\"" + croftkit.SanitizeInline(page.Handle) + "\", src)` on `gno.land/r/nym-croft001/croft/v1` to update this page in place.\n\n")
 
+	if page.Type == croftkit.PageTypeCommunity {
+		const feedRealmPath = "gno.land/r/nym-croft001/feed/v1"
+		b.WriteString("## Community members\n\n")
+		b.WriteString("_Approve members by username or g1... address to post updates in this community feed (owner-only)._\n\n")
+		b.WriteString(gnoButton(txlink.NewLink("AddCommunityMember").AddArgs("handle", page.Handle).URL(), "+ Add member", "outline"))
+		b.WriteByte(' ')
+		b.WriteString(gnoButton(txlink.NewLink("RemoveCommunityMember").AddArgs("handle", page.Handle).URL(), "Remove member", "outline"))
+		b.WriteByte(' ')
+		b.WriteString(gnoButton(txlink.Realm(feedRealmPath).NewLink("SetCommunityMode").AddArgs("pageID", page.Handle, "enabled", "true", "openPosting", "true").URL(), "Allow open posting", "outline"))
+		b.WriteString("\n\n")
+	}
+
 	b.WriteString("## Ownership & visibility\n\n")
 	b.WriteString("_Owner: `" + page.Owner.String() + "`_\n\n")
 	b.WriteString(gnoButton(txlink.NewLink("AddEditor").AddArgs("handle", page.Handle).URL(), "+ Add co-editor", "outline"))

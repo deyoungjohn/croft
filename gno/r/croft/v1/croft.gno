@@ -718,6 +718,58 @@ func SetHiddenFor(cur realm, handle string, hidden bool) {
 
 // --- Editors / co-owners (owner-only, T13) ---
 
+// AddCommunityMember grants posting rights on the caller's community page feed
+// by g1... address, r/sys/users username (with or without leading '@'), or Croft username.
+func AddCommunityMember(cur realm, handle, memberOrUsername string) {
+	caller := requireUserCaller(cur)
+	page := requireOwnedPageByHandle(caller, handle)
+	memberAddr := resolveMemberAddress(memberOrUsername)
+	feed.AddMemberFromHost(cross(cur), page.Owner, page.Handle, memberAddr)
+	recordAction(caller, "AddCommunityMember")
+}
+
+// RemoveCommunityMember revokes posting rights on the caller's community page feed
+// by g1... address, r/sys/users username (with or without leading '@'), or Croft username.
+func RemoveCommunityMember(cur realm, handle, memberOrUsername string) {
+	caller := requireUserCaller(cur)
+	page := requireOwnedPageByHandle(caller, handle)
+	memberAddr := resolveMemberAddress(memberOrUsername)
+	feed.RemoveMemberFromHost(cross(cur), page.Owner, page.Handle, memberAddr)
+	recordAction(caller, "RemoveCommunityMember")
+}
+
+func resolveMemberAddress(raw string) address {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		panic("member address or username is required")
+	}
+	if addr := address(s); addr.IsValid() {
+		return addr
+	}
+	name := strings.TrimPrefix(s, "@")
+	if data, isCurrent := susers.ResolveName(name); data != nil && isCurrent && data.Addr().IsValid() {
+		return data.Addr()
+	}
+	lower := strings.ToLower(name)
+	var matched address
+	matches := 0
+	profiles.Iterate("", "", func(key string, val any) bool {
+		prof := val.(*Profile)
+		if strings.ToLower(strings.TrimSpace(prof.DisplayName)) == lower {
+			matched = address(key)
+			matches++
+		}
+		return false
+	})
+	if matches == 1 && matched.IsValid() {
+		return matched
+	}
+	if matches > 1 {
+		panic("multiple Croft users share username '" + name + "' — enter their g1... address instead")
+	}
+	panic("could not resolve '" + s + "' as a g1... address, r/sys/users name, or Croft username")
+}
+
 // AddEditor grants editor permissions on handle to editor. Editors can edit
 // title, theme, slots, and Croftfile, but cannot hide, manage editors, or transfer ownership.
 func AddEditor(cur realm, handle string, editor address) {
