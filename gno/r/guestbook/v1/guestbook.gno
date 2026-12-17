@@ -281,7 +281,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	}
 	sb.WriteString(`<gno-button href="`)
 	sb.WriteString(signURL)
-	sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "✍️") + `Sign the guestbook" variant="outline" />`)
+	sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "✍️") + `Sign the guestbook" variant="` + croftkit.AccentButtonVariant(ctx.ButtonStyle, ctx.Accent) + `" />`)
 	sb.WriteString("\n\n")
 
 	b := getBook(ctx.Owner, ctx.PageID)

@@ -313,9 +313,6 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 	f := getFeed(ctx.Owner, pid)
 	isCommunity := (f != nil && f.communityMode) || ctx.PageType == croftkit.PageTypeCommunity
 	btnVariant := croftkit.AccentButtonVariant(ctx.ButtonStyle, ctx.Accent)
-	if ctx.ButtonStyle == "" {
-		btnVariant = "outline"
-	}
 
 	var sb strings.Builder
 	if isCommunity {

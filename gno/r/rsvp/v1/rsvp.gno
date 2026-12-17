@@ -357,7 +357,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("_Event not configured yet._ ")
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(cfgURL)
-		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "🎟️") + `Configure RSVP" variant="outline" />`)
+		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "🎟️") + `Configure RSVP" variant="` + croftkit.AccentButtonVariant(ctx.ButtonStyle, ctx.Accent) + `" />`)
 		sb.WriteByte('\n')
 		return sb.String()
 	}
