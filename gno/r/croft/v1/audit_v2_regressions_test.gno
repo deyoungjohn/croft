@@ -146,6 +146,18 @@ func TestAuditV2_M04_RemoveSlotClearsTipjarCap(cur realm, t *testing.T) {
 	if strings.Contains(after, "0 / 10 GNOT") || strings.Contains(after, "Funding Goal") {
 		t.Fatalf("M-04: expected cap to be cleared after removing tipjar slot, got:\n%s", after)
 	}
+
+	// M-04 (v3): Republishing a Croftfile without the tipjar slot must also clear capUgnot via applySpecToPage -> syncPageHostHooks.
+	PublishCroftfile(cross(cur), "v2m04repub", "title: M04 Repub\ntype: campaign\nwidget: tipjar | amounts=1,5 ; goal=12\n")
+	beforeRepub := tipjar.Widget().Render(croftkit.RenderCtx{Owner: owner, PageID: "v2m04repub", Cfg: "amounts=1,5"})
+	if !strings.Contains(beforeRepub, "0 / 12 GNOT") {
+		t.Fatalf("M-04 repub setup: expected 12 GNOT cap, got:\n%s", beforeRepub)
+	}
+	PublishCroftfile(cross(cur), "v2m04repub", "title: M04 Repub\ntype: project\nwidget: bio | No tipjar anymore\n")
+	afterRepub := tipjar.Widget().Render(croftkit.RenderCtx{Owner: owner, PageID: "v2m04repub", Cfg: "amounts=1,5"})
+	if strings.Contains(afterRepub, "0 / 12 GNOT") || strings.Contains(afterRepub, "Funding Goal") {
+		t.Fatalf("M-04: republishing Croftfile without tipjar slot must clear cap, got:\n%s", afterRepub)
+	}
 }
 
 func TestAuditV2_R10_R11_M08_Hardening(cur realm, t *testing.T) {

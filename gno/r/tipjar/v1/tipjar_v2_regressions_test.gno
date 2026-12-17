@@ -96,6 +96,16 @@ func TestTipjarV2_R08_R09_R14_DeadlineCapAndIsGoalReached(cur realm, t *testing.
 		t.Fatalf("R-08: clearing capUgnot must reset deadlineHeight to 0, got %d", j.deadlineHeight)
 	}
 
+	// R-09 (v3): Plain tips >= cfg goal (when capUgnot == 0 and !paidOut) must NOT claim "Escrowed funds automatically paid out".
+	plainGoalOut := w.Render(croftkit.RenderCtx{
+		Owner:  owner,
+		PageID: "r09jar",
+		Cfg:    "amounts=1,5 ; goal=5",
+	})
+	if strings.Contains(plainGoalOut, "Escrowed funds automatically paid out") {
+		t.Fatalf("R-09: non-paid-out jar must not claim escrowed funds were paid out:\n%s", plainGoalOut)
+	}
+
 	// R-14: Closed unfunded campaign must NOT report IsGoalReached == true.
 	SetGoalCap(cross(cur), "r14jar", 10_000_000)
 	SetClosed(cross(cur), "r14jar", true)

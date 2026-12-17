@@ -34,11 +34,16 @@ func TestSafeV2_H07_M08_M09_R07_Hardening(t *testing.T) {
 		t.Errorf("M-08: expected blocked-txlink replacement, got %q", out)
 	}
 
-	// M-09: Pre-cap / re-sanitize keeps output <= budget without slicing post-sanitization
+	// M-09: Pre-cap / halving loop keeps output <= budget even under 4x '<' -> '&lt;' expansion
 	big := strings.Repeat("<script>x</script> ", 200)
 	verOut := SanitizeForTier(big, TierVerified, "test.w")
 	if len(verOut) > BudgetVerified {
 		t.Errorf("M-09: TierVerified output exceeded budget (%d > %d)", len(verOut), BudgetVerified)
+	}
+	expand4x := strings.Repeat("<", BudgetVerified)
+	ver4x := SanitizeForTier(expand4x, TierVerified, "test.w")
+	if len(ver4x) > BudgetVerified {
+		t.Errorf("M-09: 4x entity-expanded TierVerified exceeded budget (%d > %d)", len(ver4x), BudgetVerified)
 	}
 
 	// R-07: croftfile.Parse rejects tab in title:
