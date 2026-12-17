@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import {
   CommunityWidgetMeta,
+  formatCommunityWidgetName,
   getAccentPalette,
   PAGE_TYPES,
   resolveAvatarPreviewURL,
@@ -653,9 +654,10 @@ export default function LivePreview({
 
       default: {
         const meta = communityWidgets.find((w) => w.kind === slot.kind);
+        const displayName = formatCommunityWidgetName(slot.kind, meta?.title);
         const raw = (cfg || meta?.defaultCfg || "").trim();
         const parts = raw ? raw.split("::").map((p) => p.trim()) : [];
-        const headline = parts[0] || meta?.title || slot.kind;
+        const headline = parts[0] || displayName;
         const subtitle = parts[1] || "";
         const items = (parts[2] || "").split(";").map((x) => x.trim()).filter(Boolean);
         const ctaRaw = parts[3] || "";
@@ -665,7 +667,7 @@ export default function LivePreview({
         return (
           <div className={frameCls}>
             <div className="mb-2 flex items-center justify-between border-b border-dashed border-zinc-700/60 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-              <span>Community widget · {slot.kind}</span>
+              <span>Community widget · {displayName}</span>
               <span className="opacity-60">&lt;gno-foreign&gt;</span>
             </div>
             <div className="space-y-1.5">

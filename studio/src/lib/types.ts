@@ -190,7 +190,29 @@ export interface CustomWidgetDraft {
 }
 
 export function isCommunityWidgetKind(kind: string): kind is CommunityWidgetKind {
-  return /^[a-z0-9][a-z0-9_-]{1,24}\.[a-z0-9][a-z0-9_-]{1,24}$/.test(kind.trim());
+  return /^[a-z0-9][a-z0-9_-]{1,48}\.[a-z0-9][a-z0-9_-]{1,24}$/.test(kind.trim());
+}
+
+/**
+ * Formats a community widget's display name without any creator address or
+ * namespace prefix (e.g. "g1e8tw...8acy.countdown" -> "Countdown").
+ */
+export function formatCommunityWidgetName(kind: string, title?: string): string {
+  const trimmedTitle = (title || "").trim();
+  const trimmedKind = kind.trim();
+  const titleLooksRaw =
+    !trimmedTitle ||
+    trimmedTitle === trimmedKind ||
+    /^g1[a-z0-9]{10,}\./i.test(trimmedTitle) ||
+    /^[a-z0-9][a-z0-9_-]{1,48}\.[a-z0-9][a-z0-9_-]{1,24}$/i.test(trimmedTitle);
+  if (!titleLooksRaw) return trimmedTitle;
+
+  const slug = trimmedKind.includes(".")
+    ? trimmedKind.slice(trimmedKind.indexOf(".") + 1)
+    : trimmedKind;
+  return slug
+    .replace(/[-_.]+/g, " ")
+    .replace(/\w/g, (ch) => ch.toUpperCase());
 }
 
 /** Sanitize reserved Croftfile delimiters (:: and ;) inside user text segments. */

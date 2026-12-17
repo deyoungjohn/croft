@@ -280,12 +280,18 @@ func TestM3RoutesAndAdminGates(cur realm, t *testing.T) {
 		}
 	}
 
-	// :catalog route lists all 5 core widgets and tiers
+	// :catalog route differentiates intrinsic widgets from community widgets
 	catOut := Render("catalog")
-	for _, want := range []string{"Widget Catalog", "`bio`", "`links`", "`guestbook`", "`tipjar`", "`feed`", "`core`"} {
+	for _, want := range []string{"Widget Catalog", "## Intrinsic widgets", "## Community widgets", "`bio`", "`links`", "`guestbook`", "`tipjar`", "`feed`", "`core`"} {
 		if !strings.Contains(catOut, want) {
 			t.Errorf("catalog route missing %q:\n%s", want, catOut)
 		}
+	}
+	if got := formatCommunityWidgetTitle("g1e8twylmkrc6zexu3mpueuah2xu7t7h085x8acy.block-countdown"); got != "Block Countdown" {
+		t.Errorf("formatCommunityWidgetTitle expected %q, got %q", "Block Countdown", got)
+	}
+	if got := formatCommunityWidgetTitle("nym-croft002.roll"); got != "Roll" {
+		t.Errorf("formatCommunityWidgetTitle expected %q, got %q", "Roll", got)
 	}
 
 	// :metrics route reports external pages and unique actors
