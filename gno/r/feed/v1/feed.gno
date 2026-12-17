@@ -94,6 +94,34 @@ func EnableCommunityFromHost(cur realm, owner address, pageID string) {
 	f.communityMode = true
 }
 
+// AddMemberFromHost grants posting rights on owner's community feed (callable only by croft host realm).
+func AddMemberFromHost(cur realm, owner address, pageID string, member address) {
+	if cur.Previous().PkgPath() != croftHostPkgPath {
+		panic("unauthorized: AddMemberFromHost may only be called by croft host realm")
+	}
+	if !owner.IsValid() || !member.IsValid() {
+		panic("invalid owner or member address")
+	}
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
+	f := getOrCreateFeed(owner, pageID)
+	f.communityMode = true
+	f.members.Set(member.String(), true)
+}
+
+// RemoveMemberFromHost revokes posting rights on owner's community feed (callable only by croft host realm).
+func RemoveMemberFromHost(cur realm, owner address, pageID string, member address) {
+	if cur.Previous().PkgPath() != croftHostPkgPath {
+		panic("unauthorized: RemoveMemberFromHost may only be called by croft host realm")
+	}
+	f := getFeed(owner, pageID)
+	if f == nil {
+		return
+	}
+	f.members.Remove(member.String())
+}
+
 // SetCommunityMode enables or disables multi-member Community Feed mode on the
 // caller's pageID. When openPosting is false, only the owner and AddMember-approved
 // addresses may post; when true, any user EOA may post.
@@ -320,11 +348,17 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		postURL := txlink.Realm(realmPath).NewLink("PostAsMember").
 			AddArgs("owner", ctx.Owner.String(), "pageID", pid).
 			URL()
+		addMemberURL := txlink.Realm(croftHostPkgPath).NewLink("AddCommunityMember").
+			AddArgs("handle", pid).
+			URL()
 		sb.WriteString(`<gno-button href="`)
 		sb.WriteString(postURL)
 		sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "✍️") + `Post member update" variant="`)
 		sb.WriteString(btnVariant)
-		sb.WriteString(`" />`)
+		sb.WriteString(`" /> `)
+		sb.WriteString(`<gno-button href="`)
+		sb.WriteString(addMemberURL)
+		sb.WriteString(`" label="+ Add member" variant="outline" />`)
 		sb.WriteString(" _Member updates · non-members can " + croftkit.EmojiPrefix(ctx, "❤️") + "like & " + croftkit.EmojiPrefix(ctx, "💬") + "reply below._\n\n")
 	} else {
 		sb.WriteString("### Updates\n\n")
