@@ -542,17 +542,14 @@ func (CalloutWidget) Render(ctx RenderCtx) string {
 	if err != nil {
 		return "_Invalid callout configuration._"
 	}
-	prefix := ""
-	if ShowWidgetEmojis(ctx) {
-		prefix = "ℹ️ "
-		switch kind {
-		case "tip":
-			prefix = "💡 "
-		case "warning":
-			prefix = "⚠️ "
-		}
+	tag := "INFO"
+	switch kind {
+	case "tip":
+		tag = "TIP"
+	case "warning":
+		tag = "WARNING"
 	}
-	return "<gno-frame>\n\n" + prefix + SanitizeInline(msg) + "\n\n</gno-frame>\n"
+	return "> [!" + tag + "]\n> " + SanitizeInline(msg) + "\n"
 }
 
 func parseCalloutCfg(cfg string) (kind, msg string, err error) {
