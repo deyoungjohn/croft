@@ -156,7 +156,7 @@ func TestQARound3InlineIconsDonateWidgetBlankPageAndEditSlot(cur realm, t *testi
 	// Donor sets profile (no portfolio!) and donates 1 GNOT.
 	testing.IssueCoins(chain.PackageAddress("gno.land/r/nym-croft001/tipjar/v1"), chain.Coins{{Denom: "ugnot", Amount: 1_000_000}})
 	testing.SetRealm(testing.NewUserRealm(donor))
-	SetProfile(cross(cur), "Young", "mike")
+	SetProfile(cross(cur), "YoungDonor", "mike")
 	testing.SetOriginCaller(donor)
 	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 1_000_000}})
 	tipjar.TipPage(cross(cur), owner, blankH, "Keep shipping!")
@@ -170,7 +170,7 @@ func TestQARound3InlineIconsDonateWidgetBlankPageAndEditSlot(cur realm, t *testi
 		`label="Donate privately"`,
 		"**Top donors:**",
 		"**Recent donations:**",
-		"**Young** donated **1 GNOT**",
+		"**YoungDonor** donated **1 GNOT**",
 		"assets/avatars/sm/man-1.png",
 		"# 🚀 My Custom Project",
 	} {

@@ -214,3 +214,159 @@ func TestFinalPreMainnetAuditHardening(cur realm, t *testing.T) {
 		t.Fatalf("dynamic Describe() leaked into Catalog():\n%s", kOut)
 	}
 }
+
+type panickingWidget struct{}
+
+func (panickingWidget) Kind() string               { return "panicns.boom" }
+func (panickingWidget) Describe() string           { return "Panics on render" }
+func (panickingWidget) ValidateCfg(string) error   { return nil }
+func (panickingWidget) Render(croftkit.RenderCtx) string { panic("boom!") }
+
+func TestAuditH01ToH09AndMediums(cur realm, t *testing.T) {
+	// H-01 & H-02 & H-03 & M-05: tipjar escrow state machine
+	tOwner := testutils.TestAddress("aud-tip-owner")
+	tBacker := testutils.TestAddress("aud-tip-backer")
+	tipjarAddr := chain.PackageAddress(tipjarPkgPath)
+
+	// H-02: exact remainder < MinTipUgnot (50_000 ugnot left on 150_000 cap) succeeds and auto-pays out
+	testing.SetOriginCaller(tOwner)
+	testing.SetRealm(testing.NewUserRealm(tOwner))
+	tipjar.SetGoalCap(cross(cur), "rem-test", 150_000)
+
+	testing.IssueCoins(tipjarAddr, chain.Coins{{Denom: "ugnot", Amount: 150_000}})
+	testing.SetOriginCaller(tBacker)
+	testing.SetRealm(testing.NewUserRealm(tBacker))
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 100_000}})
+	tipjar.TipPage(cross(cur), tOwner, "rem-test", "first")
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 50_000}})
+	tipjar.TipPage(cross(cur), tOwner, "rem-test", "exact remainder")
+	testing.SetOriginSend(nil)
+
+	// H-01: cannot raise capUgnot after campaign payout
+	testing.SetOriginCaller(tOwner)
+	testing.SetRealm(testing.NewUserRealm(tOwner))
+	assertPanics(t, "H-01 SetGoalCap after paidOut", func() {
+		tipjar.SetGoalCap(cross(cur), "rem-test", 500_000)
+	})
+
+	// M-05: cannot reopen closed campaign while escrowed funds await refund
+	tipjar.SetGoalCap(cross(cur), "reopen-test", 500_000)
+	testing.IssueCoins(tipjarAddr, chain.Coins{{Denom: "ugnot", Amount: 200_000}})
+	testing.SetOriginCaller(tBacker)
+	testing.SetRealm(testing.NewUserRealm(tBacker))
+	testing.SetOriginSend(chain.Coins{{Denom: "ugnot", Amount: 200_000}})
+	tipjar.TipPage(cross(cur), tOwner, "reopen-test", "escrow")
+	testing.SetOriginSend(nil)
+	testing.SetOriginCaller(tOwner)
+	testing.SetRealm(testing.NewUserRealm(tOwner))
+	tipjar.SetClosed(cross(cur), "reopen-test", true)
+	assertPanics(t, "M-05 reopen closed campaign with escrow", func() {
+		tipjar.SetClosed(cross(cur), "reopen-test", false)
+	})
+
+	// H-04 & M-02: AcceptTransfer clears prior editors and re-syncs stateful hooks for new owner
+	origOwner := testutils.TestAddress("aud-xfer-orig")
+	priorEd := testutils.TestAddress("aud-xfer-ed")
+	newOwner := testutils.TestAddress("aud-xfer-new")
+	testing.SetOriginCaller(origOwner)
+	testing.SetRealm(testing.NewUserRealm(origOwner))
+	PublishCroftfile(cross(cur), "xfer-camp", "title: Xfer Campaign\ntype: campaign\ntheme: ember\nwidget: donate | goal=25\n")
+	AddEditor(cross(cur), "xfer-camp", priorEd)
+	OfferTransfer(cross(cur), "xfer-camp", newOwner)
+
+	testing.SetOriginCaller(newOwner)
+	testing.SetRealm(testing.NewUserRealm(newOwner))
+	AcceptTransfer(cross(cur), "xfer-camp")
+	if IsEditor("xfer-camp", priorEd.String()) {
+		t.Fatalf("M-02: prior editor must be cleared on AcceptTransfer")
+	}
+	if EditorsOf("xfer-camp") != "" {
+		t.Fatalf("M-02: expected empty EditorsOf after transfer, got %q", EditorsOf("xfer-camp"))
+	}
+
+	// H-05: SetProfile cannot hijack another user's username
+	victim := testutils.TestAddress("aud-u-victim")
+	attacker := testutils.TestAddress("aud-u-attacker")
+	testing.SetOriginCaller(victim)
+	testing.SetRealm(testing.NewUserRealm(victim))
+	SetUsername(cross(cur), "VictimHandle")
+	testing.SetOriginCaller(attacker)
+	testing.SetRealm(testing.NewUserRealm(attacker))
+	assertPanics(t, "H-05 SetProfile hijack", func() {
+		SetProfile(cross(cur), "victimhandle", "mike")
+	})
+
+	// H-06: cannot squat another user's g1... address as a flat slug
+	assertPanics(t, "H-06 squat other g1 address", func() {
+		PublishCroftfile(cross(cur), victim.String(), "title: Squatted\ntype: project\ntheme: ember\nwidget: bio | Nope\n")
+	})
+
+	// H-07 & H-08: ValidateHTTPSURL rejects markdown breakout chars, $help, and >512 bytes
+	if _, err := croftkit.ValidateHTTPSURL("https://example.com/a)[evil](/r/x$help)"); err == nil {
+		t.Fatalf("H-07: expected ValidateHTTPSURL to reject parentheses / $help")
+	}
+	if _, err := croftkit.ValidateHTTPSURL("https://example.com/" + strings.Repeat("a", 500)); err == nil {
+		t.Fatalf("H-08: expected ValidateHTTPSURL to reject URL > 512 bytes")
+	}
+
+	// H-09 & M-08 & L-11: EnforceBudget small maxBytes & txlink neutralization
+	if !utf8.ValidString(croftkit.EnforceBudget("hello", 2)) {
+		t.Fatalf("L-11: EnforceBudget(s, 2) returned invalid UTF-8")
+	}
+	sanitized := croftkit.SanitizeBlock("[Tap](/r/foo$help&func=Drain) %24help &#36;help")
+	if strings.Contains(strings.ToLower(sanitized), "$help") || strings.Contains(strings.ToLower(sanitized), "%24help") || strings.Contains(strings.ToLower(sanitized), "&#36;help") {
+		t.Fatalf("M-08: txlink bypass remained after SanitizeBlock: %s", sanitized)
+	}
+
+	// M-01: panicking 3rd-party widget must not crash page Render
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/panicns/boom/v1"))
+	RegisterKind(cross(cur), panickingWidget{})
+	testing.SetOriginCaller(origOwner)
+	testing.SetRealm(testing.NewUserRealm(origOwner))
+	PublishCroftfile(cross(cur), "panic-page", "title: Panic Safe\ntype: project\ntheme: ember\nwidget: panicns.boom\n")
+	if out := Render("panic-page"); !strings.Contains(out, "Widget failed to render") {
+		t.Fatalf("M-01: expected safe fallback on panicking widget, got:\n%s", out)
+	}
+
+	// M-03: on-chain renderSource fork button must strip beneficiary=
+	PublishCroftfile(cross(cur), "benef-page", "title: Benef\ntype: campaign\ntheme: ember\nwidget: donate | goal=10 ; beneficiary="+origOwner.String()+"\n")
+	srcOut := Render("source:benef-page")
+	if idx := strings.Index(srcOut, "ApplyCroftfile"); idx >= 0 {
+		forkPart := srcOut[idx:]
+		if strings.Contains(forkPart, origOwner.String()) {
+			t.Fatalf("M-03: on-chain fork URL leaked beneficiary address:\n%s", forkPart)
+		}
+	}
+
+	// M-10: feed.Reply per-user cap & DeleteReply
+	fOwner := testutils.TestAddress("aud-feed-owner")
+	fSpammer := testutils.TestAddress("aud-feed-spammer")
+	testing.SetOriginCaller(fOwner)
+	testing.SetRealm(testing.NewUserRealm(fOwner))
+	feed.PostPage(cross(cur), "rep-page", "Hello world")
+	testing.SetOriginCaller(fSpammer)
+	testing.SetRealm(testing.NewUserRealm(fSpammer))
+	feed.Reply(cross(cur), fOwner, "rep-page", 1, "r1")
+	feed.Reply(cross(cur), fOwner, "rep-page", 1, "r2")
+	feed.Reply(cross(cur), fOwner, "rep-page", 1, "r3")
+	assertPanics(t, "M-10 4th reply by same user", func() {
+		feed.Reply(cross(cur), fOwner, "rep-page", 1, "r4")
+	})
+	// Page owner can delete spam reply
+	testing.SetOriginCaller(fOwner)
+	testing.SetRealm(testing.NewUserRealm(fOwner))
+	feed.DeleteReply(cross(cur), fOwner, "rep-page", 1, 0)
+
+	// L-05: RemoveAdmin cannot remove last remaining admin; SetStudioURL rejects localhost.evil.com
+	testing.SetOriginCaller(deployerAddr)
+	testing.SetRealm(testing.NewUserRealm(deployerAddr))
+	assertPanics(t, "L-05 SetStudioURL localhost.evil.com", func() {
+		SetStudioURL(cross(cur), "http://localhost.evil.com")
+	})
+	extraAdmin := testutils.TestAddress("aud-extra-admin")
+	AddAdmin(cross(cur), extraAdmin)
+	RemoveAdmin(cross(cur), extraAdmin)
+	assertPanics(t, "L-05 RemoveAdmin last admin", func() {
+		RemoveAdmin(cross(cur), deployerAddr)
+	})
+}

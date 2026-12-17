@@ -125,7 +125,7 @@ func renderLanding() string {
 func renderPage(handle string) string {
 	page := getPage(handle)
 	if page == nil || page.Hidden {
-		return "# Page not found\n\nNo visible Croft page exists at `" + croftkit.SanitizeInline(handle) + "`.\n\n[← Back to Croft](" + relativeRealmPath + ")"
+		return "# Page not found\n\nNo visible Croft page exists at " + croftkit.SanitizeCodeSpan(handle, 64) + ".\n\n[← Back to Croft](" + relativeRealmPath + ")"
 	}
 
 	var b strings.Builder
@@ -240,7 +240,7 @@ func renderPage(handle string) string {
 			},
 			PagePath:    pagePath,
 		}
-		raw := entry.W.Render(ctx)
+		raw := safeRenderWidget(entry.W, ctx, slot.Kind)
 		out := croftkit.SanitizeForTier(raw, entry.Tier, entry.Source)
 		if out != "" {
 			if renderedSlots > 0 {
@@ -276,7 +276,7 @@ func renderPage(handle string) string {
 func renderSource(handle string) string {
 	src := Croftfile(handle)
 	if src == "" {
-		return "# Croftfile not found\n\nNo visible Croft page exists at `" + croftkit.SanitizeInline(handle) + "`."
+		return "# Croftfile not found\n\nNo visible Croft page exists at " + croftkit.SanitizeCodeSpan(handle, 64) + "."
 	}
 
 	var b strings.Builder
@@ -290,8 +290,10 @@ func renderSource(handle string) string {
 	b.WriteString(sanitize.LanguageCodeBlock("text", src))
 	b.WriteString("\n\n")
 
-	// Replace '+' with '%20' because gnoweb $help txlinks decode '%20' but pass '+' literally.
-	forkURL := strings.ReplaceAll(txlink.NewLink("ApplyCroftfile").AddArgs("src", src).URL(), "+", "%20")
+	// Strip beneficiary= directives from forked tipjar/donate slots so forkers never inherit
+	// the original author's payout address, then replace '+' with '%20' for gnoweb.
+	forkSrc := stripBeneficiaryFromCroftfile(src)
+	forkURL := strings.ReplaceAll(txlink.NewLink("ApplyCroftfile").AddArgs("src", forkSrc).URL(), "+", "%20")
 	b.WriteString(gnoButton(studioURL+"?fork="+handle, "🚀 Fork in Croft Studio", "success"))
 	b.WriteByte(' ')
 	b.WriteString(`<gno-button href="`)
@@ -321,4 +323,54 @@ func shortOwnerAddr(addr string) string {
 		return addr
 	}
 	return addr[:6] + "…" + addr[len(addr)-4:]
+}
+
+// stripBeneficiaryFromCroftfile removes beneficiary=... directives from tipjar
+// and donate widget lines so on-chain forks never redirect funds to the original author.
+func stripBeneficiaryFromCroftfile(src string) string {
+	lines := strings.Split(src, "\n")
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		lower := strings.ToLower(trimmed)
+		if !strings.HasPrefix(lower, "widget:") {
+			continue
+		}
+		rest := strings.TrimSpace(trimmed[len("widget:"):])
+		pipe := strings.IndexByte(rest, '|')
+		if pipe < 0 {
+			continue
+		}
+		kind := strings.ToLower(strings.TrimSpace(rest[:pipe]))
+		if kind != "tipjar" && kind != "donate" {
+			continue
+		}
+		cfg := strings.TrimSpace(rest[pipe+1:])
+		var kept []string
+		for _, part := range strings.Split(cfg, ";") {
+			p := strings.TrimSpace(part)
+			if p == "" || strings.HasPrefix(strings.ToLower(p), "beneficiary=") {
+				continue
+			}
+			kept = append(kept, p)
+		}
+		if len(kept) == 0 {
+			lines[i] = "widget: " + kind
+		} else {
+			lines[i] = "widget: " + kind + " | " + strings.Join(kept, " ; ")
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func safeRenderWidget(w croftkit.Widget, ctx croftkit.RenderCtx, kind string) (out string) {
+	fallback := "> ⚠️ Widget failed to render (`" + croftkit.SanitizeInline(kind) + "`)"
+	defer func() {
+		if recover() != nil {
+			out = fallback
+		}
+	}()
+	if ex := revive(func() { out = w.Render(ctx) }); ex != nil {
+		return fallback
+	}
+	return out
 }

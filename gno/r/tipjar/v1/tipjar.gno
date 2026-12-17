@@ -24,7 +24,9 @@ const (
 	ugnotPerGnot     = int64(1_000_000)
 	MinTipUgnot      = int64(100_000)         // 0.1 GNOT
 	MaxPresetUgnot   = int64(10_000_000_000)  // 10,000 GNOT
-	MaxGoalUgnot     = int64(100_000_000_000) // 100,000 GNOT
+	MaxGoalUgnot                  = int64(100_000_000_000) // 100,000 GNOT
+	DefaultCampaignDeadlineBlocks = int64(518_400)         // ~30 days at 5s/block
+	MaxCampaignDeadlineBlocks     = int64(6_307_200)       // ~1 year at 5s/block
 	MaxLabelBytes    = 60
 	MaxPresets       = 3
 	MaxNoteBytes     = 80
@@ -54,8 +56,9 @@ type jar struct {
 	capUgnot     int64   // optional on-chain hard cap (0 = uncapped); when > 0, funds escrow until target met
 	escrowUgnot  int64   // funds currently held in contract escrow awaiting target completion
 	beneficiary  address // optional chosen payout wallet (defaults to owner if empty)
-	paidOut      bool    // true once escrowed goal funds have been automatically paid out
-	closed       bool    // optional owner manual close
+	paidOut        bool    // true once escrowed goal funds have been automatically paid out
+	closed         bool    // optional owner manual close
+	deadlineHeight int64   // block height after which unpaid escrowed backers can self-refund
 	count        int
 	privateCount int
 	byTipper       avl.Tree // public tipper address string -> int64 total ugnot
@@ -124,10 +127,38 @@ func SetGoalCap(cur realm, pageID string, capUgnot int64) {
 		panic("capUgnot out of range")
 	}
 	j := getOrCreateJar(caller.Address(), pageID)
+	if j.paidOut {
+		panic("cannot change goal cap after campaign payout")
+	}
 	if j.escrowUgnot > 0 {
 		panic("cannot change goal cap while funds are held in escrow")
 	}
 	j.capUgnot = capUgnot
+	if capUgnot > 0 && j.deadlineHeight == 0 {
+		j.deadlineHeight = runtime.ChainHeight() + DefaultCampaignDeadlineBlocks
+	}
+}
+
+// SetDeadline updates the campaign refund deadline (blocks from now) while no funds are escrowed.
+func SetDeadline(cur realm, pageID string, durationBlocks int64) {
+	caller := cur.Previous()
+	if !caller.IsUserCall() {
+		panic("user EOA call required; realm callers are rejected")
+	}
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
+	if durationBlocks < 1 || durationBlocks > MaxCampaignDeadlineBlocks {
+		panic("durationBlocks out of range")
+	}
+	j := getOrCreateJar(caller.Address(), pageID)
+	if j.paidOut {
+		panic("cannot change deadline after campaign payout")
+	}
+	if j.escrowUgnot > 0 {
+		panic("cannot change deadline while funds are held in escrow")
+	}
+	j.deadlineHeight = runtime.ChainHeight() + durationBlocks
 }
 
 const croftHostPkgPath = "gno.land/r/nym-croft001/croft/v1"
@@ -150,6 +181,10 @@ func SyncGoalCapFromHost(cur realm, owner address, pageID, cfg string) {
 		return
 	}
 	if parsed.GoalUgnot <= 0 && !parsed.Beneficiary.IsValid() {
+		if j := getJar(owner, pageID); j != nil && !j.paidOut && j.escrowUgnot == 0 {
+			j.capUgnot = 0
+			j.beneficiary = ""
+		}
 		return
 	}
 	j := getOrCreateJar(owner, pageID)
@@ -158,11 +193,14 @@ func SyncGoalCapFromHost(cur realm, owner address, pageID, cfg string) {
 			// Freeze payout beneficiary and funding goal once backer funds are escrowed.
 			return
 		}
-		if parsed.GoalUgnot > 0 {
-			j.capUgnot = parsed.GoalUgnot
+		j.capUgnot = parsed.GoalUgnot
+		if parsed.GoalUgnot > 0 && j.deadlineHeight == 0 {
+			j.deadlineHeight = runtime.ChainHeight() + DefaultCampaignDeadlineBlocks
 		}
 		if parsed.Beneficiary.IsValid() {
 			j.beneficiary = parsed.Beneficiary
+		} else {
+			j.beneficiary = ""
 		}
 	}
 }
@@ -177,6 +215,9 @@ func SetClosed(cur realm, pageID string, closed bool) {
 		panic("invalid pageID: " + err.Error())
 	}
 	j := getOrCreateJar(caller.Address(), pageID)
+	if !closed && j.closed && j.escrowUgnot > 0 {
+		panic("cannot reopen a closed campaign while escrowed funds await refund")
+	}
 	j.closed = closed
 }
 
@@ -194,8 +235,9 @@ func ClaimRefund(cur realm, owner address, pageID string) {
 		panic("invalid pageID: " + err.Error())
 	}
 	j := getJar(owner, pageID)
-	if j == nil || !j.closed || j.paidOut {
-		panic("refunds are only available on closed, unpaid campaigns")
+	isExpired := j != nil && j.deadlineHeight > 0 && runtime.ChainHeight() >= j.deadlineHeight
+	if j == nil || j.paidOut || (!j.closed && !isExpired) {
+		panic("refunds are only available on closed or expired, unpaid campaigns")
 	}
 	backerKey := caller.Address().String()
 	v := j.escrowByBacker.Get(backerKey)
@@ -249,24 +291,28 @@ func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bo
 		panic("only ugnot coins are accepted")
 	}
 	amt := sent[0].Amount
-	if amt < MinTipUgnot {
-		panic("minimum tip is 0.1 GNOT (100000ugnot)")
-	}
-
-	// Enforce on-chain campaign close & hard cap before accepting funds.
+	// Enforce on-chain campaign close, deadline & hard cap before accepting funds.
+	rem := int64(0)
 	if existing != nil {
 		if existing.closed {
 			panic("campaign is closed")
 		}
 		if existing.capUgnot > 0 {
+			if !existing.paidOut && existing.deadlineHeight > 0 && runtime.ChainHeight() >= existing.deadlineHeight {
+				panic("campaign deadline has passed; refunds are open")
+			}
 			if existing.totalUgnot >= existing.capUgnot {
 				panic("campaign goal already reached")
 			}
-			if existing.totalUgnot+amt > existing.capUgnot {
-				rem := existing.capUgnot - existing.totalUgnot
+			rem = existing.capUgnot - existing.totalUgnot
+			if amt > rem {
 				panic("contribution exceeds remaining campaign goal (" + formatGnot(rem) + " GNOT left)")
 			}
 		}
+	}
+	// Allow exact remainder contribution even if remaining goal < MinTipUgnot.
+	if amt < MinTipUgnot && !(isGoalCampaign && rem > 0 && rem < MinTipUgnot && amt == rem) {
+		panic("minimum tip is 0.1 GNOT (100000ugnot)")
 	}
 
 	j := getOrCreateJar(owner, pageID)
@@ -296,7 +342,7 @@ func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bo
 			b.SendCoins(cur.Address(), payoutAddr, chain.Coins{{Denom: "ugnot", Amount: payoutAmt}})
 		}
 	} else {
-		// Plain tip jar / donate: non-custodial immediate forward in the same tx.
+		// Plain tip jar / donate: non-custodial immediate forward using OriginSend banker.
 		b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
 		b.SendCoins(cur.Address(), payoutAddr, sent)
 	}
@@ -498,24 +544,28 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString(progressBar(barPct))
 		sb.WriteString("`\n\n")
 		isClosed := j != nil && j.closed
-		isGoalReached := raised >= parsed.GoalUgnot || (j != nil && j.capUgnot > 0 && raised >= j.capUgnot)
+		isExpired := j != nil && !j.paidOut && j.deadlineHeight > 0 && runtime.ChainHeight() >= j.deadlineHeight
+		isGoalReached := (j != nil && j.paidOut) || raised >= parsed.GoalUgnot || (j != nil && j.capUgnot > 0 && raised >= j.capUgnot)
 		payoutWallet := ctx.Owner
 		if j != nil && j.beneficiary.IsValid() {
 			payoutWallet = j.beneficiary
 		} else if parsed.Beneficiary.IsValid() {
 			payoutWallet = parsed.Beneficiary
 		}
-		if isClosed && !isGoalReached && j != nil && !j.paidOut && j.escrowUgnot > 0 {
+		if (isClosed || isExpired) && !isGoalReached && j != nil && !j.paidOut && j.escrowUgnot > 0 {
 			sb.WriteString("### Campaign Closed — Refunds Available\n\n")
-			sb.WriteString("This campaign closed before reaching its goal. Backers can reclaim their escrowed GNOT below.\n\n")
+			sb.WriteString("This campaign ended before reaching its goal. Backers can reclaim their escrowed GNOT below.\n\n")
 			refundURL := txlink.Realm(realmPath).Call("ClaimRefund", "owner", ctx.Owner.String(), "pageID", pid)
 			sb.WriteString(`<gno-button href="`)
 			sb.WriteString(refundURL)
 			sb.WriteString(`" variant="warning" fullWidth="true">Claim Escrow Refund</gno-button>` + "\n\n")
-		} else if isClosed || isGoalReached {
+		} else if isGoalReached {
 			sb.WriteString("### " + croftkit.EmojiPrefix(ctx, "🎉") + "Campaign Funded!\n\n")
 			sb.WriteString("This campaign has reached its target and is no longer accepting contributions.\n\n")
 			sb.WriteString("_" + croftkit.EmojiPrefix(ctx, "✅") + "Target met · Escrowed funds automatically paid out to `" + shortAddr(payoutWallet.String()) + "`._\n\n")
+		} else if isClosed || isExpired {
+			sb.WriteString("### Campaign Closed\n\n")
+			sb.WriteString("This campaign is closed and is no longer accepting contributions.\n\n")
 		} else {
 			for i, amt := range parsed.Presets {
 				if i > 0 {
@@ -620,28 +670,33 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString(" tips)\n\n")
 	}
 
-	// Top 5 tippers
+	// Top 5 tippers (bounded O(N*K) selection without full-slice allocation or O(N^2) sort)
 	type tipperSum struct {
 		addr string
 		amt  int64
 	}
-	var top []tipperSum
+	top := make([]tipperSum, 0, MaxTopRender)
 	j.byTipper.Iterate("", "", func(key string, val any) bool {
-		top = append(top, tipperSum{addr: key, amt: val.(int64)})
+		cand := tipperSum{addr: key, amt: val.(int64)}
+		pos := len(top)
+		for i := 0; i < len(top); i++ {
+			if cand.amt > top[i].amt || (cand.amt == top[i].amt && cand.addr < top[i].addr) {
+				pos = i
+				break
+			}
+		}
+		if pos >= MaxTopRender {
+			return false
+		}
+		if len(top) < MaxTopRender {
+			top = append(top, tipperSum{})
+		}
+		for k := len(top) - 1; k > pos; k-- {
+			top[k] = top[k-1]
+		}
+		top[pos] = cand
 		return false
 	})
-	for i := 1; i < len(top); i++ {
-		curItem := top[i]
-		k := i - 1
-		for k >= 0 && (top[k].amt < curItem.amt || (top[k].amt == curItem.amt && top[k].addr > curItem.addr)) {
-			top[k+1] = top[k]
-			k--
-		}
-		top[k+1] = curItem
-	}
-	if len(top) > MaxTopRender {
-		top = top[:MaxTopRender]
-	}
 
 	isDonate := a.donateMode || ctx.PageType == croftkit.PageTypeProject
 	topHdr := "**Top tippers:**\n\n"
@@ -828,7 +883,7 @@ func parseGnotDecimal(s string) (int64, error) {
 	dot := strings.IndexByte(s, '.')
 	if dot < 0 {
 		whole, err := strconv.ParseInt(s, 10, 64)
-		if err != nil || whole < 0 {
+		if err != nil || whole < 0 || whole > MaxGoalUgnot/ugnotPerGnot {
 			return 0, errors.New("invalid GNOT amount: " + s)
 		}
 		return whole * ugnotPerGnot, nil
@@ -839,7 +894,7 @@ func parseGnotDecimal(s string) (int64, error) {
 		return 0, errors.New("invalid GNOT decimal: " + s)
 	}
 	whole, err := strconv.ParseInt(wholeStr, 10, 64)
-	if err != nil || whole < 0 {
+	if err != nil || whole < 0 || whole > MaxGoalUgnot/ugnotPerGnot {
 		return 0, errors.New("invalid GNOT amount: " + s)
 	}
 	padded := fracStr + strings.Repeat("0", 6-len(fracStr))

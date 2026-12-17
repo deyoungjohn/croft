@@ -13,6 +13,7 @@ const (
 	MaxCustomWidgetTitleChars = 60
 	MaxCustomWidgetSlugLen    = 24
 	MinCustomWidgetSlugLen    = 3
+	MaxCustomWidgetsPerOwner  = 25
 )
 
 // customWidgetOwners maps "community.<slug>" -> creator address string.
@@ -412,6 +413,18 @@ func publishCustomWidgetInternal(caller address, slug, title, description, layou
 		allowMultiple: allowMultiple,
 	}
 	isNew := !kinds.Has(kind)
+	if isNew {
+		ownedCount := 0
+		customWidgetOwners.Iterate("", "", func(_ string, val any) bool {
+			if val.(string) == caller.String() {
+				ownedCount++
+			}
+			return false
+		})
+		if ownedCount >= MaxCustomWidgetsPerOwner {
+			panic("creator has reached max custom widgets (25)")
+		}
+	}
 	kinds.Set(kind, &KindEntry{
 		Kind:          kind,
 		Tier:          tier,

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createRateLimiter, getClientIp } from "@/lib/requestGuard";
 
 export const dynamic = "force-dynamic";
+
+const checkRateLimit = createRateLimiter({ perMin: 60, perDay: 2000, maxKeys: 2000 });
+const CACHE_HEADERS = { "Cache-Control": "public, s-maxage=5, stale-while-revalidate=15" };
 
 const RPC_URLS: Record<string, string> = {
   local: "http://127.0.0.1:26657",
@@ -61,6 +65,13 @@ function parseGnoBoolResult(raw: string | null): boolean {
 }
 
 export async function GET(req: NextRequest) {
+  const rl = checkRateLimit(getClientIp(req));
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { available: true, checked: false, error: "Rate limit exceeded." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec ?? 60) } }
+    );
+  }
   const { searchParams } = new URL(req.url);
   const requestedNet = searchParams.get("network");
   const defaultProdNet =
@@ -106,12 +117,15 @@ export async function GET(req: NextRequest) {
           });
         }
       }
-      return NextResponse.json({
-        available: true,
-        checked: true,
-        existing: false,
-        owner: "",
-      });
+      return NextResponse.json(
+        {
+          available: true,
+          checked: true,
+          existing: false,
+          owner: "",
+        },
+        { headers: CACHE_HEADERS }
+      );
     }
 
     if (caller && owner === caller) {
