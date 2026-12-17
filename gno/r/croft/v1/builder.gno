@@ -175,7 +175,7 @@ func writeAddWidgetButtons(b *strings.Builder, prefillHandle string) {
 func renderEdit(handle string) string {
 	page := getPage(handle)
 	if page == nil {
-		return "# Page not found\n\nNo Croft page exists at `" + croftkit.SanitizeInline(handle) + "`.\n\n" + gnoButton(studioURL, "🚀 Open Croft Studio", "success")
+		return "# Page not found\n\nNo Croft page exists at " + croftkit.SanitizeCodeSpan(handle, 64) + ".\n\n" + gnoButton(studioURL, "🚀 Open Croft Studio", "success")
 	}
 
 	editURL := studioURL + "?edit=" + page.Handle

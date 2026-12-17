@@ -49,7 +49,7 @@ func RegisterKind(cur realm, w croftkit.Widget) {
 		panic("widget kind already registered: " + kind)
 	}
 	nsCount := 0
-	kinds.Iterate("", "", func(k string, _ any) bool {
+	kinds.Iterate(expectedPrefix, expectedPrefix+"\xff", func(k string, _ any) bool {
 		if strings.HasPrefix(k, expectedPrefix) {
 			nsCount++
 		}

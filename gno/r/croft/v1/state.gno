@@ -81,7 +81,8 @@ var (
 	usernames    avl.Tree // lowercase Croft username -> owner address string
 	kinds        avl.Tree // kind -> *KindEntry
 	admins       avl.Tree // admin address string -> bool
-	pageOrder    []string // handles in creation order
+	pageOrder                []string // handles in creation order
+	customWidgetCountByOwner avl.Tree // owner address string -> int
 )
 
 func init() {

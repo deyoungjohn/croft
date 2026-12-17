@@ -415,15 +415,13 @@ func publishCustomWidgetInternal(caller address, slug, title, description, layou
 	isNew := !kinds.Has(kind)
 	if isNew {
 		ownedCount := 0
-		customWidgetOwners.Iterate("", "", func(_ string, val any) bool {
-			if val.(string) == caller.String() {
-				ownedCount++
-			}
-			return false
-		})
+		if v := customWidgetCountByOwner.Get(caller.String()); v != nil {
+			ownedCount = v.(int)
+		}
 		if ownedCount >= MaxCustomWidgetsPerOwner {
 			panic("creator has reached max custom widgets (25)")
 		}
+		customWidgetCountByOwner.Set(caller.String(), ownedCount+1)
 	}
 	kinds.Set(kind, &KindEntry{
 		Kind:          kind,

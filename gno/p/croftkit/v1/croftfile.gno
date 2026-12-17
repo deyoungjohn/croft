@@ -95,6 +95,9 @@ func Parse(src string) (Spec, error) {
 			if val == "" {
 				return Spec{}, lineErr(lineNum, "title cannot be empty")
 			}
+			if err := CheckPrintableSingleLine(val); err != nil {
+				return Spec{}, lineErr(lineNum, "invalid title: "+err.Error())
+			}
 			if utf8.RuneCountInString(val) > MaxTitleChars {
 				return Spec{}, lineErr(lineNum, "title exceeds max length of "+strconv.Itoa(MaxTitleChars)+" characters")
 			}

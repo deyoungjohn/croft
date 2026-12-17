@@ -42,12 +42,15 @@ func renderDirectory(sub string) string {
 		heading = "🔥 Croft Directory — Most Active (External)"
 	case strings.HasPrefix(s, "tag/"):
 		filterTag = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(s, "tag/")))
+		if len(filterTag) > 40 {
+			filterTag = croftkit.EnforceBudget(filterTag, 40)
+		}
 		heading = "🏷️ Croft Directory — #" + croftkit.SanitizeInline(filterTag)
 	case croftkit.IsValidPageType(s):
 		filterType = croftkit.NormalizePageType(s)
 		heading = "Croft Directory — " + croftkit.PageTypeLabel(filterType)
 	default:
-		return "# Directory filter not found\n\nUnknown directory filter `" + croftkit.SanitizeInline(s) + "`.\n\n[← Browse Directory](" + relativeRealmPath + ":dir)"
+		return "# Directory filter not found\n\nUnknown directory filter " + croftkit.SanitizeCodeSpan(s, 64) + ".\n\n[← Browse Directory](" + relativeRealmPath + ":dir)"
 	}
 
 	var b strings.Builder
@@ -55,7 +58,8 @@ func renderDirectory(sub string) string {
 	b.WriteString(renderDirNav(s))
 	b.WriteString("\n\n")
 
-	var list []dirEntry
+	// Bounded top-K selection (M-06): avoids full-slice allocation and O(N^2) sort.
+	list := make([]dirEntry, 0, maxDirItems)
 	tagCounts := avl.Tree{}
 
 	for _, h := range pageOrder {
@@ -89,21 +93,24 @@ func renderDirectory(sub string) string {
 		if mode == "active" {
 			act = pageActivityCount(p)
 		}
-		list = append(list, dirEntry{
-			page:     p,
-			activity: act,
-		})
-	}
-
-	// Inline insertion sort (FL-007: Gno stdlib omits sort.Slice).
-	for i := 1; i < len(list); i++ {
-		entry := list[i]
-		j := i - 1
-		for j >= 0 && dirBefore(entry, list[j], mode) {
-			list[j+1] = list[j]
-			j--
+		cand := dirEntry{page: p, activity: act}
+		pos := len(list)
+		for i := 0; i < len(list); i++ {
+			if dirBefore(cand, list[i], mode) {
+				pos = i
+				break
+			}
 		}
-		list[j+1] = entry
+		if pos >= maxDirItems {
+			continue
+		}
+		if len(list) < maxDirItems {
+			list = append(list, dirEntry{})
+		}
+		for k := len(list) - 1; k > pos; k-- {
+			list[k] = list[k-1]
+		}
+		list[pos] = cand
 	}
 
 	b.WriteString("## Pages\n\n")

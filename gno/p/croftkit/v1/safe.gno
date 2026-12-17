@@ -65,12 +65,18 @@ func SanitizeForTier(out, tier, source string) string {
 	case TierVerified:
 		bounded := EnforceBudget(out, budget)
 		cleaned := neutralizeUntrusted(sanitize.BlockRich(bounded))
-		return EnforceBudget(cleaned, budget)
+		if len(cleaned) > budget {
+			// M-09: re-sanitize a tighter pre-cap so we never slice post-sanitization.
+			cleaned = neutralizeUntrusted(sanitize.BlockRich(EnforceBudget(out, budget/2)))
+		}
+		return cleaned
 	default:
 		// Community (or any unrecognized tier) fails closed.
 		bounded := EnforceBudget(out, budget)
 		cleaned := neutralizeUntrusted(sanitize.Block(bounded))
-		cleaned = EnforceBudget(cleaned, budget)
+		if len(cleaned) > budget {
+			cleaned = neutralizeUntrusted(sanitize.Block(EnforceBudget(out, budget/2)))
+		}
 		label := "Community widget"
 		if source != "" {
 			label = "Community widget · " + source
@@ -97,10 +103,17 @@ func ValidateHTTPSURL(raw string) (string, error) {
 	if !strings.HasPrefix(lower, "https://") {
 		return "", errors.New("url must use https:// scheme")
 	}
-	if strings.ContainsAny(raw, " \t\n\r()[]\"'<>\\") {
+	if strings.ContainsAny(raw, " \t\n\r()[]\"'<>\\`|") {
 		return "", errors.New("url contains disallowed whitespace or delimiters")
 	}
-	if strings.Contains(lower, "$help") || strings.Contains(lower, "%24help") || strings.Contains(lower, "&#36;help") {
+	for _, r := range raw {
+		if (r >= 0x80 && r <= 0x9f) || r == 0x00a0 || r == 0x1680 ||
+			(r >= 0x2000 && r <= 0x200f) || (r >= 0x2028 && r <= 0x202f) ||
+			r == 0x205f || (r >= 0x2066 && r <= 0x2069) || r == 0x3000 || r == 0xfeff {
+			return "", errors.New("url contains disallowed invisible or unicode whitespace characters")
+		}
+	}
+	if strings.Contains(lower, "$help") || strings.Contains(lower, "%24help") || strings.Contains(lower, "&#36;help") || strings.Contains(lower, "&#x24;help") {
 		return "", errors.New("url must not contain gnoweb $help txlink")
 	}
 	u, err := url.Parse(raw)
@@ -118,8 +131,9 @@ func ValidateHTTPSURL(raw string) (string, error) {
 	if u.User != nil {
 		return "", errors.New("url must not contain userinfo")
 	}
-	// Also verify against sanitize.URL as defense-in-depth.
-	if sanitize.URL(raw) == "" {
+	// Also verify against sanitize.URL as defense-in-depth and reject any URL
+	// that sanitize.URL had to rewrite or strip (H-07).
+	if sanitized := sanitize.URL(raw); sanitized == "" || sanitized != raw {
 		return "", errors.New("url rejected by sanitizer")
 	}
 	return host, nil
@@ -197,7 +211,7 @@ func neutralizeTxLinks(s string) string {
 				b.WriteString(s[:i])
 				changed = true
 			}
-			b.WriteString("[blocked-txlink]")
+			b.WriteString("blocked-txlink")
 			i += 5
 			continue
 		}
@@ -207,7 +221,7 @@ func neutralizeTxLinks(s string) string {
 				b.WriteString(s[:i])
 				changed = true
 			}
-			b.WriteString("[blocked-txlink]")
+			b.WriteString("blocked-txlink")
 			i += 7
 			continue
 		}
@@ -217,8 +231,18 @@ func neutralizeTxLinks(s string) string {
 				b.WriteString(s[:i])
 				changed = true
 			}
-			b.WriteString("[blocked-txlink]")
+			b.WriteString("blocked-txlink")
 			i += 9
+			continue
+		}
+		if c == '&' && hasFoldPrefix(s, i, "&#x24;help") {
+			if !changed {
+				b.Grow(len(s) + 16)
+				b.WriteString(s[:i])
+				changed = true
+			}
+			b.WriteString("blocked-txlink")
+			i += 10
 			continue
 		}
 		if changed {
@@ -246,6 +270,7 @@ var blockedTagPrefixes = []string{
 	"<a ", "<a\t", "<a\n", "<a/", "</a>",
 	"<form", "</form",
 	"<img", "<svg", "<style", "</style",
+	"<!--",
 }
 
 // neutralizeGnoTags escapes any remaining case-insensitive <gno-* or </gno-*
