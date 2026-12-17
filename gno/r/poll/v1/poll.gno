@@ -304,7 +304,7 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 			voteURL := txlink.Realm(realmPath).NewLink("Vote").
 				AddArgs("owner", ctx.Owner.String(), "pageID", pid, "option", strconv.Itoa(i)).
 				URL()
-			label := "Vote: " + croftkit.EnforceBudget(safeButtonAttr(opt), 24)
+			label := "Vote: " + safeButtonAttr(croftkit.EnforceBudget(opt, 24))
 			sb.WriteString(`<gno-button href="`)
 			sb.WriteString(voteURL)
 			sb.WriteString(`" label="`)
@@ -386,7 +386,8 @@ func progressBar(pct int) string {
 }
 
 func safeButtonAttr(s string) string {
-	r := strings.ReplaceAll(s, `"`, `'`)
+	r := strings.ReplaceAll(s, `&`, `&amp;`)
+	r = strings.ReplaceAll(r, `"`, `'`)
 	r = strings.ReplaceAll(r, `<`, ``)
 	r = strings.ReplaceAll(r, `>`, ``)
 	return r

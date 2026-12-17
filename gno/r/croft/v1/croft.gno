@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nym-croft001/croftkit/v1"
 	"gno.land/r/nym-croft001/feed/v1"
 	"gno.land/r/nym-croft001/tipjar/v1"
@@ -41,6 +42,7 @@ func Claim(cur realm, handle string) {
 		}
 	}
 
+	requireSinglePortfolio(caller, croftkit.DefaultPageType, h)
 	createPage(caller, h, true)
 	recordAction(caller, "Claim")
 }
@@ -62,12 +64,17 @@ func CreatePage(cur realm, subSlug string) string {
 	if err := validateHandleChars(sub); err != nil {
 		panic("invalid sub-page slug: " + err.Error())
 	}
-	full := primary + "/" + sub
+	root := rootHandleOf(caller)
+	full := root + "/" + sub
+	if err := croftkit.ValidatePageID(full); err != nil {
+		panic("invalid sub-page handle: " + err.Error())
+	}
 	if pages.Has(full) {
 		panic("page slug already exists: " + full)
 	}
 
-	createPage(caller, full, false)
+	p := createPage(caller, full, false)
+	p.Type = croftkit.PageTypeProject
 	recordAction(caller, "CreatePage")
 	return full
 }
@@ -214,23 +221,9 @@ func SetUsername(cur realm, username string) {
 	if utf8.RuneCountInString(name) > croftkit.MaxDisplayChars {
 		panic("username exceeds max length of " + strconv.Itoa(croftkit.MaxDisplayChars) + " characters")
 	}
-	lower := strings.ToLower(name)
-	if data, isCurrent := susers.ResolveName(name); data != nil && isCurrent && data.Addr().IsValid() && data.Addr() != caller {
-		panic("username '" + name + "' is already registered in r/sys/users by another address")
-	}
-	if existing := usernames.Get(lower); existing != nil && existing.(string) != caller.String() {
-		panic("username '" + name + "' is already taken")
-	}
-	prof := getProfile(caller)
-	if prof == nil {
-		prof = &Profile{}
-	} else if old := strings.ToLower(strings.TrimSpace(prof.DisplayName)); old != "" && old != lower {
-		usernames.Remove(old)
-	}
-	prof.DisplayName = name
+	prof := claimDisplayName(caller, name)
 	prof.Updated = runtime.ChainHeight()
 	profiles.Set(caller.String(), prof)
-	usernames.Set(lower, caller.String())
 	recordAction(caller, "SetUsername")
 }
 
@@ -273,11 +266,10 @@ func SetProfile(cur realm, displayName, avatar string) {
 	if err != nil {
 		panic(err.Error())
 	}
-	if prof == nil {
-		prof = &Profile{}
-	}
 	if name != "" {
-		prof.DisplayName = name
+		prof = claimDisplayName(caller, name)
+	} else if prof == nil {
+		prof = &Profile{}
 	}
 	if strings.TrimSpace(avatar) != "" {
 		prof.AvatarURL = avURL
@@ -769,10 +761,15 @@ func resolveMemberAddress(raw string) address {
 		return addr
 	}
 	name := strings.TrimPrefix(s, "@")
+	lower := strings.ToLower(name)
 	if data, isCurrent := susers.ResolveName(name); data != nil && isCurrent && data.Addr().IsValid() {
 		return data.Addr()
 	}
-	lower := strings.ToLower(name)
+	if lower != name {
+		if data, isCurrent := susers.ResolveName(lower); data != nil && isCurrent && data.Addr().IsValid() {
+			return data.Addr()
+		}
+	}
 	if rawAddr := usernames.Get(lower); rawAddr != nil {
 		if matched := address(rawAddr.(string)); matched.IsValid() {
 			return matched
@@ -868,8 +865,9 @@ func AcceptTransfer(cur realm, handle string) {
 
 	page.Owner = caller
 	page.PendingOwner = ""
-	page.Editors.Remove(caller.String())
+	page.Editors = avl.Tree{}
 	page.Updated = runtime.ChainHeight()
+	syncPageHostHooks(cur, page)
 	recordAction(caller, "AcceptTransfer")
 }
 
@@ -1109,6 +1107,9 @@ func getOrCreatePage(caller address) *Page {
 }
 
 func createPage(owner address, handle string, setPrimary bool) *Page {
+	if pages.Has(handle) {
+		panic("page handle already exists: " + handle)
+	}
 	now := runtime.ChainHeight()
 	page := &Page{
 		Handle:      handle,
@@ -1191,9 +1192,17 @@ func ownsNamespace(caller address, handle string) bool {
 // requireSlugNotSquatted prevents claiming a flat slug that is already registered
 // to a different owner in gno.land/r/sys/users.
 func requireSlugNotSquatted(caller address, slug string) {
-	data, isCurrent := susers.ResolveName(slug)
-	if data != nil && isCurrent && data.Addr() != caller {
+	lower := strings.ToLower(slug)
+	if addr := address(lower); addr.IsValid() && addr != caller {
+		panic("slug '" + slug + "' is another user's wallet address")
+	}
+	if data, isCurrent := susers.ResolveName(slug); data != nil && isCurrent && data.Addr() != caller {
 		panic("slug '" + slug + "' is reserved by its registered Gno.land namespace owner")
+	}
+	if lower != slug {
+		if data, isCurrent := susers.ResolveName(lower); data != nil && isCurrent && data.Addr() != caller {
+			panic("slug '" + slug + "' is reserved by its registered Gno.land namespace owner")
+		}
 	}
 }
 
@@ -1233,7 +1242,20 @@ func makeAddressAlias(caller address) string {
 			return alias
 		}
 	}
-	return s
+	if !pages.Has(s) {
+		return s
+	}
+	base := s
+	if len(base) > 34 {
+		base = base[:34]
+	}
+	for i := 2; i < 1000; i++ {
+		cand := base + "-" + strconv.Itoa(i)
+		if !pages.Has(cand) {
+			return cand
+		}
+	}
+	panic("unable to allocate unique address alias")
 }
 
 func validateHandleChars(h string) error {
@@ -1293,12 +1315,9 @@ func rootHandleOf(owner address) string {
 
 // SetStudioURL updates the Croft Studio link shown on the :build redirect page (admin only).
 func SetStudioURL(cur realm, url string) {
-	caller := requireUserCaller(cur)
-	if caller != deployerAddr {
-		panic("unauthorized: admin only")
-	}
+	caller := requireAdmin(cur)
 	u := strings.TrimSpace(url)
-	if u == "" || len(u) > 512 {
+	if u == "" || len(u) > croftkit.MaxURLBytes {
 		panic("studio URL is empty or too long")
 	}
 	if err := croftkit.CheckPrintableSingleLine(u); err != nil {
@@ -1311,8 +1330,75 @@ func SetStudioURL(cur realm, url string) {
 		if _, err := croftkit.ValidateHTTPSURL(u); err != nil {
 			panic("invalid studio URL: " + err.Error())
 		}
-	} else if !strings.HasPrefix(u, "http://localhost") && !strings.HasPrefix(u, "http://127.0.0.1") {
+	} else if !isLocalDevURL(u) {
 		panic("studio URL must start with https:// or http://localhost")
 	}
 	studioURL = u
+	recordAction(caller, "SetStudioURL")
+}
+
+func claimDisplayName(caller address, name string) *Profile {
+	lower := strings.ToLower(name)
+	if data, isCurrent := susers.ResolveName(name); data != nil && isCurrent && data.Addr().IsValid() && data.Addr() != caller {
+		panic("username '" + name + "' is already registered in r/sys/users by another address")
+	}
+	if lower != name {
+		if data, isCurrent := susers.ResolveName(lower); data != nil && isCurrent && data.Addr().IsValid() && data.Addr() != caller {
+			panic("username '" + name + "' is already registered in r/sys/users by another address")
+		}
+	}
+	if existing := usernames.Get(lower); existing != nil && existing.(string) != caller.String() {
+		panic("username '" + name + "' is already taken")
+	}
+	prof := getProfile(caller)
+	if prof == nil {
+		prof = &Profile{}
+	} else if old := strings.ToLower(strings.TrimSpace(prof.DisplayName)); old != "" && old != lower {
+		if prevOwner := usernames.Get(old); prevOwner != nil && prevOwner.(string) == caller.String() {
+			usernames.Remove(old)
+		}
+	}
+	prof.DisplayName = name
+	usernames.Set(lower, caller.String())
+	return prof
+}
+
+func syncPageHostHooks(cur realm, page *Page) {
+	if page.Type == croftkit.PageTypeCommunity {
+		feed.EnableCommunityFromHost(cross(cur), page.Owner, page.Handle)
+	}
+	for _, s := range page.Slots {
+		if s.Kind == "tipjar" || s.Kind == "donate" {
+			tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
+		}
+		if s.Kind == "poll" && strings.TrimSpace(s.Cfg) != "" {
+			poll.SyncFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
+		}
+		if s.Kind == "rsvp" {
+			rsvp.SyncFromHost(cross(cur), page.Owner, page.Handle, page.Title, s.Cfg)
+		}
+	}
+}
+
+func isLocalDevURL(u string) bool {
+	for _, prefix := range []string{"http://localhost", "http://127.0.0.1"} {
+		if u == prefix || strings.HasPrefix(u, prefix+":") || strings.HasPrefix(u, prefix+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// EditorsOf returns a comma-separated list of editor addresses for handle.
+func EditorsOf(handle string) string {
+	page := getPage(handle)
+	if page == nil {
+		return ""
+	}
+	var out []string
+	page.Editors.Iterate("", "", func(key string, _ any) bool {
+		out = append(out, key)
+		return false
+	})
+	return strings.Join(out, ",")
 }

@@ -26,7 +26,8 @@ const (
 	MaxPostBytes      = 280
 	MaxReplyBytes     = 200
 	MaxPostsPerOwner  = 50
-	MaxRepliesPerPost = 20
+	MaxRepliesPerPost        = 20
+	MaxRepliesPerUserPerPost = 3
 	MaxRenderPosts    = 5
 	MaxRenderReplies  = 3
 	EditWindowSeconds = 15 * 60 // 15 minutes
@@ -316,6 +317,15 @@ func Reply(cur realm, owner address, pageID string, seq uint64, msg string) {
 	if len(p.Replies) >= MaxRepliesPerPost {
 		panic("post has reached max replies (" + strconv.Itoa(MaxRepliesPerPost) + ")")
 	}
+	userReplies := 0
+	for _, r := range p.Replies {
+		if r.Author == author {
+			userReplies++
+		}
+	}
+	if userReplies >= MaxRepliesPerUserPerPost {
+		panic("caller has reached max replies per post (" + strconv.Itoa(MaxRepliesPerUserPerPost) + ")")
+	}
 	m := strings.TrimSpace(msg)
 	if m == "" {
 		panic("reply cannot be empty")
@@ -333,6 +343,22 @@ func Reply(cur realm, owner address, pageID string, seq uint64, msg string) {
 	})
 	totalReplies++
 	uniqueEngagers.Set(author.String(), true)
+}
+
+// DeleteReply removes a reply by 0-based index. Callable by the reply author or page owner.
+func DeleteReply(cur realm, owner address, pageID string, seq uint64, replyIdx int) {
+	caller := requireUserCaller(cur)
+	p := getPost(owner, pageID, seq)
+	if p == nil {
+		panic("post not found")
+	}
+	if replyIdx < 0 || replyIdx >= len(p.Replies) {
+		panic("reply index out of range")
+	}
+	if caller != p.Replies[replyIdx].Author && caller != owner {
+		panic("unauthorized: only the reply author or page owner can delete this reply")
+	}
+	p.Replies = append(p.Replies[:replyIdx], p.Replies[replyIdx+1:]...)
 }
 
 // PostCount returns the number of stored posts for owner's default timeline.

@@ -10,10 +10,18 @@ import (
 	"gno.land/p/nt/markdown/sanitize/v0"
 )
 
+const MaxURLBytes = 512
+
 // SanitizeInline escapes a single-line user string for inline markdown slots
 // (titles, headings, link labels). Not idempotent — wrap raw user text once.
 func SanitizeInline(s string) string {
 	return neutralizeTxLinks(sanitize.InlineText(s))
+}
+
+// SanitizeCodeSpan bounds s to maxBytes and safely formats it as an inline
+// CommonMark code span using sanitize.InlineCode (prevents backtick breakout).
+func SanitizeCodeSpan(s string, maxBytes int) string {
+	return sanitize.InlineCode(EnforceBudget(s, maxBytes))
 }
 
 // SanitizeBlock sanitizes multi-line untrusted prose (bios, guestbook messages,
@@ -34,7 +42,7 @@ func EnforceBudget(s string, maxBytes int) string {
 	}
 	const ellipsis = "…" // 3 bytes in UTF-8
 	if maxBytes <= len(ellipsis) {
-		return ellipsis[:maxBytes]
+		return strings.Repeat(".", maxBytes)
 	}
 	limit := maxBytes - len(ellipsis)
 	// Walk back to a valid UTF-8 rune start so we never split a multi-byte rune.
@@ -47,19 +55,21 @@ func EnforceBudget(s string, maxBytes int) string {
 
 // SanitizeForTier applies the Blueprint §8.2 output pipeline for a widget slot.
 //   - core:      4 KB budget; trusts validated core widget buttons/links.
-//   - verified:  2 KB budget; rich markdown preserved, buttons/txlinks/raw HTML escaped.
-//   - community: 1 KB budget; strict block sanitization, boxed in <gno-foreign label="...">.
+//   - verified:  2 KB budget; pre-capped before sanitize.BlockRich so fences stay balanced.
+//   - community: 1 KB budget; pre-capped before strict block sanitization, boxed in <gno-foreign>.
 func SanitizeForTier(out, tier, source string) string {
 	budget := BudgetForTier(tier).MaxBytes
 	switch tier {
 	case TierCore:
 		return EnforceBudget(out, budget)
 	case TierVerified:
-		cleaned := neutralizeUntrusted(sanitize.BlockRich(out))
+		bounded := EnforceBudget(out, budget)
+		cleaned := neutralizeUntrusted(sanitize.BlockRich(bounded))
 		return EnforceBudget(cleaned, budget)
 	default:
 		// Community (or any unrecognized tier) fails closed.
-		cleaned := neutralizeUntrusted(sanitize.Block(out))
+		bounded := EnforceBudget(out, budget)
+		cleaned := neutralizeUntrusted(sanitize.Block(bounded))
 		cleaned = EnforceBudget(cleaned, budget)
 		label := "Community widget"
 		if source != "" {
@@ -71,20 +81,27 @@ func SanitizeForTier(out, tier, source string) string {
 
 // ValidateHTTPSURL validates that raw is a well-formed https:// URL with a
 // non-empty host (rejecting http://, javascript:, data:, vbscript:, relative URLs,
-// and whitespace/control characters). Returns the lowercase hostname.
+// markdown destination breakout characters, $help txlinks, and > 512 bytes).
+// Returns the lowercase hostname.
 func ValidateHTTPSURL(raw string) (string, error) {
 	if raw == "" {
 		return "", errors.New("url is empty")
 	}
+	if len(raw) > MaxURLBytes {
+		return "", errors.New("url exceeds max length of 512 bytes")
+	}
 	if err := CheckPrintableSingleLine(raw); err != nil {
 		return "", errors.New("url contains invalid characters")
-	}
-	if strings.ContainsAny(raw, " \t\n\r") {
-		return "", errors.New("url must not contain whitespace")
 	}
 	lower := strings.ToLower(raw)
 	if !strings.HasPrefix(lower, "https://") {
 		return "", errors.New("url must use https:// scheme")
+	}
+	if strings.ContainsAny(raw, " \t\n\r()[]\"'<>\\") {
+		return "", errors.New("url contains disallowed whitespace or delimiters")
+	}
+	if strings.Contains(lower, "$help") || strings.Contains(lower, "%24help") || strings.Contains(lower, "&#36;help") {
+		return "", errors.New("url must not contain gnoweb $help txlink")
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -148,31 +165,91 @@ func neutralizeUntrusted(s string) string {
 	return s
 }
 
-// neutralizeTxLinks prevents untrusted markdown from emitting working gnoweb
-// $help transaction links (e.g. [Tip](/r/...$help&func=Tip)).
-func neutralizeTxLinks(s string) string {
-	lower := strings.ToLower(s)
-	if !strings.Contains(lower, "$help") {
-		return s
+// hasFoldPrefix checks whether s[offset:] begins with lowercase ASCII prefix
+// using O(len(prefix)) zero-allocation byte comparisons.
+func hasFoldPrefix(s string, offset int, lowerPrefix string) bool {
+	if offset+len(lowerPrefix) > len(s) {
+		return false
 	}
+	for j := 0; j < len(lowerPrefix); j++ {
+		c := s[offset+j]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != lowerPrefix[j] {
+			return false
+		}
+	}
+	return true
+}
+
+// neutralizeTxLinks prevents untrusted markdown from emitting working gnoweb
+// $help transaction links (including percent- or entity-encoded forms).
+func neutralizeTxLinks(s string) string {
 	var b strings.Builder
-	b.Grow(len(s) + 8)
+	changed := false
 	i := 0
 	for i < len(s) {
-		if i+5 <= len(s) && strings.ToLower(s[i:i+5]) == "$help" {
-			b.WriteString("&#36;help")
+		c := s[i]
+		if c == '$' && hasFoldPrefix(s, i, "$help") {
+			if !changed {
+				b.Grow(len(s) + 16)
+				b.WriteString(s[:i])
+				changed = true
+			}
+			b.WriteString("[blocked-txlink]")
 			i += 5
 			continue
 		}
-		b.WriteByte(s[i])
+		if c == '%' && hasFoldPrefix(s, i, "%24help") {
+			if !changed {
+				b.Grow(len(s) + 16)
+				b.WriteString(s[:i])
+				changed = true
+			}
+			b.WriteString("[blocked-txlink]")
+			i += 7
+			continue
+		}
+		if c == '&' && hasFoldPrefix(s, i, "&#36;help") {
+			if !changed {
+				b.Grow(len(s) + 16)
+				b.WriteString(s[:i])
+				changed = true
+			}
+			b.WriteString("[blocked-txlink]")
+			i += 9
+			continue
+		}
+		if changed {
+			b.WriteByte(c)
+		}
 		i++
+	}
+	if !changed {
+		return s
 	}
 	return b.String()
 }
 
+var blockedTagPrefixes = []string{
+	"<gno-", "</gno-",
+	"<script", "</script",
+	"<iframe", "</iframe",
+	"<object", "</object",
+	"<embed", "</embed",
+	"<meta", "<base",
+	"<input", "<button", "</button",
+	"<details", "</details",
+	"<video", "</video",
+	"<audio", "</audio",
+	"<a ", "<a\t", "<a\n", "<a/", "</a>",
+	"<form", "</form",
+	"<img", "<svg", "<style", "</style",
+}
+
 // neutralizeGnoTags escapes any remaining case-insensitive <gno-* or </gno-*
-// tags (e.g. <GNO-BUTTON, <gno-form, <gno-frame, <gno-foreign, <gno-columns)
-// as well as raw <script/<iframe/<a HTML tags.
+// tags as well as raw dangerous HTML tags in O(N) time.
 func neutralizeGnoTags(s string) string {
 	if !strings.Contains(s, "<") {
 		return s
@@ -182,15 +259,14 @@ func neutralizeGnoTags(s string) string {
 	i := 0
 	for i < len(s) {
 		if s[i] == '<' {
-			rest := strings.ToLower(s[i:])
-			if hasAnyPrefix(rest,
-				"<gno-", "</gno-",
-				"<script", "</script",
-				"<iframe", "</iframe",
-				"<a ", "<a\t", "<a\n", "</a>",
-				"<form", "</form",
-				"<img", "<svg", "<style",
-			) {
+			matched := false
+			for _, p := range blockedTagPrefixes {
+				if hasFoldPrefix(s, i, p) {
+					matched = true
+					break
+				}
+			}
+			if matched {
 				b.WriteString("&lt;")
 				i++
 				continue
@@ -203,42 +279,50 @@ func neutralizeGnoTags(s string) string {
 }
 
 // neutralizeDangerousSchemes breaks javascript:, data:, and vbscript: URIs
-// inside markdown links in untrusted content.
+// inside markdown links in untrusted content in O(N) time.
 func neutralizeDangerousSchemes(s string) string {
-	lower := strings.ToLower(s)
-	if !strings.Contains(lower, "javascript:") &&
-		!strings.Contains(lower, "data:") &&
-		!strings.Contains(lower, "vbscript:") {
-		return s
-	}
 	var b strings.Builder
-	b.Grow(len(s) + 8)
+	changed := false
 	i := 0
 	for i < len(s) {
-		rest := strings.ToLower(s[i:])
-		switch {
-		case strings.HasPrefix(rest, "javascript:"):
+		c := s[i]
+		if (c == 'j' || c == 'J') && hasFoldPrefix(s, i, "javascript:") {
+			if !changed {
+				b.Grow(len(s) + 16)
+				b.WriteString(s[:i])
+				changed = true
+			}
 			b.WriteString("blocked-scheme:")
 			i += len("javascript:")
-		case strings.HasPrefix(rest, "vbscript:"):
+			continue
+		}
+		if (c == 'v' || c == 'V') && hasFoldPrefix(s, i, "vbscript:") {
+			if !changed {
+				b.Grow(len(s) + 16)
+				b.WriteString(s[:i])
+				changed = true
+			}
 			b.WriteString("blocked-scheme:")
 			i += len("vbscript:")
-		case strings.HasPrefix(rest, "data:"):
+			continue
+		}
+		if (c == 'd' || c == 'D') && hasFoldPrefix(s, i, "data:") {
+			if !changed {
+				b.Grow(len(s) + 16)
+				b.WriteString(s[:i])
+				changed = true
+			}
 			b.WriteString("blocked-scheme:")
 			i += len("data:")
-		default:
-			b.WriteByte(s[i])
-			i++
+			continue
 		}
+		if changed {
+			b.WriteByte(c)
+		}
+		i++
+	}
+	if !changed {
+		return s
 	}
 	return b.String()
-}
-
-func hasAnyPrefix(s string, prefixes ...string) bool {
-	for _, p := range prefixes {
-		if strings.HasPrefix(s, p) {
-			return true
-		}
-	}
-	return false
 }

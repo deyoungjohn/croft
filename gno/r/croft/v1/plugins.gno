@@ -7,7 +7,10 @@ import (
 	"gno.land/p/nym-croft001/croftkit/v1"
 )
 
-const MaxDescribeBytes = 120
+const (
+	MaxDescribeBytes     = 120
+	MaxKindsPerNamespace = 25
+)
 
 // RegisterKind registers a third-party widget kind at tier "community".
 //
@@ -41,6 +44,16 @@ func RegisterKind(cur realm, w croftkit.Widget) {
 	}
 	if kinds.Has(kind) {
 		panic("widget kind already registered: " + kind)
+	}
+	nsCount := 0
+	kinds.Iterate("", "", func(k string, _ any) bool {
+		if strings.HasPrefix(k, expectedPrefix) {
+			nsCount++
+		}
+		return false
+	})
+	if nsCount >= MaxKindsPerNamespace {
+		panic("namespace has reached max registered widgets (" + strconv.Itoa(MaxKindsPerNamespace) + ")")
 	}
 
 	desc := strings.TrimSpace(w.Describe())
@@ -123,6 +136,26 @@ func AddTeamWallet(cur realm, addr address) {
 	}
 	teamWallets.Set(addr.String(), true)
 	recordAction(caller, "AddTeamWallet")
+}
+
+// RemoveAdmin revokes admin privileges from addr (cannot remove the last remaining admin).
+func RemoveAdmin(cur realm, addr address) {
+	caller := requireAdmin(cur)
+	if !admins.Has(addr.String()) {
+		return
+	}
+	if admins.Size() <= 1 {
+		panic("cannot remove the last remaining admin")
+	}
+	admins.Remove(addr.String())
+	recordAction(caller, "RemoveAdmin")
+}
+
+// RemoveTeamWallet removes addr from the excluded team/seed wallet set.
+func RemoveTeamWallet(cur realm, addr address) {
+	caller := requireAdmin(cur)
+	teamWallets.Remove(addr.String())
+	recordAction(caller, "RemoveTeamWallet")
 }
 
 // --- Helpers ---
