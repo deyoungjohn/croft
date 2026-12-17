@@ -195,20 +195,7 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 	page.WidgetEmojis = spec.WidgetEmojis
 	page.Slots = spec.Slots
 	touchPage(page)
-	if page.Type == croftkit.PageTypeCommunity {
-		feed.EnableCommunityFromHost(cross(cur), page.Owner, page.Handle)
-	}
-	for _, s := range spec.Slots {
-		if s.Kind == "tipjar" || s.Kind == "donate" {
-			tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
-		}
-		if s.Kind == "poll" && strings.TrimSpace(s.Cfg) != "" {
-			poll.SyncFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
-		}
-		if s.Kind == "rsvp" {
-			rsvp.SyncFromHost(cross(cur), page.Owner, page.Handle, page.Title, s.Cfg)
-		}
-	}
+	syncPageHostHooks(cur, page)
 }
 
 // SetProfile sets or updates the caller's optional display name and avatar PFP.

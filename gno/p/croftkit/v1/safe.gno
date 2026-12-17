@@ -63,19 +63,27 @@ func SanitizeForTier(out, tier, source string) string {
 	case TierCore:
 		return EnforceBudget(out, budget)
 	case TierVerified:
-		bounded := EnforceBudget(out, budget)
-		cleaned := neutralizeUntrusted(sanitize.BlockRich(bounded))
+		capLimit := budget
+		cleaned := neutralizeUntrusted(sanitize.BlockRich(EnforceBudget(out, capLimit)))
+		for len(cleaned) > budget && capLimit > 32 {
+			// M-09: halve pre-cap until sanitized output fits without post-sanitization slicing.
+			capLimit /= 2
+			cleaned = neutralizeUntrusted(sanitize.BlockRich(EnforceBudget(out, capLimit)))
+		}
 		if len(cleaned) > budget {
-			// M-09: re-sanitize a tighter pre-cap so we never slice post-sanitization.
-			cleaned = neutralizeUntrusted(sanitize.BlockRich(EnforceBudget(out, budget/2)))
+			cleaned = "_(widget output exceeded size budget)_"
 		}
 		return cleaned
 	default:
 		// Community (or any unrecognized tier) fails closed.
-		bounded := EnforceBudget(out, budget)
-		cleaned := neutralizeUntrusted(sanitize.Block(bounded))
+		capLimit := budget
+		cleaned := neutralizeUntrusted(sanitize.Block(EnforceBudget(out, capLimit)))
+		for len(cleaned) > budget && capLimit > 32 {
+			capLimit /= 2
+			cleaned = neutralizeUntrusted(sanitize.Block(EnforceBudget(out, capLimit)))
+		}
 		if len(cleaned) > budget {
-			cleaned = neutralizeUntrusted(sanitize.Block(EnforceBudget(out, budget/2)))
+			cleaned = "_(widget output exceeded size budget)_"
 		}
 		label := "Community widget"
 		if source != "" {

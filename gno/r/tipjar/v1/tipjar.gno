@@ -595,7 +595,11 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		} else if isGoalReached {
 			sb.WriteString("### " + croftkit.EmojiPrefix(ctx, "🎉") + "Campaign Funded!\n\n")
 			sb.WriteString("This campaign has reached its target and is no longer accepting contributions.\n\n")
-			sb.WriteString("_" + croftkit.EmojiPrefix(ctx, "✅") + "Target met · Escrowed funds automatically paid out to `" + shortAddr(payoutWallet.String()) + "`._\n\n")
+			if j != nil && j.paidOut {
+				sb.WriteString("_" + croftkit.EmojiPrefix(ctx, "✅") + "Target met · Escrowed funds automatically paid out to `" + shortAddr(payoutWallet.String()) + "`._\n\n")
+			} else {
+				sb.WriteString("_" + croftkit.EmojiPrefix(ctx, "✅") + "Target met · Contributions reached the funding goal._\n\n")
+			}
 		} else if isClosed || isExpired {
 			sb.WriteString("### Campaign Closed\n\n")
 			sb.WriteString("This campaign is closed and is no longer accepting contributions.\n\n")

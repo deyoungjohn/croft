@@ -621,13 +621,12 @@ function stripHallucinatedAdditions(
         // ground beneficiary addresses ONLY against user prompt or existing tipjar/donate beneficiary= lines.
         const existingBeneficiaries = new Set<string>();
         for (const line of currentCf.split(/\r?\n/)) {
-          if (/^\s*widget:\s*(tipjar|donate)\b/i.test(line)) {
-            const m = line.match(/beneficiary=(g1[0-9a-z]{38})/gi);
-            if (m) {
-              for (const tok of m) {
-                existingBeneficiaries.add(tok.slice("beneficiary=".length).toLowerCase());
-              }
-            }
+          if (!/^\s*widget:\s*(tipjar|donate)\b/i.test(line)) continue;
+          const pipeIdx = line.indexOf("|");
+          if (pipeIdx < 0) continue;
+          for (const part of line.slice(pipeIdx + 1).split(";")) {
+            const m = part.trim().match(/^beneficiary\s*=\s*(g1[0-9a-z]{38})$/i);
+            if (m) existingBeneficiaries.add(m[1].toLowerCase());
           }
         }
         const userLower = allUserText.toLowerCase();
@@ -636,7 +635,7 @@ function stripHallucinatedAdditions(
           .map((p) => p.trim())
           .filter(Boolean)
           .filter((part) => {
-            const m = part.match(/^beneficiary=(g1[0-9a-z]{38})$/i);
+            const m = part.match(/^beneficiary\s*=\s*(g1[0-9a-z]{38})$/i);
             if (!m) return true;
             const addr = m[1].toLowerCase();
             return userLower.includes(addr) || existingBeneficiaries.has(addr);
