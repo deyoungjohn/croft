@@ -775,7 +775,7 @@ export default function PromptBuilder({
         </div>
 
         <p className="text-xs font-normal text-zinc-400">
-          Using an AI agent with <code className="rounded bg-zinc-800 px-1 py-0.5 font-semibold text-zinc-200">gnomcp</code> + <code className="rounded bg-zinc-800 px-1 py-0.5 font-semibold text-zinc-200">agent/SKILL.md</code>? Copy this ready-to-run prompt — the agent validates against Onyx/gnodev via <code className="rounded bg-zinc-800 px-1 py-0.5 font-semibold">gno_eval</code> and either publishes directly with <code className="rounded bg-zinc-800 px-1 py-0.5 font-semibold">PublishCroftfile</code> or hands you a Croftfile to preview here first.
+          No repo clone needed. Paste this single prompt into Claude Code, Cursor, Codex, or Gemini CLI — your agent installs the Croft skill, checks or sets up <code className="rounded bg-zinc-800 px-1 py-0.5 font-semibold text-zinc-200">gnomcp</code>, and publishes pages straight to Gno.land.
         </p>
 
         <div className="relative rounded-lg border border-zinc-800 bg-zinc-950 p-3">

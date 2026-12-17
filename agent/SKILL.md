@@ -75,7 +75,7 @@ When the user gives a short or vague prompt (e.g. *"Make me an event page for a 
 - **Check slug availability before publishing** (free `gno_eval` on `gno.land/r/nym-croft001/croft/v1`):
   - `OwnerOf("<slug>")` → returns `""` if unclaimed, or `"g1..."` if already owned.
   - If owned by someone else, check `IsEditor("<slug>", "<caller_addr>")`; if `false`, pick a different slug (e.g. append `-hub`, `-2026`, or ask the user) **before** sending a transaction.
-- **Visual defaults:** `theme: moss` for `community`, `ember` for other types; `accent: blue` (optional: `green | blue | amber | coral | purple | neutral`); `link-color` defaults to `accent`; `icon` defaults to page-type emoji (optional bare single emoji).
+- **Visual defaults:** `theme: moss` for `community`, `ember` for other types; `accent: green` (optional: `green | blue | amber | coral | purple | neutral`); `emojis: off` (optional: `off | on`); `icon` defaults to page-type emoji (optional bare single emoji).
 - **Anti-placeholder URL rule:** **Never invent fake URLs** (such as `https://example.com`). If the user did not supply any URLs, simply **omit** the `links` widget and omit the Hero CTA `Label=https://...` segment (unless the user explicitly asks for sample/demo links like `https://gno.land`).
 
 ### Step 4 — Draft a Croftfile
@@ -89,9 +89,9 @@ Follow the exact line-based Croftfile format and limits:
 - `avatar`: optional, once (portfolio preset `mike`..`zara`, `default`, or `https://` URL)
 - `cover`: optional, once (`https://` banner image URL)
 - `buttons`: optional, once (`filled` | `outline`; default `filled`)
-- `accent`: optional, once (`green` | `blue` | `amber` | `coral` | `purple` | `neutral`; default `blue`)
-- `link-color`: optional, once (`green` | `blue` | `amber` | `coral` | `purple` | `neutral`; defaults to `accent`)
+- `accent`: optional, once (`green` | `blue` | `amber` | `coral` | `purple` | `neutral`; default `green`)
 - `cards`: optional, once (`cards` | `compact`; default `cards`)
+- `emojis`: optional, once (`off` | `on`; default `off`)
 - `widget`: up to **12 slots**, `<kind>` or `<kind> | <cfg>` (`cfg` **≤ 512 bytes**)
 - Printable characters only (no control characters)
 
@@ -125,7 +125,7 @@ Call `gno_eval` on `gno.land/r/nym-croft001/croft/v1`:
 
 ### Step 6 — Write to the Chain (`PublishCroftfile`)
 **Preferred entrypoint:** `PublishCroftfile(slug, src)` on `gno.land/r/nym-croft001/croft/v1`.
-- **Flat top-level URL:** Publishes to `v0:<slug>` (e.g. `v0:lagos-meetup`).
+- **Flat top-level URL:** Publishes to `v1:<slug>` (e.g. `v1:lagos-meetup`).
 - **Idempotent create-or-update:** If `<slug>` is unclaimed, `PublishCroftfile` creates the page (up to 10 pages per owner) and applies `src` in **1 transaction** (also syncing `poll` and enabling community `feed`). If you already own `<slug>` (or are listed as an editor), calling `PublishCroftfile` again **updates the page in place**. If another address owns `<slug>`, it aborts.
 - **1-Portfolio-Per-Wallet Rule:** Each wallet can own at most **1 `portfolio` page** (and up to 10 pages total across communities, events, projects, and campaigns). Before creating a `portfolio`, check `PortfolioOf("<caller_addr>")` via `gno_eval`—if it returns an existing slug, update that slug in place via `PublishCroftfile` instead of creating a second portfolio.
 

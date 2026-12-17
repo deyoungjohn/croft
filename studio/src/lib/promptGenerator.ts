@@ -174,9 +174,19 @@ export function generatePageFromPrompt(prompt: string): StudioPage {
  * Generates a ready-to-paste gnomcp prompt for Claude / Cursor / MCP clients.
  */
 export function buildGnoMCPPrompt(userPrompt: string, slug: string): string {
-  return `Using the Croft skill (agent/SKILL.md) and gnomcp:
-1. Call gno_eval on gno.land/r/nym-croft001/croft/v1 Catalog() to verify available widgets.
-2. Draft a Croftfile for: "${userPrompt}"
-3. Validate it for free with gno_eval Validate(src) until it returns "ok".
-4. Publish it in 1 transaction with PublishCroftfile("${slug}", src) on gno.land/r/nym-croft001/croft/v1 (or output the Croftfile so I can review it in Croft Studio Live Preview first).`;
+  const trimmed = userPrompt.trim();
+  const hasCustomPrompt = Boolean(trimmed) && trimmed !== "My Croft page";
+  const pageStep = hasCustomPrompt
+    ? `Draft a Croftfile for: "${trimmed}" (suggested slug: "${slug}").`
+    : `Ask me what Croft page I want to build (community, event, project, campaign, or portfolio), then draft a Croftfile for it.`;
+
+  return `Set up Croft on Gno.land with gnomcp and start creating pages (no repo clone needed):
+
+1. Install the Croft skill: fetch https://raw.githubusercontent.com/deyoungjohn/croft/main/agent/SKILL.md, save it to your skills folder (e.g. ~/.claude/skills/croft/SKILL.md or your client's skills directory), and follow it.
+2. Check if gnomcp is connected by calling gno_status (profile="testnet"). If gnomcp isn't installed or connected yet, install and wire it for this client from https://github.com/gnoverse/gno-mcp (see docs/gnomcp.md or scripts/install.sh), then tell me to restart the client if needed before continuing.
+3. Once gnomcp is connected on profile="testnet" (onyx-1):
+   - Call gno_eval on gno.land/r/nym-croft001/croft/v1 with Catalog() to see live widgets, and OwnerOf("<slug>") to check availability.
+   - ${pageStep}
+   - Validate it for free with gno_eval Validate(\`...\`) until it returns "ok".
+   - Ensure an agent key exists (gno_key_list / gno_key_generate) and is funded (gno_faucet_fund), then publish in 1 tx with gno_call PublishCroftfile("<slug>", src) on gno.land/r/nym-croft001/croft/v1 and share the live Onyx URL.`;
 }
