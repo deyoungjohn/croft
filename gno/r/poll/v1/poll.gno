@@ -206,8 +206,25 @@ func SyncFromHost(cur realm, owner address, pageID, cfg string) {
 	if err != nil || q == "" {
 		return
 	}
-	if existing := getPoll(owner, pageID); existing != nil && (existing.TotalVotes > 0 || existing.Question == q) {
-		return
+	if existing := getPoll(owner, pageID); existing != nil {
+		if existing.TotalVotes > 0 {
+			return
+		}
+		if existing.Question == q {
+			newOpts, optErr := parseOptions(opts)
+			if optErr == nil && len(newOpts) == len(existing.Options) {
+				same := true
+				for i := range newOpts {
+					if newOpts[i] != existing.Options[i] {
+						same = false
+						break
+					}
+				}
+				if same {
+					return
+				}
+			}
+		}
 	}
 	createPoll(owner, pageID, q, opts, 0)
 }
@@ -216,6 +233,9 @@ func parsePollCfg(cfg string) (string, string, error) {
 	trimmed := strings.TrimSpace(cfg)
 	if trimmed == "" {
 		return "", "", nil
+	}
+	if len(trimmed) > croftkit.MaxSlotCfgBytes {
+		return "", "", errors.New("poll config exceeds max size")
 	}
 	idx := strings.Index(trimmed, "::")
 	if idx < 0 {

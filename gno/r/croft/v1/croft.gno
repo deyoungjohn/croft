@@ -65,6 +65,14 @@ func CreatePage(cur realm, subSlug string) string {
 		panic("invalid sub-page slug: " + err.Error())
 	}
 	root := rootHandleOf(caller)
+	// R-02: Verify caller actually owns the root page before minting sub-pages under it.
+	rootPage := getPage(root)
+	if rootPage == nil || rootPage.Owner != caller {
+		panic("caller must own root page '" + root + "' to create sub-pages under it")
+	}
+	if data, isCurrent := susers.ResolveName(root); data != nil && isCurrent && data.Addr().IsValid() && data.Addr() != caller {
+		panic("caller does not own namespace '" + root + "'")
+	}
 	full := root + "/" + sub
 	if err := croftkit.ValidatePageID(full); err != nil {
 		panic("invalid sub-page handle: " + err.Error())
@@ -186,7 +194,7 @@ func applySpecToPage(cur realm, page *Page, spec croftkit.Spec) {
 	page.CardStyle = spec.CardStyle
 	page.WidgetEmojis = spec.WidgetEmojis
 	page.Slots = spec.Slots
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	if page.Type == croftkit.PageTypeCommunity {
 		feed.EnableCommunityFromHost(cross(cur), page.Owner, page.Handle)
 	}
@@ -400,7 +408,7 @@ func SetPageImagesFor(cur realm, handle, avatar, coverImgURL string) {
 		}
 		page.CoverURL = cvURL
 	}
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	recordAction(caller, "SetPageImagesFor")
 }
 
@@ -423,7 +431,7 @@ func SetStyleFor(cur realm, handle, buttonStyle, cardStyle string) {
 		}
 		page.CardStyle = cs
 	}
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	recordAction(caller, "SetStyleFor")
 }
 
@@ -441,7 +449,7 @@ func SetTypeFor(cur realm, handle, pageType string) {
 	if page.Type == croftkit.PageTypeCommunity {
 		feed.EnableCommunityFromHost(cross(cur), page.Owner, page.Handle)
 	}
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	recordAction(caller, "SetTypeFor")
 }
 
@@ -454,7 +462,7 @@ func SetTagsFor(cur realm, handle, tagsCSV string) {
 		panic("invalid tags: " + err.Error())
 	}
 	page.Tags = tags
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	recordAction(caller, "SetTagsFor")
 }
 
@@ -486,7 +494,7 @@ func setTitleOnPage(page *Page, title string) {
 		panic("title exceeds max length of " + strconv.Itoa(croftkit.MaxTitleChars) + " characters")
 	}
 	page.Title = t
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 }
 
 // SetTheme updates the theme of the caller's primary page (ember | oak | moss).
@@ -511,7 +519,7 @@ func setThemeOnPage(page *Page, theme string) {
 		panic("unknown theme: " + t)
 	}
 	page.Theme = t
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 }
 
 // AddSlot appends a validated widget slot to the caller's primary page.
@@ -547,11 +555,11 @@ func addSlotToPage(cur realm, page *Page, kind, cfg string) {
 	if entry == nil {
 		panic("widget kind not found or disabled: " + k)
 	}
-	if err := entry.W.ValidateCfg(c); err != nil {
+	if err := safeValidateCfg(entry.W, c); err != nil {
 		panic("invalid widget config: " + err.Error())
 	}
 	page.Slots = append(page.Slots, croftkit.Slot{Kind: k, Cfg: c})
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	if k == "tipjar" || k == "donate" {
 		tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, c)
 	}
@@ -636,11 +644,11 @@ func EditSlotFor(cur realm, handle string, index int, cfg string) {
 	if entry == nil {
 		panic("widget kind not found or disabled: " + k)
 	}
-	if err := entry.W.ValidateCfg(c); err != nil {
+	if err := safeValidateCfg(entry.W, c); err != nil {
 		panic("invalid widget config: " + err.Error())
 	}
 	page.Slots[index].Cfg = c
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	if k == "tipjar" || k == "donate" {
 		tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, c)
 	}
@@ -651,7 +659,7 @@ func EditSlotFor(cur realm, handle string, index int, cfg string) {
 func RemoveSlot(cur realm, index int) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPage(caller)
-	removeSlotFromPage(page, index)
+	removeSlotFromPage(cur, page, index)
 	recordAction(caller, "RemoveSlot")
 }
 
@@ -665,16 +673,30 @@ func RemoveSlotFor(cur realm, handle string, index int) {
 			panic("unauthorized: only the page owner may modify tipjar or donate funding configuration")
 		}
 	}
-	removeSlotFromPage(page, index)
+	removeSlotFromPage(cur, page, index)
 	recordAction(caller, "RemoveSlotFor")
 }
 
-func removeSlotFromPage(page *Page, index int) {
+func removeSlotFromPage(cur realm, page *Page, index int) {
 	if index < 0 || index >= len(page.Slots) {
 		panic("slot index out of range")
 	}
+	removedKind := page.Slots[index].Kind
 	page.Slots = append(page.Slots[:index], page.Slots[index+1:]...)
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
+	// M-04: Clear tipjar goal/beneficiary when the last tipjar/donate slot is removed.
+	if removedKind == "tipjar" || removedKind == "donate" {
+		hasTipjar := false
+		for _, s := range page.Slots {
+			if s.Kind == "tipjar" || s.Kind == "donate" {
+				hasTipjar = true
+				break
+			}
+		}
+		if !hasTipjar {
+			tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, "")
+		}
+	}
 }
 
 // MoveSlot moves the slot at index up (dir < 0) or down (dir > 0) on the caller's primary page.
@@ -709,7 +731,7 @@ func moveSlotOnPage(page *Page, index, dir int) {
 		panic("cannot move slot out of bounds")
 	}
 	page.Slots[index], page.Slots[target] = page.Slots[target], page.Slots[index]
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 }
 
 // SetHidden unpublishes (hidden=true) or republishes (hidden=false) the caller's primary page.
@@ -717,7 +739,7 @@ func SetHidden(cur realm, hidden bool) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPage(caller)
 	page.Hidden = hidden
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	recordAction(caller, "SetHidden")
 }
 
@@ -726,7 +748,7 @@ func SetHiddenFor(cur realm, handle string, hidden bool) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPageByHandle(caller, handle)
 	page.Hidden = hidden
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	recordAction(caller, "SetHiddenFor")
 }
 
@@ -796,7 +818,7 @@ func AddEditor(cur realm, handle string, editor address) {
 		panic("page already has max editors (" + strconv.Itoa(MaxEditorsPerPage) + ")")
 	}
 	page.Editors.Set(editor.String(), true)
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	recordAction(caller, "AddEditor")
 }
 
@@ -805,7 +827,7 @@ func RemoveEditor(cur realm, handle string, editor address) {
 	caller := requireUserCaller(cur)
 	page := requireOwnedPageByHandle(caller, handle)
 	page.Editors.Remove(editor.String())
-	page.Updated = runtime.ChainHeight()
+	touchPage(page)
 	recordAction(caller, "RemoveEditor")
 }
 
@@ -835,6 +857,12 @@ func OfferTransfer(cur realm, handle string, newOwner address) {
 	if tipjar.EscrowBalancePage(page.Owner, page.Handle) > 0 {
 		panic("cannot transfer page while campaign funds are held in escrow")
 	}
+	if tipjar.IsPaidOutPage(page.Owner, page.Handle) {
+		panic("cannot transfer page after campaign payout")
+	}
+	if tipjar.EscrowBalancePage(newOwner, page.Handle) > 0 || tipjar.IsPaidOutPage(newOwner, page.Handle) {
+		panic("recipient already has an active or completed campaign jar for this handle")
+	}
 	page.PendingOwner = newOwner
 	page.Updated = runtime.ChainHeight()
 	recordAction(caller, "OfferTransfer")
@@ -858,6 +886,12 @@ func AcceptTransfer(cur realm, handle string) {
 	if tipjar.EscrowBalancePage(page.Owner, page.Handle) > 0 {
 		panic("cannot transfer page while campaign funds are held in escrow")
 	}
+	if tipjar.IsPaidOutPage(page.Owner, page.Handle) {
+		panic("cannot transfer page after campaign payout")
+	}
+	if tipjar.EscrowBalancePage(caller, page.Handle) > 0 || tipjar.IsPaidOutPage(caller, page.Handle) {
+		panic("caller already has an active or completed campaign jar for this handle")
+	}
 
 	oldOwner := page.Owner
 	removeOwnerPage(oldOwner, page.Handle)
@@ -866,6 +900,12 @@ func AcceptTransfer(cur realm, handle string) {
 	page.Owner = caller
 	page.PendingOwner = ""
 	page.Editors = avl.Tree{}
+	// R-01: Strip any prior owner's beneficiary= from tipjar/donate slots before re-syncing.
+	for i := range page.Slots {
+		if page.Slots[i].Kind == "tipjar" || page.Slots[i].Kind == "donate" {
+			page.Slots[i].Cfg = stripBeneficiaryFromSlotCfg(page.Slots[i].Cfg)
+		}
+	}
 	page.Updated = runtime.ChainHeight()
 	syncPageHostHooks(cur, page)
 	recordAction(caller, "AcceptTransfer")
@@ -1290,7 +1330,7 @@ func validateSpec(src string) (croftkit.Spec, []string) {
 			errs = append(errs, "slot "+strconv.Itoa(i+1)+": unknown or disabled widget kind '"+slot.Kind+"'")
 			continue
 		}
-		if err := entry.W.ValidateCfg(slot.Cfg); err != nil {
+		if err := safeValidateCfg(entry.W, slot.Cfg); err != nil {
 			errs = append(errs, "slot "+strconv.Itoa(i+1)+" ("+slot.Kind+"): "+err.Error())
 		}
 	}
@@ -1323,7 +1363,7 @@ func SetStudioURL(cur realm, url string) {
 	if err := croftkit.CheckPrintableSingleLine(u); err != nil {
 		panic("invalid studio URL: " + err.Error())
 	}
-	if strings.ContainsAny(u, " \t\"'<>()\\") {
+	if strings.ContainsAny(u, " \t\"'<>()\\@") {
 		panic("studio URL contains invalid characters")
 	}
 	if strings.HasPrefix(u, "https://") {
@@ -1339,6 +1379,12 @@ func SetStudioURL(cur realm, url string) {
 
 func claimDisplayName(caller address, name string) *Profile {
 	lower := strings.ToLower(name)
+	if strings.HasPrefix(lower, "@") {
+		panic("username cannot start with '@'")
+	}
+	if addr := address(lower); addr.IsValid() && addr != caller {
+		panic("username cannot impersonate another gno address")
+	}
 	if data, isCurrent := susers.ResolveName(name); data != nil && isCurrent && data.Addr().IsValid() && data.Addr() != caller {
 		panic("username '" + name + "' is already registered in r/sys/users by another address")
 	}
@@ -1367,8 +1413,10 @@ func syncPageHostHooks(cur realm, page *Page) {
 	if page.Type == croftkit.PageTypeCommunity {
 		feed.EnableCommunityFromHost(cross(cur), page.Owner, page.Handle)
 	}
+	hasTipjar := false
 	for _, s := range page.Slots {
 		if s.Kind == "tipjar" || s.Kind == "donate" {
+			hasTipjar = true
 			tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, s.Cfg)
 		}
 		if s.Kind == "poll" && strings.TrimSpace(s.Cfg) != "" {
@@ -1378,9 +1426,54 @@ func syncPageHostHooks(cur realm, page *Page) {
 			rsvp.SyncFromHost(cross(cur), page.Owner, page.Handle, page.Title, s.Cfg)
 		}
 	}
+	if !hasTipjar {
+		tipjar.SyncGoalCapFromHost(cross(cur), page.Owner, page.Handle, "")
+	}
+}
+
+func touchPage(page *Page) {
+	page.PendingOwner = ""
+	page.Updated = runtime.ChainHeight()
+}
+
+func safeValidateCfg(w croftkit.Widget, cfg string) (retErr error) {
+	if w == nil {
+		return errMsg("widget is nil")
+	}
+	panicked := revive(func() {
+		defer func() {
+			if recover() != nil {
+				retErr = errMsg("widget ValidateCfg panicked")
+			}
+		}()
+		retErr = w.ValidateCfg(cfg)
+	})
+	if panicked != nil {
+		return errMsg("widget ValidateCfg panicked")
+	}
+	return retErr
+}
+
+func stripBeneficiaryFromSlotCfg(cfg string) string {
+	parts := strings.Split(cfg, ";")
+	var kept []string
+	for _, p := range parts {
+		trimmed := strings.TrimSpace(p)
+		if trimmed == "" {
+			continue
+		}
+		if strings.HasPrefix(strings.ToLower(trimmed), "beneficiary=") {
+			continue
+		}
+		kept = append(kept, trimmed)
+	}
+	return strings.Join(kept, " ; ")
 }
 
 func isLocalDevURL(u string) bool {
+	if strings.Contains(u, "@") {
+		return false
+	}
 	for _, prefix := range []string{"http://localhost", "http://127.0.0.1"} {
 		if u == prefix || strings.HasPrefix(u, prefix+":") || strings.HasPrefix(u, prefix+"/") {
 			return true

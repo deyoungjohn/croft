@@ -81,38 +81,51 @@ func SyncFromHost(cur realm, owner address, pageID, fallbackTitle, cfg string) {
 	if !owner.IsValid() {
 		panic("invalid owner address")
 	}
-	title, capVal, err := parseRsvpCfg(cfg)
+	title, capVal, hasCap, err := parseRsvpCfg(cfg)
 	if err != nil {
 		return
 	}
+	existing := getEvent(owner, pageID)
 	if title == "" {
-		title = strings.TrimSpace(fallbackTitle)
+		if existing != nil && existing.Title != "" {
+			title = existing.Title
+		} else {
+			title = strings.TrimSpace(strings.ReplaceAll(fallbackTitle, "\t", " "))
+		}
 	}
-	if title == "" {
+	if title == "" || croftkit.CheckPrintableSingleLine(title) != nil {
 		title = "Event RSVP"
 	}
 	if len(title) > MaxTitleBytes {
 		title = croftkit.EnforceBudget(title, MaxTitleBytes)
 	}
-	if capVal <= 0 {
-		capVal = DefaultCapacity
+	if !hasCap {
+		if existing != nil && existing.Capacity > 0 {
+			capVal = existing.Capacity
+		} else {
+			capVal = DefaultCapacity
+		}
+	} else if existing != nil && capVal < existing.Attendees.Size() {
+		// Never panic PublishCroftfile if an existing event already has more attendees than cap=.
+		capVal = existing.Capacity
 	}
 	configureEvent(owner, pageID, title, capVal)
 }
 
-func parseRsvpCfg(cfg string) (string, int, error) {
+func parseRsvpCfg(cfg string) (string, int, bool, error) {
 	trimmed := strings.TrimSpace(cfg)
 	if trimmed == "" {
-		return "", DefaultCapacity, nil
+		return "", DefaultCapacity, false, nil
 	}
 	if len(trimmed) > croftkit.MaxSlotCfgBytes {
-		return "", 0, errors.New("rsvp config too long")
+		return "", 0, false, errors.New("rsvp config too long")
 	}
 	if err := croftkit.CheckPrintableSingleLine(trimmed); err != nil {
-		return "", 0, err
+		return "", 0, false, err
 	}
 	title := ""
 	capVal := DefaultCapacity
+	hasCap := false
 	for _, raw := range strings.Split(trimmed, ";") {
 		part := strings.TrimSpace(raw)
 		if part == "" {
@@ -121,20 +134,21 @@ func parseRsvpCfg(cfg string) (string, int, error) {
 		if strings.HasPrefix(part, "cap=") {
 			n, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(part, "cap=")))
 			if err != nil || n < 1 || n > MaxCapacity {
-				return "", 0, errors.New("rsvp cap must be a whole number between 1 and " + strconv.Itoa(MaxCapacity))
+				return "", 0, false, errors.New("rsvp cap must be a whole number between 1 and " + strconv.Itoa(MaxCapacity))
 			}
 			capVal = n
+			hasCap = true
 		} else if strings.HasPrefix(part, "title=") {
 			t := strings.TrimSpace(strings.TrimPrefix(part, "title="))
 			if len(t) > MaxTitleBytes {
-				return "", 0, errors.New("rsvp title exceeds " + strconv.Itoa(MaxTitleBytes) + " bytes")
+				return "", 0, false, errors.New("rsvp title exceeds " + strconv.Itoa(MaxTitleBytes) + " bytes")
 			}
 			title = t
 		} else {
-			return "", 0, errors.New("rsvp config accepts optional 'cap=50' and 'title=...' separated by ';'")
+			return "", 0, false, errors.New("rsvp config accepts optional 'cap=50' and 'title=...' separated by ';'")
 		}
 	}
-	return title, capVal, nil
+	return title, capVal, hasCap, nil
 }
 
 func configureEvent(owner address, pageID, title string, capacity int) {
@@ -339,7 +353,7 @@ func (adapter) Describe() string {
 }
 
 func (adapter) ValidateCfg(cfg string) error {
-	_, _, err := parseRsvpCfg(cfg)
+	_, _, _, err := parseRsvpCfg(cfg)
 	return err
 }
 

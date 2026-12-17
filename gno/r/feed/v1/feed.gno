@@ -35,6 +35,7 @@ const (
 
 // ReplyItem is a short on-chain comment on a timeline post.
 type ReplyItem struct {
+	ID        uint64
 	Author    address
 	Msg       string
 	CreatedAt int64
@@ -42,14 +43,15 @@ type ReplyItem struct {
 
 // PostItem is a single status post on a timeline or community feed.
 type PostItem struct {
-	Seq       uint64
-	Author    address
-	Text      string
-	Height    int64
-	CreatedAt int64       // block Unix timestamp (seconds)
-	Edited    bool        // true once edited within EditWindowSeconds
-	Likes     avl.Tree    // liker address string -> true (1 like per address)
-	Replies   []ReplyItem // capped at MaxRepliesPerPost
+	Seq          uint64
+	Author       address
+	Text         string
+	Height       int64
+	CreatedAt    int64       // block Unix timestamp (seconds)
+	Edited       bool        // true once edited within EditWindowSeconds
+	Likes        avl.Tree    // liker address string -> true (1 like per address)
+	Replies      []ReplyItem // capped at MaxRepliesPerPost
+	nextReplySeq uint64
 }
 
 type userFeed struct {
@@ -336,7 +338,10 @@ func Reply(cur realm, owner address, pageID string, seq uint64, msg string) {
 	if err := croftkit.CheckPrintableSingleLine(m); err != nil {
 		panic("invalid reply: " + err.Error())
 	}
+	rid := p.nextReplySeq
+	p.nextReplySeq++
 	p.Replies = append(p.Replies, ReplyItem{
+		ID:        rid,
 		Author:    author,
 		Msg:       m,
 		CreatedAt: time.Now().Unix(),
@@ -345,20 +350,27 @@ func Reply(cur realm, owner address, pageID string, seq uint64, msg string) {
 	uniqueEngagers.Set(author.String(), true)
 }
 
-// DeleteReply removes a reply by 0-based index. Callable by the reply author or page owner.
-func DeleteReply(cur realm, owner address, pageID string, seq uint64, replyIdx int) {
+// DeleteReply removes a reply by its stable replyID (R-06). Callable by the reply author or page owner.
+func DeleteReply(cur realm, owner address, pageID string, seq uint64, replyID uint64) {
 	caller := requireUserCaller(cur)
 	p := getPost(owner, pageID, seq)
 	if p == nil {
 		panic("post not found")
 	}
-	if replyIdx < 0 || replyIdx >= len(p.Replies) {
-		panic("reply index out of range")
+	idx := -1
+	for i := range p.Replies {
+		if p.Replies[i].ID == replyID {
+			idx = i
+			break
+		}
 	}
-	if caller != p.Replies[replyIdx].Author && caller != owner {
+	if idx < 0 {
+		panic("reply not found")
+	}
+	if caller != p.Replies[idx].Author && caller != owner {
 		panic("unauthorized: only the reply author or page owner can delete this reply")
 	}
-	p.Replies = append(p.Replies[:replyIdx], p.Replies[replyIdx+1:]...)
+	p.Replies = append(p.Replies[:idx], p.Replies[idx+1:]...)
 }
 
 // PostCount returns the number of stored posts for owner's default timeline.

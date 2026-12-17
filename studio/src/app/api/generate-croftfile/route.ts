@@ -617,14 +617,31 @@ function stripHallucinatedAdditions(
       }
 
       if (slot.kind === "tipjar" || slot.kind === "donate") {
-        // M-12: strip any beneficiary=g1... not explicitly grounded in user prompt or existing Croftfile
-        const cleaned = slot.cfg
-          .replace(/(?:^|\s)beneficiary=(g1[0-9a-z]{38})(?=\s|$|::|;)/gi, (full, addr: string) =>
-            combinedContext.toLowerCase().includes(addr.toLowerCase()) ? full : ""
-          )
-          .replace(/\s{2,}/g, " ")
-          .trim();
-        return { ...slot, cfg: cleaned };
+        // M-12: split on ';' so ';beneficiary=g1...' with no leading space is caught, and
+        // ground beneficiary addresses ONLY against user prompt or existing tipjar/donate beneficiary= lines.
+        const existingBeneficiaries = new Set<string>();
+        for (const line of currentCf.split(/\r?\n/)) {
+          if (/^\s*widget:\s*(tipjar|donate)\b/i.test(line)) {
+            const m = line.match(/beneficiary=(g1[0-9a-z]{38})/gi);
+            if (m) {
+              for (const tok of m) {
+                existingBeneficiaries.add(tok.slice("beneficiary=".length).toLowerCase());
+              }
+            }
+          }
+        }
+        const userLower = allUserText.toLowerCase();
+        const keptParts = slot.cfg
+          .split(";")
+          .map((p) => p.trim())
+          .filter(Boolean)
+          .filter((part) => {
+            const m = part.match(/^beneficiary=(g1[0-9a-z]{38})$/i);
+            if (!m) return true;
+            const addr = m[1].toLowerCase();
+            return userLower.includes(addr) || existingBeneficiaries.has(addr);
+          });
+        return { ...slot, cfg: keptParts.join(" ; ") };
       }
 
       return slot;

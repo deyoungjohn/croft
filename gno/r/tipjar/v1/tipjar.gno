@@ -133,8 +133,13 @@ func SetGoalCap(cur realm, pageID string, capUgnot int64) {
 	if j.escrowUgnot > 0 {
 		panic("cannot change goal cap while funds are held in escrow")
 	}
+	if capUgnot > 0 && capUgnot <= j.totalUgnot {
+		panic("goal cap must exceed already received total")
+	}
 	j.capUgnot = capUgnot
-	if capUgnot > 0 && j.deadlineHeight == 0 {
+	if capUgnot == 0 {
+		j.deadlineHeight = 0
+	} else if j.deadlineHeight == 0 || j.deadlineHeight <= runtime.ChainHeight() {
 		j.deadlineHeight = runtime.ChainHeight() + DefaultCampaignDeadlineBlocks
 	}
 }
@@ -183,6 +188,7 @@ func SyncGoalCapFromHost(cur realm, owner address, pageID, cfg string) {
 	if parsed.GoalUgnot <= 0 && !parsed.Beneficiary.IsValid() {
 		if j := getJar(owner, pageID); j != nil && !j.paidOut && j.escrowUgnot == 0 {
 			j.capUgnot = 0
+			j.deadlineHeight = 0
 			j.beneficiary = ""
 		}
 		return
@@ -193,8 +199,14 @@ func SyncGoalCapFromHost(cur realm, owner address, pageID, cfg string) {
 			// Freeze payout beneficiary and funding goal once backer funds are escrowed.
 			return
 		}
+		if parsed.GoalUgnot > 0 && parsed.GoalUgnot <= j.totalUgnot {
+			// R-09: never lock a campaign by setting cap <= prior received total.
+			return
+		}
 		j.capUgnot = parsed.GoalUgnot
-		if parsed.GoalUgnot > 0 && j.deadlineHeight == 0 {
+		if parsed.GoalUgnot == 0 {
+			j.deadlineHeight = 0
+		} else if j.deadlineHeight == 0 || j.deadlineHeight <= runtime.ChainHeight() {
 			j.deadlineHeight = runtime.ChainHeight() + DefaultCampaignDeadlineBlocks
 		}
 		if parsed.Beneficiary.IsValid() {
@@ -298,7 +310,10 @@ func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bo
 			panic("campaign is closed")
 		}
 		if existing.capUgnot > 0 {
-			if !existing.paidOut && existing.deadlineHeight > 0 && runtime.ChainHeight() >= existing.deadlineHeight {
+			if existing.paidOut {
+				panic("campaign goal already reached")
+			}
+			if existing.deadlineHeight > 0 && runtime.ChainHeight() >= existing.deadlineHeight {
 				panic("campaign deadline has passed; refunds are open")
 			}
 			if existing.totalUgnot >= existing.capUgnot {
@@ -342,7 +357,7 @@ func tipPage(cur realm, tipper, owner address, pageID, note string, anonymous bo
 			b.SendCoins(cur.Address(), payoutAddr, chain.Coins{{Denom: "ugnot", Amount: payoutAmt}})
 		}
 	} else {
-		// Plain tip jar / donate: non-custodial immediate forward using OriginSend banker.
+		// Plain tip jar / donate: non-custodial immediate forward of exact sent coins via RealmSend.
 		b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
 		b.SendCoins(cur.Address(), payoutAddr, sent)
 	}
@@ -426,11 +441,14 @@ func IsGoalReached(owner address, pageID, cfg string) bool {
 	if j == nil {
 		return false
 	}
-	if j.closed {
+	if j.paidOut {
 		return true
 	}
-	if j.capUgnot > 0 && j.totalUgnot >= j.capUgnot {
-		return true
+	if j.capUgnot > 0 {
+		return j.totalUgnot >= j.capUgnot
+	}
+	if j.closed {
+		return false
 	}
 	if parsed, err := parseConfig(cfg); err == nil && parsed.GoalUgnot > 0 && j.totalUgnot >= parsed.GoalUgnot {
 		return true
@@ -509,13 +527,23 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 	btnVariant := croftkit.AccentButtonVariant(ctx.ButtonStyle, ctx.Accent)
 
 	var sb strings.Builder
-	if parsed.GoalUgnot > 0 {
+	hasOnChainCampaign := j != nil && (j.capUgnot > 0 || j.escrowUgnot > 0 || j.paidOut)
+	if parsed.GoalUgnot > 0 || hasOnChainCampaign {
 		// Two-column fundraising split card (inspired by UI/ref/fundraising.webp).
+		// R-05: On-chain capUgnot, escrowUgnot, paidOut, and beneficiary are authoritative over slot.Cfg.
+		effectiveGoal := parsed.GoalUgnot
+		if j != nil && j.capUgnot > 0 {
+			effectiveGoal = j.capUgnot
+		}
+		campaignRaised := raised
 		heading := "Funding Goal"
 		if parsed.Label != "" {
 			heading = croftkit.SanitizeInline(parsed.Label)
 		}
-		pct := int((raised * 100) / parsed.GoalUgnot)
+		pct := 0
+		if effectiveGoal > 0 {
+			pct = int((campaignRaised * 100) / effectiveGoal)
+		}
 		barPct := pct
 		if barPct > 100 {
 			barPct = 100
@@ -531,11 +559,15 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("**")
 		sb.WriteString(strconv.Itoa(pct))
 		sb.WriteString("% funded** · **")
-		sb.WriteString(formatGnot(raised))
+		sb.WriteString(formatGnot(campaignRaised))
 		sb.WriteString(" / ")
-		sb.WriteString(formatGnot(parsed.GoalUgnot))
+		sb.WriteString(formatGnot(effectiveGoal))
 		sb.WriteString(" GNOT**")
-		if raised >= parsed.GoalUgnot {
+		isClosed := j != nil && j.closed
+		isExpired := j != nil && !j.paidOut && j.deadlineHeight > 0 && runtime.ChainHeight() >= j.deadlineHeight
+		refundsAvailable := (isClosed || isExpired) && j != nil && !j.paidOut && j.escrowUgnot > 0
+		isGoalReached := (j != nil && j.paidOut) || (!refundsAvailable && !isClosed && !isExpired && effectiveGoal > 0 && campaignRaised >= effectiveGoal)
+		if isGoalReached {
 			if croftkit.ShowWidgetEmojis(ctx) {
 				sb.WriteString(" 🎉")
 			}
@@ -543,22 +575,23 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString("\n\n`")
 		sb.WriteString(progressBar(barPct))
 		sb.WriteString("`\n\n")
-		isClosed := j != nil && j.closed
-		isExpired := j != nil && !j.paidOut && j.deadlineHeight > 0 && runtime.ChainHeight() >= j.deadlineHeight
-		isGoalReached := (j != nil && j.paidOut) || raised >= parsed.GoalUgnot || (j != nil && j.capUgnot > 0 && raised >= j.capUgnot)
 		payoutWallet := ctx.Owner
-		if j != nil && j.beneficiary.IsValid() {
+		if j != nil && (j.escrowUgnot > 0 || j.paidOut) {
+			if j.beneficiary.IsValid() {
+				payoutWallet = j.beneficiary
+			}
+		} else if j != nil && j.beneficiary.IsValid() {
 			payoutWallet = j.beneficiary
 		} else if parsed.Beneficiary.IsValid() {
 			payoutWallet = parsed.Beneficiary
 		}
-		if (isClosed || isExpired) && !isGoalReached && j != nil && !j.paidOut && j.escrowUgnot > 0 {
+		if refundsAvailable {
 			sb.WriteString("### Campaign Closed — Refunds Available\n\n")
 			sb.WriteString("This campaign ended before reaching its goal. Backers can reclaim their escrowed GNOT below.\n\n")
 			refundURL := txlink.Realm(realmPath).Call("ClaimRefund", "owner", ctx.Owner.String(), "pageID", pid)
 			sb.WriteString(`<gno-button href="`)
 			sb.WriteString(refundURL)
-			sb.WriteString(`" variant="warning" fullWidth="true">Claim Escrow Refund</gno-button>` + "\n\n")
+			sb.WriteString(`" label="` + croftkit.EmojiPrefix(ctx, "↩️") + `Claim Escrow Refund" variant="warning" />` + "\n\n")
 		} else if isGoalReached {
 			sb.WriteString("### " + croftkit.EmojiPrefix(ctx, "🎉") + "Campaign Funded!\n\n")
 			sb.WriteString("This campaign has reached its target and is no longer accepting contributions.\n\n")
@@ -596,7 +629,11 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 			sb.WriteString(`" label="`)
 			sb.WriteString(croftkit.EmojiPrefix(ctx, "🕵️")+"Fund Privately")
 			sb.WriteString(`" variant="outline" />`)
-			sb.WriteString("\n\n_" + croftkit.EmojiPrefix(ctx, "🔒") + "Escrowed on-chain · Auto-pays out to `" + shortAddr(payoutWallet.String()) + "` once target is met (`1000000ugnot` = 1 GNOT)._\n\n")
+			deadlineNote := ""
+			if j != nil && j.deadlineHeight > 0 {
+				deadlineNote = " · Refund deadline: block #" + strconv.FormatInt(j.deadlineHeight, 10)
+			}
+			sb.WriteString("\n\n_" + croftkit.EmojiPrefix(ctx, "🔒") + "Escrowed on-chain · Auto-pays out to `" + shortAddr(payoutWallet.String()) + "` once target is met" + deadlineNote + " (`1000000ugnot` = 1 GNOT)._\n\n")
 		}
 		sb.WriteString("</gno-frame>\n\n")
 	} else {
