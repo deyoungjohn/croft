@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Batch deployment script for Croft /v1 packages on Gno.land Onyx testnet (onyx-1).
+# Batch deployment script for Croft /v1 packages on Gno.land mainnet (gnoland-1)
+# or Onyx testnet (onyx-1).
 #
-# SAFETY: Deployed Gno packages are immutable. This script requires --confirm-onyx
-# to broadcast real transactions (otherwise it prints the exact plan and exits).
+# SAFETY: Deployed Gno packages are immutable. Pass --confirm-mainnet or
+# --confirm-onyx to broadcast real transactions (otherwise runs in DRY RUN mode).
 # NEVER deploy gno/thirdparty/evil/v1 (test-only hostile fixture).
 set -euo pipefail
 
@@ -14,16 +15,23 @@ PRIMARY_KEY="${PRIMARY_KEY:-croft-deployer}"
 THIRDPARTY_KEY="${THIRDPARTY_KEY:-croft-thirdparty}"
 CONFIRM=false
 
-if [[ "${1:-}" == "--confirm-onyx" ]]; then
+if [[ "${1:-}" == "--confirm-mainnet" ]]; then
+  RPC="${RPC_MAINNET:-https://rpc.gno.land:443}"
+  CHAIN_ID="gnoland-1"
+  CONFIRM=true
+elif [[ "${1:-}" == "--mainnet" ]]; then
+  RPC="${RPC_MAINNET:-https://rpc.gno.land:443}"
+  CHAIN_ID="gnoland-1"
+elif [[ "${1:-}" == "--confirm-onyx" ]]; then
   CONFIRM=true
 fi
 
-echo "=== Croft Onyx Batch Deploy Plan ==="
+echo "=== Croft Batch Deploy Plan ($CHAIN_ID) ==="
 echo "  Chain:          $CHAIN_ID"
 echo "  RPC:            $RPC"
 echo "  Primary key:    $PRIMARY_KEY (nym-croft001)"
 echo "  3rd-party key:  $THIRDPARTY_KEY (nym-croft002)"
-echo "  Mode:           $([[ "$CONFIRM" == "true" ]] && echo "LIVE BROADCAST" || echo "DRY RUN (pass --confirm-onyx to broadcast)")"
+echo "  Mode:           $([[ "$CONFIRM" == "true" ]] && echo "LIVE BROADCAST" || echo "DRY RUN (pass --confirm-mainnet or --confirm-onyx to broadcast)")"
 echo ""
 
 PACKAGES=(
@@ -45,7 +53,7 @@ if [[ "$CONFIRM" != "true" ]]; then
   done
   echo "  [post]  $THIRDPARTY_KEY -> gno.land/r/nym-croft002/dice/v1.Register()"
   echo ""
-  echo "Dry run complete. Re-run with --confirm-onyx when ready for final testnet deployment."
+  echo "Dry run complete. Re-run with --confirm-mainnet (gnoland-1) or --confirm-onyx (onyx-1) when ready."
   exit 0
 fi
 

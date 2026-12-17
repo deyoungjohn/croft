@@ -897,7 +897,7 @@ func Catalog() string {
 		b.WriteString(" [")
 		b.WriteString(entry.Tier)
 		b.WriteString("] — ")
-		b.WriteString(entry.W.Describe())
+		b.WriteString(entry.Description)
 		b.WriteByte('\n')
 		return false
 	})

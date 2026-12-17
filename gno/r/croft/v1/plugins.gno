@@ -62,6 +62,7 @@ func RegisterKind(cur realm, w croftkit.Widget) {
 		Kind:          kind,
 		Tier:          croftkit.TierCommunity,
 		Source:        pkgPath,
+		Description:   desc,
 		W:             w,
 		Disabled:      false,
 		AllowMultiple: allowMultiple,

@@ -7,6 +7,9 @@ const RPC_URLS: Record<string, string> = {
   onyx:
     process.env.NEXT_PUBLIC_ONYX_RPC ||
     "https://rpc.onyx.testnets.gno.land:443",
+  mainnet:
+    process.env.NEXT_PUBLIC_MAINNET_RPC ||
+    "https://rpc.gno.land:443",
 };
 
 const REALM_PATH =
@@ -60,12 +63,16 @@ function parseGnoBoolResult(raw: string | null): boolean {
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const requestedNet = searchParams.get("network");
+  const defaultProdNet =
+    process.env.NEXT_PUBLIC_DEFAULT_NETWORK === "mainnet" ? "mainnet" : "onyx";
   const network =
-    process.env.NODE_ENV === "production"
-      ? "onyx"
+    requestedNet === "mainnet"
+      ? "mainnet"
       : requestedNet === "onyx"
         ? "onyx"
-        : "local";
+        : process.env.NODE_ENV === "production"
+          ? defaultProdNet
+          : "local";
   const slug = (searchParams.get("slug") || "").trim().toLowerCase();
   const rawCaller = (searchParams.get("caller") || "").trim();
   const caller = GNO_ADDR_RE.test(rawCaller) ? rawCaller : "";

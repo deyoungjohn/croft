@@ -4,6 +4,8 @@
 package croft
 
 import (
+	"strings"
+
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nym-croft001/croftkit/v1"
 	"gno.land/r/nym-croft001/feed/v1"
@@ -57,6 +59,7 @@ type KindEntry struct {
 	Kind          string
 	Tier          string // core | verified | community
 	Source        string // package path that provides/registered it
+	Description   string // validated snapshot of widget description at registration
 	W             croftkit.Widget
 	Disabled      bool // maintainer kill switch
 	AllowMultiple bool // true if page builders may add this widget more than once per page
@@ -107,8 +110,9 @@ func init() {
 func registerCoreWidget(w croftkit.Widget, source string) {
 	kinds.Set(w.Kind(), &KindEntry{
 		Kind:   w.Kind(),
-		Tier:   croftkit.TierCore,
-		Source: source,
-		W:      w,
+		Tier:        croftkit.TierCore,
+		Source:      source,
+		Description: strings.TrimSpace(w.Describe()),
+		W:           w,
 	})
 }

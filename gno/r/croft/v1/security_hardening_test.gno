@@ -137,3 +137,80 @@ func TestPreMainnetSecurityHardening(cur realm, t *testing.T) {
 	SetStudioURL(cross(cur), "http://localhost:3000")
 	SetStudioURL(cross(cur), origStudio)
 }
+
+type mutatingDescribeWidget struct {
+	desc string
+}
+
+func (w *mutatingDescribeWidget) Kind() string               { return "evilns.mutdesc" }
+func (w *mutatingDescribeWidget) Describe() string           { return w.desc }
+func (w *mutatingDescribeWidget) ValidateCfg(string) error   { return nil }
+func (w *mutatingDescribeWidget) Render(croftkit.RenderCtx) string { return "ok" }
+
+func TestFinalPreMainnetAuditHardening(cur realm, t *testing.T) {
+	// 1. No starter template may contain "onyx" or "faucet".
+	for _, pt := range []string{
+		croftkit.PageTypePortfolio,
+		croftkit.PageTypeProject,
+		croftkit.PageTypeEvent,
+		croftkit.PageTypeCommunity,
+		croftkit.PageTypeCampaign,
+	} {
+		tpl := strings.ToLower(croftkit.StarterTemplate(pt))
+		if strings.Contains(tpl, "onyx") || strings.Contains(tpl, "faucet") {
+			t.Fatalf("starter template %q still contains testnet reference:\n%s", pt, tpl)
+		}
+	}
+
+	// 2. Admin Disable kill-switch cannot be bypassed by PublishCustomWidget,
+	//    and admin-granted verified tier is preserved on valid creator updates.
+	creator := testutils.TestAddress("sec-cw-creator")
+	testing.SetOriginCaller(creator)
+	testing.SetRealm(testing.NewUserRealm(creator))
+	kind := PublishCustomWidget(cross(cur), "mod-check", "Mod Check", "Safe widget", "card", "Hi :: Sub")
+
+	testing.SetOriginCaller(deployerAddr)
+	testing.SetRealm(testing.NewUserRealm(deployerAddr))
+	SetTier(cross(cur), kind, croftkit.TierVerified)
+
+	// Creator updates widget -> verified tier must be preserved.
+	testing.SetOriginCaller(creator)
+	testing.SetRealm(testing.NewUserRealm(creator))
+	PublishCustomWidget(cross(cur), "mod-check", "Mod Check v2", "Updated desc", "card", "Hi v2 :: Sub")
+	if entry := kinds.Get(kind).(*KindEntry); entry.Tier != croftkit.TierVerified {
+		t.Fatalf("expected verified tier to be preserved on update, got %q", entry.Tier)
+	}
+
+	// Admin disables widget -> creator update must panic and remain disabled.
+	testing.SetOriginCaller(deployerAddr)
+	testing.SetRealm(testing.NewUserRealm(deployerAddr))
+	Disable(cross(cur), kind, true)
+
+	testing.SetOriginCaller(creator)
+	testing.SetRealm(testing.NewUserRealm(creator))
+	assertPanics(t, "disabled custom widget self-reenable", func() {
+		PublishCustomWidget(cross(cur), "mod-check", "Revived", "Bypass attempt", "card", "Revived")
+	})
+	if entry := kinds.Get(kind).(*KindEntry); !entry.Disabled {
+		t.Fatalf("expected disabled widget to remain disabled")
+	}
+
+	// 3. Dynamic Describe() mutation after RegisterKind must not inject tabs/newlines
+	//    into CommunityCatalog(), Kinds(), or :catalog.
+	mw := &mutatingDescribeWidget{desc: "Clean initial description"}
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/evilns/mut/v1"))
+	RegisterKind(cross(cur), mw)
+
+	// Flip description to malicious TSV-injection payload post-registration.
+	mw.desc = "forged\tcfg\ttrue\nevilns.fake\tverified\tno-code:x\tFake\tcard\tInjected\t\ttrue"
+	cat := CommunityCatalog()
+	if strings.Contains(cat, "evilns.fake") || strings.Contains(cat, "forged") {
+		t.Fatalf("dynamic Describe() leaked into CommunityCatalog():\n%s", cat)
+	}
+	if !strings.Contains(cat, "Clean initial description") {
+		t.Fatalf("expected snapshotted description in CommunityCatalog():\n%s", cat)
+	}
+	if kOut := Catalog(); strings.Contains(kOut, "forged") {
+		t.Fatalf("dynamic Describe() leaked into Catalog():\n%s", kOut)
+	}
+}

@@ -192,7 +192,7 @@ widget: hero | Atlas Sync :: Local-first state sync engine for offline-ready web
 widget: services | The Problem :: Client apps break or drop edits when networks flake or tabs go offline. ; The Architecture :: Deterministic CRDT merge layer with schema-safe adapters and replayable logs. ; What Changed :: Sub-10ms local writes with conflict-free reconciliation on reconnect.
 widget: showcase | Deterministic Conflict Merge=/r/nym-croft001/croft/v1 | core | Pure state reducer with zero non-deterministic merge edges ; Schema-Safe Adapters=https://docs.gno.land | v0.4 | Typed storage bindings with automatic migration checks ; Time-Travel Inspector=https://github.com/gnolang/gno | beta | Inspect and replay state diffs across commits
 widget: code | go :: engine := sync.New(schema)\nengine.Apply(delta) // deterministic merge
-widget: roadmap | [done] Deterministic CRDT core & fuzz tests ; [active] Schema-safe adapters & Onyx demo ; [planned] v1.0 release & benchmarks
+widget: roadmap | [done] Deterministic CRDT core & fuzz tests ; [active] Schema-safe adapters & Gno.land demo ; [planned] v1.0 release & benchmarks
 widget: poll
 widget: links | Docs=https://docs.gno.land ; GitHub=https://github.com/gnolang/gno
 widget: feed
@@ -241,7 +241,7 @@ type: portfolio
 tags: gno, design, builder, portfolio
 theme: ember
 widget: hero | Hello! I'm Alice :: Product designer & Gno smart-contract builder based in Lagos. Crafting zero-hosting on-chain web experiences. :: Talk with me=https://github.com/deyoungjohn/croft :: 🟢 Available for work
-widget: experience | Lead Gno Builder @ Croft (2025 - Present) ; Senior Product Designer @ Studio (2022 - 2025) ; Frontend Engineer @ Web3 Labs (2020 - 2022) || Gnome Tavern Finalist (2026) ; 50+ Projects Shipped (6+ Years) ; 10+ Live Gno Realms (Onyx)
+widget: experience | Lead Gno Builder @ Croft (2025 - Present) ; Senior Product Designer @ Studio (2022 - 2025) ; Frontend Engineer @ Web3 Labs (2020 - 2022) || Gnome Tavern Finalist (2026) ; 50+ Projects Shipped (6+ Years) ; 10+ Live Gno Realms (Gno.land)
 widget: services | Gno Realm Architecture :: End-to-end Interrealm v2 realms with zero external hosting. ; Product & gnoweb Design :: Clean, scannable markdown UIs with interactive txlink flows.
 widget: showcase | Croft Platform=/r/nym-croft001/croft/v1 | live | Composable on-chain page platform with untrusted plugin sandboxing ; Croft Poll=/r/nym-croft001/poll/v1 | live | 1-address-1-vote on-chain signaling widget ; Croft RSVP=/r/nym-croft001/rsvp/v1 | live | Capacity-capped event seats with deposit-fair cancellation ; Mode B Home=/r/nym-croft001/home/v1 | live | Standalone realm composing Croft widgets directly
 widget: links | GitHub=https://github.com/deyoungjohn/croft ; Gno.land=https://gno.land
