@@ -5,7 +5,9 @@ export const CROFT_REALM_PATH =
   "gno.land/r/nym-croft001/croft/v1";
 
 export const DEFAULT_NETWORK: NetworkId =
-  process.env.NEXT_PUBLIC_DEFAULT_NETWORK === "local"
+  process.env.NEXT_PUBLIC_DEFAULT_NETWORK === "mainnet"
+    ? "mainnet"
+    : process.env.NEXT_PUBLIC_DEFAULT_NETWORK === "local"
     ? "local"
     : process.env.NEXT_PUBLIC_DEFAULT_NETWORK === "onyx"
     ? "onyx"
@@ -34,6 +36,17 @@ export const NETWORKS: Record<
     rpc:
       process.env.NEXT_PUBLIC_ONYX_RPC ||
       "https://rpc.onyx.testnets.gno.land:443",
+  },
+  mainnet: {
+    id: "mainnet",
+    label: "Gno.land Mainnet",
+    chainId: "gnoland-1",
+    gnowebBase:
+      process.env.NEXT_PUBLIC_MAINNET_GNOWEB ||
+      "https://gno.land",
+    rpc:
+      process.env.NEXT_PUBLIC_MAINNET_RPC ||
+      "https://rpc.gno.land:443",
   },
 };
 

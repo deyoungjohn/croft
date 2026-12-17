@@ -134,7 +134,7 @@ export function mapHexToNearestAccent(hex: string): AccentColor {
   }
   return best;
 }
-export type NetworkId = "local" | "onyx";
+export type NetworkId = "local" | "onyx" | "mainnet";
 
 export type CoreWidgetKind =
   | "hero"

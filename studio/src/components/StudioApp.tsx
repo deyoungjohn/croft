@@ -111,7 +111,7 @@ export default function StudioApp() {
   const [network, setNetwork] = useState<NetworkId>(() => {
     if (typeof window !== "undefined") {
       const n = new URLSearchParams(window.location.search).get("network");
-      if (n === "local" || n === "onyx") return n;
+      if (n === "local" || n === "onyx" || n === "mainnet") return n;
     }
     return DEFAULT_NETWORK;
   });
@@ -153,8 +153,8 @@ export default function StudioApp() {
     const params = new URLSearchParams(window.location.search);
     const netParam = params.get("network");
     const activeNet: NetworkId =
-      netParam === "local" || netParam === "onyx" ? netParam : network;
-    if (netParam === "local" || netParam === "onyx") {
+      netParam === "local" || netParam === "onyx" || netParam === "mainnet" ? netParam : network;
+    if (netParam === "local" || netParam === "onyx" || netParam === "mainnet") {
       setNetwork(netParam);
     }
     const editSlug = (params.get("edit") || "").trim();
@@ -200,7 +200,9 @@ export default function StudioApp() {
           setActionToast({
             ok: false,
             msg:
-              activeNet === "onyx"
+              activeNet === "mainnet"
+                ? `Could not load "${targetSlug}" from Gno.land Mainnet.`
+                : activeNet === "onyx"
                 ? `Could not load "${targetSlug}" from Onyx Testnet (if it is on local gnodev, open http://localhost:4000/?edit=${targetSlug}).`
                 : `Could not load "${targetSlug}" from ${NETWORKS[activeNet].label}.`,
           });
@@ -803,7 +805,7 @@ export default function StudioApp() {
               className="hidden h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50 hover:text-white sm:inline-flex"
             >
               <ExternalLink className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-              <span className="truncate">Croft Realm ({network === "onyx" ? "Onyx" : "Local"})</span>
+              <span className="truncate">Croft Realm ({network === "mainnet" ? "Mainnet" : network === "onyx" ? "Onyx" : "Local"})</span>
             </a>
 
             {workspaceTab === "pages" && (
@@ -896,7 +898,7 @@ export default function StudioApp() {
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-zinc-200 transition hover:bg-zinc-900"
                   >
                     <ExternalLink className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    <span className="truncate">Croft Realm ({network === "onyx" ? "Onyx" : "Local"})</span>
+                    <span className="truncate">Croft Realm ({network === "mainnet" ? "Mainnet" : network === "onyx" ? "Onyx" : "Local"})</span>
                   </a>
                 </div>
               )}

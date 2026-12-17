@@ -387,12 +387,19 @@ func publishCustomWidgetInternal(caller address, slug, title, description, layou
 		}
 	}
 
-	// Ownership guard: if kind already exists, only its no-code creator may update it.
+	// Ownership & moderation guard: if kind already exists, only its no-code creator may
+	// update it, disabled widgets cannot self-reenable, and admin-granted tier is preserved.
+	tier := croftkit.TierCommunity
 	if existing := kinds.Get(kind); existing != nil {
 		ownerRaw := customWidgetOwners.Get(kind)
 		if ownerRaw == nil || ownerRaw.(string) != caller.String() {
 			panic("widget kind '" + kind + "' is already owned by another creator")
 		}
+		existingEntry := existing.(*KindEntry)
+		if existingEntry.Disabled {
+			panic("widget kind '" + kind + "' has been disabled by an admin")
+		}
+		tier = existingEntry.Tier
 	}
 
 	w := &noCodeWidget{
@@ -407,8 +414,9 @@ func publishCustomWidgetInternal(caller address, slug, title, description, layou
 	isNew := !kinds.Has(kind)
 	kinds.Set(kind, &KindEntry{
 		Kind:          kind,
-		Tier:          croftkit.TierCommunity,
+		Tier:          tier,
 		Source:        "no-code:" + caller.String(),
+		Description:   cleanDesc,
 		W:             w,
 		Disabled:      false,
 		AllowMultiple: allowMultiple,
@@ -441,19 +449,19 @@ func CommunityCatalog() string {
 			defaultCfg = ncw.defaultCfg
 			allowMultiple = ncw.allowMultiple
 		}
-		b.WriteString(entry.Kind)
+		b.WriteString(cleanTSVField(entry.Kind))
 		b.WriteByte('\t')
-		b.WriteString(entry.Tier)
+		b.WriteString(cleanTSVField(entry.Tier))
 		b.WriteByte('\t')
-		b.WriteString(entry.Source)
+		b.WriteString(cleanTSVField(entry.Source))
 		b.WriteByte('\t')
-		b.WriteString(title)
+		b.WriteString(cleanTSVField(title))
 		b.WriteByte('\t')
-		b.WriteString(layout)
+		b.WriteString(cleanTSVField(layout))
 		b.WriteByte('\t')
-		b.WriteString(entry.W.Describe())
+		b.WriteString(cleanTSVField(entry.Description))
 		b.WriteByte('\t')
-		b.WriteString(defaultCfg)
+		b.WriteString(cleanTSVField(defaultCfg))
 		b.WriteByte('\t')
 		if allowMultiple {
 			b.WriteString("true")
@@ -464,4 +472,11 @@ func CommunityCatalog() string {
 		return false
 	})
 	return b.String()
+}
+
+func cleanTSVField(s string) string {
+	s = strings.ReplaceAll(s, "\t", " ")
+	s = strings.ReplaceAll(s, "\r", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	return strings.TrimSpace(s)
 }

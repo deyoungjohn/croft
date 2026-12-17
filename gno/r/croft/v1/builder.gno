@@ -268,7 +268,7 @@ func renderCatalog() string {
 			return false
 		}
 		budget := croftkit.BudgetForTier(entry.Tier).MaxBytes
-		desc := strings.ReplaceAll(croftkit.SanitizeInline(entry.W.Describe()), "|", `\|`)
+		desc := strings.ReplaceAll(croftkit.SanitizeInline(entry.Description), "|", `\|`)
 		b.WriteString("| `" + entry.Kind + "` | " + strconv.Itoa(budget) + " B | " + desc + " |\n")
 		return false
 	})
@@ -283,7 +283,7 @@ func renderCatalog() string {
 			title := formatCommunityWidgetTitle(entry.Kind)
 			b.WriteString("<gno-frame>\n\n")
 			b.WriteString("**" + title + "** · `" + entry.Tier + "` · `" + strconv.Itoa(budget) + " B`\n\n")
-			b.WriteString(croftkit.SanitizeInline(entry.W.Describe()) + "\n\n")
+			b.WriteString(croftkit.SanitizeInline(entry.Description) + "\n\n")
 			if strings.HasPrefix(entry.Source, "gno.land/") {
 				rel := strings.TrimPrefix(entry.Source, "gno.land")
 				b.WriteString("[View source](" + rel + ")\n\n")
