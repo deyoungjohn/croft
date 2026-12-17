@@ -140,6 +140,9 @@ func SetCommunityMode(cur realm, pageID string, enabled, openPosting bool) {
 // AddMember grants posting rights on the caller's community feed (owner-only).
 func AddMember(cur realm, pageID string, member address) {
 	owner := requireUserCaller(cur)
+	if err := croftkit.ValidatePageID(pageID); err != nil {
+		panic("invalid pageID: " + err.Error())
+	}
 	if !member.IsValid() {
 		panic("invalid member address")
 	}
@@ -256,10 +259,11 @@ func EditPost(cur realm, owner address, pageID string, seq uint64, text string) 
 	if len(t) > MaxPostBytes {
 		panic("post exceeds max size of " + strconv.Itoa(MaxPostBytes) + " bytes")
 	}
-	if err := croftkit.CheckPrintableMultiline(t); err != nil {
+	norm := strings.ReplaceAll(t, "\r\n", "\n")
+	if err := croftkit.CheckPrintableMultiline(norm); err != nil {
 		panic("invalid post: " + err.Error())
 	}
-	p.Text = t
+	p.Text = norm
 	p.Edited = true
 }
 

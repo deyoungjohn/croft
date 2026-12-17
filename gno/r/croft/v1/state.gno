@@ -75,6 +75,7 @@ var (
 	byOwner      avl.Tree // owner address string -> primary handle string
 	pagesByOwner avl.Tree // owner address string -> []string (all handles owned)
 	profiles     avl.Tree // address string -> *Profile
+	usernames    avl.Tree // lowercase Croft username -> owner address string
 	kinds        avl.Tree // kind -> *KindEntry
 	admins       avl.Tree // admin address string -> bool
 	pageOrder    []string // handles in creation order

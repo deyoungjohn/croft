@@ -92,7 +92,7 @@ func SyncFromHost(cur realm, owner address, pageID, fallbackTitle, cfg string) {
 		title = "Event RSVP"
 	}
 	if len(title) > MaxTitleBytes {
-		title = title[:MaxTitleBytes]
+		title = croftkit.EnforceBudget(title, MaxTitleBytes)
 	}
 	if capVal <= 0 {
 		capVal = DefaultCapacity

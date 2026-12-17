@@ -81,7 +81,11 @@ func ApplyCroftfile(cur realm, src string) {
 		panic("invalid croftfile:\n" + strings.Join(errs, "\n"))
 	}
 
+	if strings.TrimSpace(spec.Title) == "" {
+		panic("title is required in Croftfile")
+	}
 	page := getOrCreatePage(caller)
+	requireSinglePortfolio(page.Owner, spec.Type, page.Handle)
 	applySpecToPage(cur, page, spec)
 	recordAction(caller, "ApplyCroftfile")
 }
@@ -152,7 +156,11 @@ func ApplyCroftfileFor(cur realm, handle, src string) {
 	if len(errs) > 0 {
 		panic("invalid croftfile:\n" + strings.Join(errs, "\n"))
 	}
+	if strings.TrimSpace(spec.Title) == "" {
+		panic("title is required in Croftfile")
+	}
 	requireNoFundingChangeByEditor(caller, page, spec.Slots)
+	requireSinglePortfolio(page.Owner, spec.Type, page.Handle)
 	applySpecToPage(cur, page, spec)
 	recordAction(caller, "ApplyCroftfileFor")
 }
@@ -206,13 +214,23 @@ func SetUsername(cur realm, username string) {
 	if utf8.RuneCountInString(name) > croftkit.MaxDisplayChars {
 		panic("username exceeds max length of " + strconv.Itoa(croftkit.MaxDisplayChars) + " characters")
 	}
+	lower := strings.ToLower(name)
+	if data, isCurrent := susers.ResolveName(name); data != nil && isCurrent && data.Addr().IsValid() && data.Addr() != caller {
+		panic("username '" + name + "' is already registered in r/sys/users by another address")
+	}
+	if existing := usernames.Get(lower); existing != nil && existing.(string) != caller.String() {
+		panic("username '" + name + "' is already taken")
+	}
 	prof := getProfile(caller)
 	if prof == nil {
 		prof = &Profile{}
+	} else if old := strings.ToLower(strings.TrimSpace(prof.DisplayName)); old != "" && old != lower {
+		usernames.Remove(old)
 	}
 	prof.DisplayName = name
 	prof.Updated = runtime.ChainHeight()
 	profiles.Set(caller.String(), prof)
+	usernames.Set(lower, caller.String())
 	recordAction(caller, "SetUsername")
 }
 
@@ -426,7 +444,11 @@ func SetTypeFor(cur realm, handle, pageType string) {
 	if !croftkit.IsValidPageType(t) {
 		panic("unknown page type: " + t)
 	}
+	requireSinglePortfolio(page.Owner, t, page.Handle)
 	page.Type = t
+	if page.Type == croftkit.PageTypeCommunity {
+		feed.EnableCommunityFromHost(cross(cur), page.Owner, page.Handle)
+	}
 	page.Updated = runtime.ChainHeight()
 	recordAction(caller, "SetTypeFor")
 }
@@ -751,21 +773,10 @@ func resolveMemberAddress(raw string) address {
 		return data.Addr()
 	}
 	lower := strings.ToLower(name)
-	var matched address
-	matches := 0
-	profiles.Iterate("", "", func(key string, val any) bool {
-		prof := val.(*Profile)
-		if strings.ToLower(strings.TrimSpace(prof.DisplayName)) == lower {
-			matched = address(key)
-			matches++
+	if rawAddr := usernames.Get(lower); rawAddr != nil {
+		if matched := address(rawAddr.(string)); matched.IsValid() {
+			return matched
 		}
-		return false
-	})
-	if matches == 1 && matched.IsValid() {
-		return matched
-	}
-	if matches > 1 {
-		panic("multiple Croft users share username '" + name + "' — enter their g1... address instead")
 	}
 	panic("could not resolve '" + s + "' as a g1... address, r/sys/users name, or Croft username")
 }
@@ -823,6 +834,7 @@ func OfferTransfer(cur realm, handle string, newOwner address) {
 	if len(ownerPages(newOwner)) >= MaxPagesPerOwner {
 		panic("recipient already has max pages")
 	}
+	requireSinglePortfolio(newOwner, page.Type, page.Handle)
 	if tipjar.EscrowBalancePage(page.Owner, page.Handle) > 0 {
 		panic("cannot transfer page while campaign funds are held in escrow")
 	}
@@ -845,6 +857,7 @@ func AcceptTransfer(cur realm, handle string) {
 	if len(ownerPages(caller)) >= MaxPagesPerOwner {
 		panic("caller already has max pages")
 	}
+	requireSinglePortfolio(caller, page.Type, page.Handle)
 	if tipjar.EscrowBalancePage(page.Owner, page.Handle) > 0 {
 		panic("cannot transfer page while campaign funds are held in escrow")
 	}
@@ -1285,7 +1298,20 @@ func SetStudioURL(cur realm, url string) {
 		panic("unauthorized: admin only")
 	}
 	u := strings.TrimSpace(url)
-	if !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://localhost") && !strings.HasPrefix(u, "http://127.0.0.1") {
+	if u == "" || len(u) > 512 {
+		panic("studio URL is empty or too long")
+	}
+	if err := croftkit.CheckPrintableSingleLine(u); err != nil {
+		panic("invalid studio URL: " + err.Error())
+	}
+	if strings.ContainsAny(u, " \t\"'<>()\\") {
+		panic("studio URL contains invalid characters")
+	}
+	if strings.HasPrefix(u, "https://") {
+		if _, err := croftkit.ValidateHTTPSURL(u); err != nil {
+			panic("invalid studio URL: " + err.Error())
+		}
+	} else if !strings.HasPrefix(u, "http://localhost") && !strings.HasPrefix(u, "http://127.0.0.1") {
 		panic("studio URL must start with https:// or http://localhost")
 	}
 	studioURL = u

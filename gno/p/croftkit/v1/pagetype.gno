@@ -214,7 +214,7 @@ theme: ember
 widget: hero | Luna Lights Fest :: A compact night of live demos, music, and on-chain community — RSVP & check in with Adena. :: Venue & Map=https://gno.land :: 🎟️ Tickets Open
 widget: rsvp
 widget: schedule | 18:00 Doors & Check-In (Main Stage) ; 19:00 Opening Demos & Keynotes (Hall A) ; 21:00 Main Set & Lightning Talks (Main Stage) || General Admission (Free RSVP) ; Builder Demo Slot (5 min live realm) ; After-Party Q&A (Open Floor)
-widget: faq | Do I need GNOT to RSVP? :: Grab free testnet GNOT from the Onyx faucet. ; Can I stay anonymous? :: Yes — use JoinPrivate to reserve a seat without displaying your address.
+widget: faq | Do I need GNOT to RSVP? :: A small GNOT gas fee and refundable storage deposit are required to RSVP on Gno.land. ; Can I stay anonymous? :: Yes — use JoinPrivate to reserve a seat without displaying your address.
 `
 	case PageTypeCommunity:
 		return `title: Builders Guild Hub

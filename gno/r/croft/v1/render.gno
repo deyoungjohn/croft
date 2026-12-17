@@ -202,7 +202,7 @@ func renderPage(handle string) string {
 	pagePath := realmPath + ":" + page.Handle
 	goalReached := false
 	for _, s := range page.Slots {
-		if s.Kind == "tipjar" && tipjar.IsGoalReached(page.Owner, page.Handle, s.Cfg) {
+		if (s.Kind == "tipjar" || s.Kind == "donate") && tipjar.IsGoalReached(page.Owner, page.Handle, s.Cfg) {
 			goalReached = true
 			break
 		}

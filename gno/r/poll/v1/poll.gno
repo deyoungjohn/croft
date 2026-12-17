@@ -22,8 +22,9 @@ const (
 	croftHostPkgPath = "gno.land/r/nym-croft001/croft/v1"
 	MaxQuestionBytes = 140
 	MaxOptionBytes   = 60
-	MinOptions       = 2
-	MaxOptions       = 5
+	MinOptions        = 2
+	MaxOptions        = 5
+	MaxDurationBlocks = int64(10_000_000)
 )
 
 // Poll stores a single signaling poll scoped to (owner, pageID).
@@ -88,6 +89,9 @@ func createPoll(owner address, pageID, question, optionsList string, durationBlo
 	}
 	if durationBlocks < 0 {
 		panic("durationBlocks cannot be negative")
+	}
+	if durationBlocks > MaxDurationBlocks {
+		panic("durationBlocks exceeds max of " + strconv.FormatInt(MaxDurationBlocks, 10))
 	}
 
 	now := runtime.ChainHeight()
