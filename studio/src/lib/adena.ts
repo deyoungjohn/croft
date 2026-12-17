@@ -167,11 +167,12 @@ export function buildGnokeyCommand(
   croftfile: string
 ): string {
   const net = NETWORKS[network];
+  const escapedSlug = slug.replace(/'/g, "'\\''");
   const escaped = croftfile.replace(/'/g, "'\\''");
   return `gnokey maketx call \\
   -pkgpath "${CROFT_REALM_PATH}" \\
   -func "PublishCroftfile" \\
-  -args "${slug}" \\
+  -args '${escapedSlug}' \\
   -args '${escaped}' \\
   -gas-fee 1000000ugnot -gas-wanted 120000000 \\
   -chainid ${net.chainId} -remote ${net.rpc} -broadcast <your-key>`;

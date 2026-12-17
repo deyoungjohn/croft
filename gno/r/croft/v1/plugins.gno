@@ -33,6 +33,9 @@ func RegisterKind(cur realm, w croftkit.Widget) {
 	if !ok {
 		panic("caller realm path has invalid format: " + pkgPath)
 	}
+	if ns == "community" {
+		panic("namespace 'community' is reserved for no-code community widgets")
+	}
 
 	kind := strings.TrimSpace(w.Kind())
 	if !croftkit.IsValidKindName(kind) {

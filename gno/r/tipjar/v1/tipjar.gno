@@ -670,28 +670,33 @@ func (a adapter) Render(ctx croftkit.RenderCtx) string {
 		sb.WriteString(" tips)\n\n")
 	}
 
-	// Top 5 tippers
+	// Top 5 tippers (bounded O(N*K) selection without full-slice allocation or O(N^2) sort)
 	type tipperSum struct {
 		addr string
 		amt  int64
 	}
-	var top []tipperSum
+	top := make([]tipperSum, 0, MaxTopRender)
 	j.byTipper.Iterate("", "", func(key string, val any) bool {
-		top = append(top, tipperSum{addr: key, amt: val.(int64)})
+		cand := tipperSum{addr: key, amt: val.(int64)}
+		pos := len(top)
+		for i := 0; i < len(top); i++ {
+			if cand.amt > top[i].amt || (cand.amt == top[i].amt && cand.addr < top[i].addr) {
+				pos = i
+				break
+			}
+		}
+		if pos >= MaxTopRender {
+			return false
+		}
+		if len(top) < MaxTopRender {
+			top = append(top, tipperSum{})
+		}
+		for k := len(top) - 1; k > pos; k-- {
+			top[k] = top[k-1]
+		}
+		top[pos] = cand
 		return false
 	})
-	for i := 1; i < len(top); i++ {
-		curItem := top[i]
-		k := i - 1
-		for k >= 0 && (top[k].amt < curItem.amt || (top[k].amt == curItem.amt && top[k].addr > curItem.addr)) {
-			top[k+1] = top[k]
-			k--
-		}
-		top[k+1] = curItem
-	}
-	if len(top) > MaxTopRender {
-		top = top[:MaxTopRender]
-	}
 
 	isDonate := a.donateMode || ctx.PageType == croftkit.PageTypeProject
 	topHdr := "**Top tippers:**\n\n"

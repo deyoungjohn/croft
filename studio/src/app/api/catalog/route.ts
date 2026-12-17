@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createRateLimiter, getClientIp } from "@/lib/requestGuard";
 import type { CommunityWidgetMeta } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+const checkRateLimit = createRateLimiter({ perMin: 60, perDay: 2000, maxKeys: 2000 });
 
 const RPC_URLS: Record<string, string> = {
   local: "http://127.0.0.1:26657",
@@ -32,6 +35,13 @@ function unescapeGnoQuotedString(raw: string): string {
 }
 
 export async function GET(req: NextRequest) {
+  const rl = checkRateLimit(getClientIp(req));
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { widgets: [] as CommunityWidgetMeta[], error: "Rate limit exceeded." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec ?? 60) } }
+    );
+  }
   const { searchParams } = new URL(req.url);
   const requestedNet = searchParams.get("network");
   const defaultProdNet =
@@ -95,7 +105,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ widgets }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ widgets }, { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" } });
   } catch {
     return NextResponse.json({ widgets: [] as CommunityWidgetMeta[] });
   }

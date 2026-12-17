@@ -12,7 +12,10 @@ import (
 	"gno.land/r/nym-croft001/tipjar/v1"
 )
 
-const maxDirItems = 30
+const (
+	maxDirItems = 30
+	maxDirTags  = 30
+)
 
 type dirEntry struct {
 	page     *Page
@@ -82,9 +85,13 @@ func renderDirectory(sub string) string {
 		if filterTag != "" && !pageHasTag(p, filterTag) {
 			continue
 		}
+		act := 0
+		if mode == "active" {
+			act = pageActivityCount(p)
+		}
 		list = append(list, dirEntry{
 			page:     p,
-			activity: pageActivityCount(p),
+			activity: act,
 		})
 	}
 
@@ -110,6 +117,10 @@ func renderDirectory(sub string) string {
 		for i := 0; i < limit; i++ {
 			e := list[i]
 			p := e.page
+			act := e.activity
+			if mode != "active" {
+				act = pageActivityCount(p)
+			}
 			title := p.Handle
 			if p.Title != "" {
 				title = croftkit.SanitizeInline(p.Title)
@@ -128,9 +139,9 @@ func renderDirectory(sub string) string {
 				b.WriteString(" · by ")
 				b.WriteString(croftkit.SanitizeInline(dn))
 			}
-			if e.activity > 0 {
+			if act > 0 {
 				b.WriteString(" · **")
-				b.WriteString(strconv.Itoa(e.activity))
+				b.WriteString(strconv.Itoa(act))
 				b.WriteString(" actions**")
 			}
 			for _, tag := range p.Tags {
@@ -149,12 +160,15 @@ func renderDirectory(sub string) string {
 
 	if tagCounts.Size() > 0 {
 		b.WriteString("## Tags\n\n")
-		first := true
+		shownTags := 0
 		tagCounts.Iterate("", "", func(key string, val any) bool {
-			if !first {
+			if shownTags >= maxDirTags {
+				return true
+			}
+			if shownTags > 0 {
 				b.WriteString(" · ")
 			}
-			first = false
+			shownTags++
 			b.WriteString("[`#" + key + "` (" + strconv.Itoa(val.(int)) + ")](" + relativeRealmPath + ":dir/tag/" + key + ")")
 			return false
 		})

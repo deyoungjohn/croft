@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createRateLimiter, getClientIp } from "@/lib/requestGuard";
 
 export const dynamic = "force-dynamic";
+
+const checkRateLimit = createRateLimiter({ perMin: 60, perDay: 2000, maxKeys: 2000 });
 
 const RPC_URLS: Record<string, string> = {
   local: "http://127.0.0.1:26657",
@@ -38,6 +41,13 @@ function unescapeGnoQuotedString(raw: string): string {
 }
 
 export async function GET(req: NextRequest) {
+  const rl = checkRateLimit(getClientIp(req));
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { found: false, croftfile: "", error: "Rate limit exceeded." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec ?? 60) } }
+    );
+  }
   const { searchParams } = new URL(req.url);
   const requestedNet = searchParams.get("network");
   const defaultProdNet =
@@ -81,7 +91,7 @@ export async function GET(req: NextRequest) {
     if (!croftfile.trim()) {
       return NextResponse.json({ found: false, croftfile: "" });
     }
-    return NextResponse.json({ found: true, croftfile });
+    return NextResponse.json({ found: true, croftfile }, { headers: { "Cache-Control": "public, s-maxage=5, stale-while-revalidate=15" } });
   } catch {
     return NextResponse.json({ found: false, croftfile: "" });
   }

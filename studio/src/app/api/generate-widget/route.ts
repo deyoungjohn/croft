@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createRateLimiter, getClientIp, isAllowedOrigin } from "@/lib/requestGuard";
 import type { CustomWidgetCalloutTone, CustomWidgetLayout } from "@/lib/types";
 import {
   attemptTimeoutMs,
@@ -15,51 +16,7 @@ export const maxDuration = 60;
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_MODEL = OPENROUTER_DEFAULT_MODEL;
 
-const RATE_LIMIT_MIN = 10;
-const RATE_LIMIT_DAY = 50;
-const ipHits = new Map<string, number[]>();
-
-function getClientIp(req: NextRequest): string {
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return req.headers.get("x-real-ip")?.trim() || "unknown";
-}
-
-function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec?: number } {
-  const now = Date.now();
-  const dayAgo = now - 24 * 60 * 60 * 1000;
-  const minAgo = now - 60 * 1000;
-  const history = (ipHits.get(ip) || []).filter((t) => t > dayAgo);
-  const lastMin = history.filter((t) => t > minAgo);
-  if (lastMin.length >= RATE_LIMIT_MIN) {
-    ipHits.set(ip, history);
-    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((lastMin[0] + 60_000 - now) / 1000)) };
-  }
-  if (history.length >= RATE_LIMIT_DAY) {
-    ipHits.set(ip, history);
-    return { allowed: false, retryAfterSec: Math.max(60, Math.ceil((history[0] + 24 * 60 * 60 * 1000 - now) / 1000)) };
-  }
-  history.push(now);
-  ipHits.set(ip, history);
-  return { allowed: true };
-}
-
-function isAllowedOrigin(req: NextRequest): boolean {
-  if (process.env.NODE_ENV !== "production") return true;
-  const allowedHosts = new Set<string>(["croft.incepture.dev", "croft-mu.vercel.app"]);
-  const reqHost = req.headers.get("host")?.split(":")[0]?.toLowerCase();
-  if (reqHost) allowedHosts.add(reqHost);
-  const origin = req.headers.get("origin") || req.headers.get("referer");
-  if (!origin) return true;
-  try {
-    return allowedHosts.has(new URL(origin).hostname.toLowerCase());
-  } catch {
-    return false;
-  }
-}
+const checkRateLimit = createRateLimiter({ perMin: 10, perDay: 50, maxKeys: 2000 });
 
 const SYSTEM_PROMPT = `You are Croft Studio's no-code Community Widget architect for Gno.land.
 Convert the user's plain-English request into a clean, reusable no-code widget that compiles into <= 512 bytes and publishes in 1 transaction with zero code or terminal.

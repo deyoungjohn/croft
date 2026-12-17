@@ -290,11 +290,14 @@ func (adapter) Render(ctx croftkit.RenderCtx) string {
 		return sb.String()
 	}
 
+	const maxRenderScan = 200
 	shown := 0
+	scanned := 0
 	b.entries.ReverseIterate("", "", func(_ string, val any) bool {
-		if shown >= MaxRenderEntries {
+		if shown >= MaxRenderEntries || scanned >= maxRenderScan {
 			return true
 		}
+		scanned++
 		e := val.(*Entry)
 		if e.Hidden {
 			return false
