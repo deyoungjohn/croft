@@ -318,14 +318,32 @@ func TestAuditH01ToH09AndMediums(cur realm, t *testing.T) {
 		t.Fatalf("M-08: txlink bypass remained after SanitizeBlock: %s", sanitized)
 	}
 
-	// M-01: panicking 3rd-party widget must not crash page Render
+	// M-01: panicking 3rd-party widget can be disabled by admin via Disable(kind, true),
+	// showing the "Widget unavailable" placeholder (no recover/revive inside Render loop).
 	testing.SetRealm(testing.NewCodeRealm("gno.land/r/panicns/boom/v1"))
 	RegisterKind(cross(cur), panickingWidget{})
 	testing.SetOriginCaller(origOwner)
 	testing.SetRealm(testing.NewUserRealm(origOwner))
 	PublishCroftfile(cross(cur), "panic-page", "title: Panic Safe\ntype: project\ntheme: ember\nwidget: panicns.boom\n")
-	if out := Render("panic-page"); !strings.Contains(out, "Widget failed to render") {
-		t.Fatalf("M-01: expected safe fallback on panicking widget, got:\n%s", out)
+	func() {
+		panicked := false
+		defer func() {
+			if recover() != nil {
+				panicked = true
+			}
+			if !panicked {
+				t.Fatalf("M-01: expected Render to panic on panicking widget before Disable")
+			}
+		}()
+		_ = Render("panic-page")
+	}()
+	testing.SetOriginCaller(deployerAddr)
+	testing.SetRealm(testing.NewUserRealm(deployerAddr))
+	Disable(cross(cur), "panicns.boom", true)
+	testing.SetOriginCaller(origOwner)
+	testing.SetRealm(testing.NewUserRealm(origOwner))
+	if out := Render("panic-page"); !strings.Contains(out, "Widget unavailable") {
+		t.Fatalf("M-01: expected Widget unavailable placeholder after Disable, got:\n%s", out)
 	}
 
 	// M-03: on-chain renderSource fork button must strip beneficiary=

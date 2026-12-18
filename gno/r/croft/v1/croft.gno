@@ -542,7 +542,7 @@ func addSlotToPage(cur realm, page *Page, kind, cfg string) {
 	if entry == nil {
 		panic("widget kind not found or disabled: " + k)
 	}
-	if err := safeValidateCfg(entry.W, c); err != nil {
+	if err := entry.W.ValidateCfg(c); err != nil {
 		panic("invalid widget config: " + err.Error())
 	}
 	page.Slots = append(page.Slots, croftkit.Slot{Kind: k, Cfg: c})
@@ -631,7 +631,7 @@ func EditSlotFor(cur realm, handle string, index int, cfg string) {
 	if entry == nil {
 		panic("widget kind not found or disabled: " + k)
 	}
-	if err := safeValidateCfg(entry.W, c); err != nil {
+	if err := entry.W.ValidateCfg(c); err != nil {
 		panic("invalid widget config: " + err.Error())
 	}
 	page.Slots[index].Cfg = c
@@ -1317,7 +1317,7 @@ func validateSpec(src string) (croftkit.Spec, []string) {
 			errs = append(errs, "slot "+strconv.Itoa(i+1)+": unknown or disabled widget kind '"+slot.Kind+"'")
 			continue
 		}
-		if err := safeValidateCfg(entry.W, slot.Cfg); err != nil {
+		if err := entry.W.ValidateCfg(slot.Cfg); err != nil {
 			errs = append(errs, "slot "+strconv.Itoa(i+1)+" ("+slot.Kind+"): "+err.Error())
 		}
 	}
@@ -1421,24 +1421,6 @@ func syncPageHostHooks(cur realm, page *Page) {
 func touchPage(page *Page) {
 	page.PendingOwner = ""
 	page.Updated = runtime.ChainHeight()
-}
-
-func safeValidateCfg(w croftkit.Widget, cfg string) (retErr error) {
-	if w == nil {
-		return errMsg("widget is nil")
-	}
-	panicked := revive(func() {
-		defer func() {
-			if recover() != nil {
-				retErr = errMsg("widget ValidateCfg panicked")
-			}
-		}()
-		retErr = w.ValidateCfg(cfg)
-	})
-	if panicked != nil {
-		return errMsg("widget ValidateCfg panicked")
-	}
-	return retErr
 }
 
 func stripBeneficiaryFromSlotCfg(cfg string) string {

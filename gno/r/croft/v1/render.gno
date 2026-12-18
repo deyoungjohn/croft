@@ -240,7 +240,7 @@ func renderPage(handle string) string {
 			},
 			PagePath:    pagePath,
 		}
-		raw := safeRenderWidget(entry.W, ctx, slot.Kind)
+		raw := entry.W.Render(ctx)
 		out := croftkit.SanitizeForTier(raw, entry.Tier, entry.Source)
 		if out != "" {
 			if renderedSlots > 0 {
@@ -360,17 +360,4 @@ func stripBeneficiaryFromCroftfile(src string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
-}
-
-func safeRenderWidget(w croftkit.Widget, ctx croftkit.RenderCtx, kind string) (out string) {
-	fallback := "> ⚠️ Widget failed to render (`" + croftkit.SanitizeInline(kind) + "`)"
-	defer func() {
-		if recover() != nil {
-			out = fallback
-		}
-	}()
-	if ex := revive(func() { out = w.Render(ctx) }); ex != nil {
-		return fallback
-	}
-	return out
 }

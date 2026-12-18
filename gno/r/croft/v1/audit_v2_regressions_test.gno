@@ -119,11 +119,15 @@ func TestAuditV2_R04_CustomWidgetCapCounter(cur realm, t *testing.T) {
 	})
 }
 
-func TestAuditV2_M01_SafeValidateCfgCatchesPanic(cur realm, t *testing.T) {
-	err := safeValidateCfg(panicValidateWidget{}, "anything")
-	if err == nil || !strings.Contains(err.Error(), "panicked") {
-		t.Fatalf("M-01: expected panic to be caught as error, got %v", err)
-	}
+func TestAuditV2_M01_PanickingValidateCfgAbortsTx(cur realm, t *testing.T) {
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/test/panicval/v1"))
+	RegisterKind(cross(cur), panicValidateWidget{})
+	owner := testutils.TestAddress("v2-m01-owner")
+	testing.SetOriginCaller(owner)
+	testing.SetRealm(testing.NewUserRealm(owner))
+	v2AssertAborts(t, "M-01: panicking ValidateCfg must abort write tx cleanly", func() {
+		PublishCroftfile(cross(cur), "v2m01page", "title: Panic Val\ntype: project\nwidget: test.panicval | anything\n")
+	})
 }
 
 func v2AssertAborts(t *testing.T, label string, fn func()) {
